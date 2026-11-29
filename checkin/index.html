@@ -3133,10 +3133,11 @@ if(gTrainerMode) document.documentElement.classList.add('trm');   // 🎓 研修
    checkin/index.html を変更したら APP_VER を上げ、CHANGELOG の先頭に
    ユーザー向けの変更点を追記する（CLAUDE.md の規約参照）。
    未読の更新があると📣の横に赤丸が付き、開くと既読になる */
-var APP_VER = 'v183';
+var APP_VER = 'v184';
 // 🙈 お知らせ（更新履歴）の表示を一時停止中（ネタバレ防止・オーナーの指示）。再開するときは false に
 var CHANGELOG_OFF = true;
 var CHANGELOG = [
+  { v: 'v184', d: '2026/11/29', items: ['💜 はじめての方のページの「申し込む」を「登録する」に変えました'] },
   { v: 'v183', d: '2026/11/27', items: ['📷 マイページの「自分だけの写真」は終わりにしました。スマホの中に保存していた写真も消えます', '新しい機能の準備をしました'] },
   { v: 'v182', d: '2026/11/26', items: ['新しい機能の準備をしました（今は画面の変化はありません）'] },
   { v: 'v181', d: '2026/11/26', items: ['新しい機能の準備をしました（今は画面の変化はありません）'] },
@@ -15323,7 +15324,7 @@ function scan(raw, method){
   if(am){ ckApplyScan(am[1].toLowerCase(), method); return; }
   if(/[#&]uj=/.test(raw)){
     beep('ng');
-    setStage('ng', '<span class="hit-badge">申し込み用のQRです</span><p class="stage-sub">これは、お客さん本人のスマホのカメラで読んでもらうQRです。本人が申し込むと出る「受付票」のQRを読んでください。</p>');
+    setStage('ng', '<span class="hit-badge">登録用のQRです</span><p class="stage-sub">これは、お客さん本人のスマホのカメラで読んでもらうQRです。本人が登録すると出る「受付票」のQRを読んでください。</p>');
     return;
   }
   // 💜 ユーザーのQR "u:u1730000000000:xxxxxx"（ID＋トークンの先頭6文字）
@@ -16037,11 +16038,11 @@ function ckGuestAsUser(name, union, refName){
   ckUserStage(nu.uid, data, { isNew: true, token: nu.token });
 }
 /* 💜 v126: ユーザーの申し込み（NAVIGATOR Beauty・準備中）
-   入口のQR（ckJoin/{キー}）を本人のスマホで読む → 申し込みページで名前を入れる → 受付票（ckApply/{申し込みのキー}）
+   入口のQR（ckJoin/{キー}）を本人のスマホで読む → 登録ページで名前を入れる → 受付票（ckApply/{申し込みのキー}）
    → 受付で受付票のQR（"ua:キー"）を読んで「登録して受付」→ ユーザー登録・カードの発行・今日の受付を一度に
    → 本人の受付票の画面が、そのままカードに変わる。
-   ・入口は2つ: 会場のQR（イベントの一覧「💜 申し込みQR」・キー v_イベントID）／紹介者のQR（会員証の「ユーザーを招待」・キー r_20文字）
-   ・申し込みだけでは名簿に入らない（受付で読んだ人だけ）。申し込みから14日たつと使えない
+   ・入口は2つ: 会場のQR（イベントの一覧「💜 登録QR」・キー v_イベントID）／紹介者のQR（会員証の「ユーザーを招待」・キー r_20文字）
+   ・申し込みだけでは名簿に入らない（受付で読んだ人だけ）。登録から14日たつと使えない
    ・本人の書き込みは、ログインしていない別の接続（ckAnonDb）で送る */
 function ckApplyNewId(n){
   var a = new Uint8Array(n || 24), s = '', ch = 'abcdefghijkmnpqrstuvwxyz23456789';
@@ -16071,7 +16072,7 @@ function ckEvDayLabel(ev){
   var w = '日月火水木金土'.charAt(new Date(+m[1], +m[2] - 1, +m[3]).getDay());
   return (+m[2]) + '/' + (+m[3]) + '（' + w + '）' + (ev.name ? ' ' + esc(ev.name) : '');
 }
-// 申し込みページ（#uj=入口のキー）
+// 登録ページ（#uj=入口のキー）
 function ckJoinStart(){
   showView('vJoin');
   var box = $('joinBox'), adb = ckAnonDb();
@@ -16088,7 +16089,7 @@ function ckJoinStart(){
       return adb.collection('checkinEvents').doc(j.evId).get().then(function(es){
         var ev = es.exists ? es.data() : null;
         if(!ev || (ev.date && ev.date < todayStr())){
-          box.innerHTML = ckJoinMsg('このQRは使えません', 'このイベントの申し込みは終わりました。会場の受付に確かめてください。');
+          box.innerHTML = ckJoinMsg('このQRは使えません', 'このイベントの登録は終わりました。会場の受付に確かめてください。');
           return;
         }
         ckJoinForm(box, j, ev);
@@ -16103,7 +16104,7 @@ function ckJoinForm(box, j, ev){
   var isRef = j.kind === 'ref' || j.kind === 'friend', isFr = j.kind === 'friend';   // 💜 v127: 友だちの招待リンクも紹介者は決まっている
   box.innerHTML = '<div class="gate jn">'
     + '<p class="jn-br">NAVIGATOR Beauty</p>'
-    + '<h1>' + (isFr ? esc(j.invName || '') + ' さんからの招待' : 'はじめての方の申し込み') + '</h1>'
+    + '<h1>' + (isFr ? esc(j.invName || '') + ' さんからの招待' : 'はじめての方の登録') + '</h1>'
     + '<p class="s">' + esc(j.union || '') + (ev ? ' ・ ' + ckEvDayLabel(ev) : '') + (isRef ? '<br>紹介：<b>' + esc(j.refName || '') + '</b> さん' : '') + '</p>'
     + (isFr ? '<p class="jn-note" style="margin-top:-8px;">次のDAYの日時と場所は、招待してくれた人に聞いてください。</p>' : '')
     + '<label for="jnName">お名前</label><input type="text" id="jnName" maxlength="40" autocomplete="name" placeholder="例: 山田 花子">'
@@ -16111,9 +16112,9 @@ function ckJoinForm(box, j, ev){
     + (isRef ? '' : '<label for="jnRef">紹介者（あなたを誘ってくれた人）</label><input type="text" id="jnRef" maxlength="40" autocomplete="off" placeholder="例: 山田 太郎">'
         + '<p class="jn-note" style="margin-top:4px;">分からない時は、空けたままで大丈夫です。受付で伝えてください。</p>')
     + '<label class="jn-ok" for="jnOk"><input type="checkbox" id="jnOk"><span><a href="../privacy/" target="_blank" rel="noopener">プライバシーポリシー</a>に同意する</span></label>'
-    + '<button class="primary" id="jnGo">申し込む</button>'
+    + '<button class="primary" id="jnGo">登録する</button>'
     + '<p class="mc-err" id="jnErr"></p>'
-    + '<p class="jn-note">お名前は、受付でスタッフが確かめます。電話番号やメールアドレスは聞きません。申し込むと「受付票」が出るので、受付で見せてください。</p>'
+    + '<p class="jn-note">お名前は、受付でスタッフが確かめます。電話番号やメールアドレスは聞きません。登録すると「受付票」が出るので、受付で見せてください。</p>'
     + '</div>';
   $('jnGo').onclick = function(){
     var name = $('jnName').value.replace(/\s+/g, ' ').trim(), kana = $('jnKana').value.replace(/\s+/g, ' ').trim();
@@ -16135,7 +16136,7 @@ function ckJoinForm(box, j, ev){
       ckApplyStart();
     }).catch(function(){
       $('jnGo').disabled = false;
-      $('jnErr').textContent = '申し込めませんでした。電波の良いところで、もう一度押してください。';
+      $('jnErr').textContent = '登録できませんでした。電波の良いところで、もう一度押してください。';
     });
   };
 }
@@ -16147,11 +16148,11 @@ function ckApplyStart(){
   box.innerHTML = '<p class="ol-load">読み込み中…</p>';
   ref.get().then(function(s){
     var a = s.exists ? s.data() : null;
-    if(!a){ box.innerHTML = ckJoinMsg('受付票が見つかりません', 'もう一度QRを読んで、申し込んでください。'); return; }
+    if(!a){ box.innerHTML = ckJoinMsg('受付票が見つかりません', 'もう一度QRを読んで、登録してください。'); return; }
     if(a.st === 'done' && a.tok){ ckApplyToCard(a.tok); return; }
     if(ckApplyExpired(a)){
       if(a.join) ckApplyForget(a.join);
-      box.innerHTML = ckJoinMsg('この受付票は使えなくなりました', '申し込みから14日たちました。もう一度QRを読んで、申し込んでください。');
+      box.innerHTML = ckJoinMsg('この受付票は使えなくなりました', '登録から14日たちました。もう一度QRを読んで、登録してください。');
       return;
     }
     ckApplyDraw(box, a);
@@ -16174,7 +16175,7 @@ function ckApplyDraw(box, a){
     + '<div class="jn-wait">受付が終わると、この画面があなたのカードに変わります。閉じずにお待ちください。</div>'
     + '<button id="jnRe" style="width:100%;margin-top:12px;">画面が変わらない時は、ここを押してください</button>'
     + '<p class="jn-note">このページをあとで開き直しても、同じ受付票が出ます。</p>'
-    + (a.join ? '<p class="jn-alt"><a id="jnOther">別の人が、このスマホで申し込む</a></p>' : '')
+    + (a.join ? '<p class="jn-alt"><a id="jnOther">別の人が、このスマホで登録する</a></p>' : '')
     + '</div>';
   makeQr($('jnQr'), ckApplyQrText(gApplyId), 220);
   $('jnRe').onclick = function(){
@@ -16212,14 +16213,14 @@ function ckApplyScan(id, method){
   db.collection('ckApply').doc(id).get().then(function(s){
     if(!gRec || gRec.ev !== ev0) return;
     var a = s.exists ? s.data() : null;
-    if(!a){ ng('見つからない受付票', '本人にもう一度申し込んでもらうか、「ゲスト受付」から受付してください。'); return; }
+    if(!a){ ng('見つからない受付票', '本人にもう一度登録してもらうか、「ゲスト受付」から受付してください。'); return; }
     if(a.st === 'done'){
       if(a.uid){ ckUserScan(a.uid, String(a.tok || '').slice(0, 6), method); return; }   // 登録済み＝ユーザーとして受付（出席済みならそう出る）
       ng('登録済みの受付票', '本人のカード（USER PASS）のQRで受付してください。');
       return;
     }
-    if(ckApplyExpired(a)){ ng('使えなくなった受付票', '申し込みから14日たっています。本人にもう一度申し込んでもらってください。'); return; }
-    if(!a.union){ ng('読めない受付票', '本人にもう一度申し込んでもらうか、「ゲスト受付」から受付してください。'); return; }
+    if(ckApplyExpired(a)){ ng('使えなくなった受付票', '登録から14日たっています。本人にもう一度登録してもらってください。'); return; }
+    if(!a.union){ ng('読めない受付票', '本人にもう一度登録してもらうか、「ゲスト受付」から受付してください。'); return; }
     ckApplyConfirm(id, a, method);
   }).catch(function(e){ beep('ng'); toast(permMsg(e, '受付票の照会に失敗しました')); });
 }
@@ -16252,7 +16253,7 @@ function ckApplyConfirm(id, a, method){
     + '<div class="btns"><button id="apCancel">キャンセル</button><button class="primary" id="apGo">登録して受付</button></div>', true);
   function refSt(){
     var el = $('apRefSt');
-    if(fixed){ el.className = 'ap-st ok'; el.textContent = '✓ ' + (a.invName ? '友だちの招待リンク' : '紹介者のQR') + 'から申し込みました（' + a.refNo + '）'; return; }
+    if(fixed){ el.className = 'ap-st ok'; el.textContent = '✓ ' + (a.invName ? '友だちの招待リンク' : '紹介者のQR') + 'から登録しました（' + a.refNo + '）'; return; }
     var v = $('apRef').value.trim(), m = ckApplyRefFind(a.union, v);
     if(!v){ el.className = 'ap-st ng'; el.textContent = '紹介者を本人に聞いて、入れてください'; return; }
     el.className = 'ap-st ' + (m ? 'ok' : 'ng');
@@ -16309,12 +16310,12 @@ function ckApplyRegister(id, a, o, method){
   });
 }
 
-/* 受付のイベント一覧「💜 申し込みQR」: 会場に映す・印刷するQR（キー v_イベントID） */
+/* 受付のイベント一覧「💜 登録QR」: 会場に映す・印刷するQR（キー v_イベントID） */
 function ckJoinVenueModal(ev){
   var un = (ev.unions || []).indexOf(gUnion) >= 0 ? gUnion : (ev.hostUnion || gUnion), key = 'v_' + ev.id;
   db.collection('ckJoin').doc(key).set({ kind: 'venue', union: un, evId: ev.id, by: gUser.uid, at: FV.serverTimestamp() }).then(function(){
     var url = ckJoinUrl(key);
-    modal('<h2>💜 ユーザー申し込みQR' + hq('はじめて来た人（ユーザー）に、本人のスマホのカメラで読んでもらうQRです。本人が名前を入れると「受付票」のQRが出ます。受付の画面でその受付票を読むと、ユーザー登録・カードの発行・受付が一度に終わります。タブレットに映すか、印刷して受付の前に置いてください。') + '</h2>'
+    modal('<h2>💜 ユーザー登録QR' + hq('はじめて来た人（ユーザー）に、本人のスマホのカメラで読んでもらうQRです。本人が名前を入れると「受付票」のQRが出ます。受付の画面でその受付票を読むと、ユーザー登録・カードの発行・受付が一度に終わります。タブレットに映すか、印刷して受付の前に置いてください。') + '</h2>'
       + '<p style="font-size:13px;color:var(--sub);margin:-4px 0 8px;">' + ckEvDayLabel(ev) + ' ・ ' + esc(un) + '</p>'
       + '<div class="jv-poster" id="jvPoster"><p class="jv-br">NAVIGATOR Beauty</p><p class="jv-t">はじめての方はこちら</p><div id="jvQr"></div>'
       + '<p class="jv-s">スマホのカメラで読んで、お名前を入れてください</p></div>'
@@ -16329,7 +16330,7 @@ function ckJoinVenueModal(ev){
       var src = (img && img.src && img.src.indexOf('data:') === 0) ? img.src : (cv && cv.toDataURL ? cv.toDataURL() : '');
       var w = window.open('', '_blank');
       if(!w){ toast('ポップアップがブロックされました。ブラウザの設定で許可してください'); return; }
-      w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>ユーザー申し込みQR</title><style>'
+      w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>ユーザー登録QR</title><style>'
         + 'body{font-family:"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;text-align:center;padding:24mm 10mm;color:#1d1c22;}'
         + '.b{font-size:12pt;letter-spacing:.3em;font-weight:800;color:#3b2fb5;}.t{font-size:30pt;font-weight:900;margin:4mm 0 8mm;}'
         + 'img{width:110mm;height:110mm;image-rendering:pixelated;}.s{font-size:15pt;margin-top:8mm;}.e{font-size:10pt;color:#777;margin-top:10mm;}'
@@ -16340,10 +16341,10 @@ function ckJoinVenueModal(ev){
         + '<' + 'script>setTimeout(function(){ window.print(); }, 300);</' + 'script></body></html>');
       w.document.close();
     };
-  }).catch(function(e){ toast(permMsg(e, '申し込みQRを作れませんでした。ルールの反映をオーナーに確認してください')); });
+  }).catch(function(e){ toast(permMsg(e, '登録QRを作れませんでした。ルールの反映をオーナーに確認してください')); });
 }
 
-/* 会員証（ビジネスメンバー）の「💜 ユーザーを招待」: 自分が紹介者として入る申し込みQR（キー r_20文字）。
+/* 会員証（ビジネスメンバー）の「💜 ユーザーを招待」: 自分が紹介者として入る登録QR（キー r_20文字）。
    準備中は、オーナーが指定した会員番号（checkinConfig/beauty.cardNos）の会員証だけに出す。設定は端末に6時間覚える */
 function ckBeautyCardNos(cb){
   var c = null;
@@ -16363,7 +16364,7 @@ function renderUserInvite(c, token){
   ckBeautyCardNos(function(nos){
     if(nos.map(function(x){ return String(x).toUpperCase(); }).indexOf(String(c.no).toUpperCase()) < 0) return;
     el.innerHTML = '<div class="uiwrap"><div class="next-head">INVITATION</div>'
-      + '<p class="ui-s">お客さんにこのQRを読んでもらうと、あなたが紹介者として入った申し込みページが開きます。リンクで送って、前の日に申し込んでもらうこともできます。</p>'
+      + '<p class="ui-s">お客さんにこのQRを読んでもらうと、あなたが紹介者として入った登録ページが開きます。リンクで送って、前の日に登録してもらうこともできます。</p>'
       + '<button class="primary" id="uiOpen" style="width:100%;">💜 INVITATION</button></div>';
     $('uiOpen').onclick = function(){ ckJoinRefOpen(c, token); };
   });
@@ -16383,14 +16384,14 @@ function ckJoinRefOpen(c, token){
     $('uiOpen').disabled = false;
     var url = ckJoinUrl(k);
     modal('<h2>💜 INVITATION</h2>'
-      + '<p style="font-size:13px;color:var(--sub);margin:-4px 0 8px;">お客さんのスマホのカメラで読んでもらってください。紹介者にあなたが入った申し込みページが開きます（QRの画面にお名前は出ません）。</p>'
+      + '<p style="font-size:13px;color:var(--sub);margin:-4px 0 8px;">お客さんのスマホのカメラで読んでもらってください。紹介者にあなたが入った登録ページが開きます（QRの画面にお名前は出ません）。</p>'
       + '<div class="jv-poster"><p class="jv-br">NAVIGATOR Beauty</p><p class="jv-t">はじめての方はこちら</p><div id="uiQr"></div>'
       + '<p class="jv-s">スマホのカメラで読んで、お名前を入れてください</p></div>'
       + '<div class="btns"><button id="uiShare">リンクを送る</button><button class="primary" id="uiClose">閉じる</button></div>', true);
     makeQr($('uiQr'), url, 220);
     $('uiClose').onclick = closeModal;
     $('uiShare').onclick = function(){
-      var msg = 'NAVIGATOR Beauty の申し込みページです。お名前を入れると受付票が出るので、当日、受付で見せてください。\n' + url;
+      var msg = 'NAVIGATOR Beauty の登録ページです。お名前を入れると受付票が出るので、当日、受付で見せてください。\n' + url;
       if(navigator.share){ navigator.share({ text: msg }).catch(function(){}); return; }
       try{ navigator.clipboard.writeText(msg).then(function(){ toast('案内文をコピーしました。LINEなどに貼ってください'); }, function(){ toast(url); }); }catch(e){ toast(url); }
     };
@@ -16400,7 +16401,7 @@ function ckJoinRefOpen(c, token){
   });
 }
 
-/* 💜 v127: ユーザーのカードの「友だちを招待」。招待リンク（キー f_20文字）から申し込むと、紹介者はこのユーザーの紹介者、
+/* 💜 v127: ユーザーのカードの「友だちを招待」。招待リンク（キー f_20文字）から登録すると、紹介者はこのユーザーの紹介者、
    招待した人はこのユーザーになる。受付で登録されると、このカードに「来てくれた」（inv_{ID}）が入る */
 function renderFriendInvite(c, token){
   var el = $('fiArea');
@@ -16410,7 +16411,7 @@ function renderFriendInvite(c, token){
   var fr = Object.keys(c).filter(function(k){ return k.indexOf('inv_') === 0 && c[k] && c[k].n; })
     .map(function(k){ return c[k]; }).sort(function(x, y){ return String(y.d || '').localeCompare(String(x.d || '')); });
   el.innerHTML = '<div class="fiwrap"><div class="next-head">INVITE</div>'
-    + '<p class="ui-s">友だちを DAY に誘えます。招待リンクから申し込んでもらうと、紹介者が自動で入って、受付が早く終わります。</p>'
+    + '<p class="ui-s">友だちを DAY に誘えます。招待リンクから登録してもらうと、紹介者が自動で入って、受付が早く終わります。</p>'
     + '<button class="primary" id="fiSend" style="width:100%;">招待リンクを送る</button>'
     + '<button id="fiQr" style="width:100%;margin-top:8px;">その場でQRを見せる</button>'
     + '<div class="fi-list"><div class="mp-h">招待した友だち' + (fr.length ? '<small>' + fr.length + '人</small>' : '') + '</div>'
@@ -16434,7 +16435,7 @@ function ckJoinFriendGo(c, token, how){
       return;
     }
     modal('<h2>💜 友だちを招待</h2>'
-      + '<p style="font-size:13px;color:var(--sub);margin:-4px 0 8px;">友だちのスマホのカメラで読んでもらってください。申し込みページが開きます。</p>'
+      + '<p style="font-size:13px;color:var(--sub);margin:-4px 0 8px;">友だちのスマホのカメラで読んでもらってください。登録ページが開きます。</p>'
       + '<div class="jv-poster"><p class="jv-br">NAVIGATOR Beauty</p><p class="jv-t">' + esc(c.name || '') + ' さんからの招待</p><div id="fiQrBox"></div>'
       + '<p class="jv-s">スマホのカメラで読んで、お名前を入れてください</p></div>'
       + '<div class="btns"><button class="primary" id="fiClose">閉じる</button></div>', true);

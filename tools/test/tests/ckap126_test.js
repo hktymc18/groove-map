@@ -15,7 +15,7 @@ const TODAY = ymd(new Date());
   for (const dark of [false, true]) {
     const { ctx, page, ev, wt, errs } = await P.open(b, { dark, hash: '#uj=v_evA', data: Object.assign({}, venue) });
     const t0 = await ev(`document.getElementById('joinBox').innerText`);
-    c('申し込みページ：ユニオンとイベントが出る' + (dark ? '（ダーク）' : ''), /はじめての方の申し込み/.test(t0) && /ANTARES/.test(t0) && /12月のDAY/.test(t0) && !!(await ev(`!!document.getElementById('jnRef')`)), t0);
+    c('申し込みページ：ユニオンとイベントが出る' + (dark ? '（ダーク）' : ''), /はじめての方の登録/.test(t0) && /登録する/.test(t0) && /ANTARES/.test(t0) && /12月のDAY/.test(t0) && !!(await ev(`!!document.getElementById('jnRef')`)), t0);
     c('ログイン画面や受付の画面は出ない', (await ev(`document.getElementById('vLogin').classList.contains('hide') && document.getElementById('vApp').classList.contains('hide')`)) === true);
     await page.screenshot({ path: OUT + '/ckap126_form' + (dark ? '_d' : '') + '.png', fullPage: true });
     if (!dark) {
@@ -40,7 +40,7 @@ const TODAY = ymd(new Date());
       await page.goto('https://hktymc18.github.io/groove-map/checkin/index.html#uj=v_evA'); await page.reload(); await wt(1500);
       c('入口を開き直すと同じ受付票', (await ev(`document.getElementById('jnQr') && document.getElementById('jnQr').getAttribute('data-qr')`)) === 'ua:' + appId);
       await ev(`document.getElementById('jnOther').click()`); await wt(500);
-      c('「別の人が、このスマホで申し込む」で申し込みページに戻る', !!(await ev(`!!document.getElementById('jnName')`)) && /uj=v_evA/.test(await ev('location.hash')));
+      c('「別の人が、このスマホで登録する」で申し込みページに戻る', !!(await ev(`!!document.getElementById('jnName')`)) && /uj=v_evA/.test(await ev('location.hash')));
     } else {
       await ev(`(function(){ document.getElementById('jnName').value='見本 みどり'; document.getElementById('jnOk').checked=true; document.getElementById('jnGo').click(); })()`); await wt(500);
       await page.screenshot({ path: OUT + '/ckap126_ticket_d.png', fullPage: true });
@@ -51,7 +51,7 @@ const TODAY = ymd(new Date());
   // 終わったイベント・ない入口
   {
     const o = await P.open(b, { hash: '#uj=v_evOld', data: { 'ckJoin/v_evOld': { kind: 'venue', union: 'ANTARES', evId: 'evOld' }, 'checkinEvents/evOld': { date: '2026-01-01', name: '古い', unions: ['ANTARES'] } } });
-    c('終わったイベントの会場QRは使えない', /申し込みは終わりました/.test(await o.ev(`document.getElementById('joinBox').innerText`)));
+    c('終わったイベントの会場QRは使えない', /登録は終わりました/.test(await o.ev(`document.getElementById('joinBox').innerText`)));
     await o.ctx.close();
     const o2 = await P.open(b, { hash: '#uj=v_nope', data: {} });
     c('ない入口は「このQRは使えません」', /このQRは使えません/.test(await o2.ev(`document.getElementById('joinBox').innerText`)));
@@ -88,7 +88,7 @@ const TODAY = ymd(new Date());
     await ev(`window.__ck.scan('ua:zzzzzzzzzzzzzzzzzzzzzzzz', 'scan')`); await wt(400);
     c('ない受付票は「見つからない受付票」', /見つからない受付票/.test(await ev(`document.getElementById('stageBody').innerText`)));
     await ev(`window.__ck.scan('https://hktymc18.github.io/groove-map/checkin/index.html#uj=v_evA', 'scan')`); await wt(300);
-    c('申し込み用のQRを受付で読むと案内が出る', /申し込み用のQRです/.test(await ev(`document.getElementById('stageBody').innerText`)));
+    c('申し込み用のQRを受付で読むと案内が出る', /登録用のQRです/.test(await ev(`document.getElementById('stageBody').innerText`)));
     // 会場のQRから来て紹介者が空 → 受付で入れる
     await seed('blankblankblankblankblan', { at: Date.now(), refName: '' });
     await ev(`window.__ck.scan('ua:blankblankblankblankblan', 'scan')`); await wt(400);
