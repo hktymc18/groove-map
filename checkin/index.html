@@ -3133,10 +3133,11 @@ if(gTrainerMode) document.documentElement.classList.add('trm');   // 🎓 研修
    checkin/index.html を変更したら APP_VER を上げ、CHANGELOG の先頭に
    ユーザー向けの変更点を追記する（CLAUDE.md の規約参照）。
    未読の更新があると📣の横に赤丸が付き、開くと既読になる */
-var APP_VER = 'v185';
+var APP_VER = 'v186';
 // 🙈 お知らせ（更新履歴）の表示を一時停止中（ネタバレ防止・オーナーの指示）。再開するときは false に
 var CHANGELOG_OFF = true;
 var CHANGELOG = [
+  { v: 'v186', d: '2026/11/29', items: ['💜 名簿の「ユーザー」の編集に、会員番号（コピーできる）を出しました'] },
   { v: 'v185', d: '2026/11/29', items: ['💜 はじめての方の登録は、紹介者のQR・友だちの招待リンクからだけになりました（会場のQRはなくしました）', '新しい機能の準備をしました'] },
   { v: 'v184', d: '2026/11/29', items: ['💜 はじめての方のページの「申し込む」を「登録する」に変えました'] },
   { v: 'v183', d: '2026/11/27', items: ['📷 マイページの「自分だけの写真」は終わりにしました。スマホの中に保存していた写真も消えます', '新しい機能の準備をしました'] },
@@ -9861,8 +9862,11 @@ function ckUserEditModal(u){
         .map(function(m){ return '<option value="' + esc(m.name) + '"></option>'; }).join('') + '</datalist>'
     + '<p style="font-size:12.5px;color:var(--sub);">来場 ' + (u.visits || 0) + '回・最後の来場 ' + esc(ckUserDay(u.lastAt) || '—')
     + (u.byName ? '・登録: ' + esc(u.byName) : '') + '</p>'
+    // 💜 v186: 会員番号（「💜 Beauty」タブの「相談を出す・試す会員番号」に入れる番号）
+    + '<p style="font-size:12.5px;color:var(--sub);display:flex;gap:8px;align-items:center;flex-wrap:wrap;">会員番号 <b class="mono" id="ueNo" style="user-select:all;">' + esc(u.uid || '') + '</b><button type="button" id="ueNoCp" style="padding:4px 10px;">コピー</button></p>'
     + '<div class="btns"><button id="ueCancel">キャンセル</button><button class="primary" id="ueGo">保存</button></div>');
   $('ueCancel').onclick = closeModal;
+  $('ueNoCp').onclick = function(){ var t = u.uid || ''; try{ navigator.clipboard.writeText(t).then(function(){ toast('会員番号をコピーしました'); }, function(){ toast(t); }); }catch(e){ toast(t); } };
   $('ueGo').onclick = function(){
     var nm = $('ueName').value.trim(), rf = $('ueRef').value.trim(), rno = '';
     if(!nm){ toast('氏名を入れてください'); return; }

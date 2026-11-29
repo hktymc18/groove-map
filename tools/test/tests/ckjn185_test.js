@@ -74,6 +74,11 @@ const join = { ['ckJoin/' + RK]: { kind: 'ref', union: 'ANTARES', refNo: 'P004',
     await ev(`document.querySelector('#rosterKind [data-k="user"]').click()`); await wt(900);
     const rt = await ev(`document.getElementById('pRoster').innerText`);
     c('ユーザーの名簿に入る・「アプリで登録・来場前」の印（来た人は来場回数）', /見本 みどり[\s\S]*アプリで登録・来場前/.test(rt) && /来場 3回/.test(rt), rt.slice(0, 400));
+    // v186: 編集に会員番号（相談を出す「試す会員番号」に入れる）
+    await ev(`document.querySelector('#pRoster [data-ua="edit"][data-uid="u17640000000005678"]').click()`); await wt(300);
+    c('（v186）名簿の「ユーザー」の編集に会員番号とコピー', (await ev(`document.getElementById('ueNo').textContent`)) === 'u17640000000005678' && !!(await ev(`!!document.getElementById('ueNoCp')`)));
+    await page.screenshot({ path: OUT + '/ckjn186_no.png' });
+    await ev(`document.getElementById('ueCancel').click()`);
     await ev(`document.querySelector('nav button[data-pane="pBeauty"]').click()`); await wt(900);
     const jt = await ev(`document.getElementById('btJn').innerText`);
     c('オーナー：「🆕 はじめての方の登録」のスイッチ（いまはオフ）', /はじめての方の登録/.test(jt) && /受付で受付票を読んでから使える/.test(jt), jt);
