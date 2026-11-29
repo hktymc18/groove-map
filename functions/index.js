@@ -258,6 +258,16 @@ exports.beautyDmMsg = onDocumentCreated(
 //   鍵はシークレット TRIAGE_KEY（firebase functions:secrets:set TRIAGE_KEY）。ヘッダー X-Triage-Key が違えば 401。
 //   ブラウザからは呼ばないので CORS は付けない。外から呼ぶので invoker は public（鍵で守る）。
 //   デプロイ: firebase deploy --only functions:fbTriageQueue,functions:fbTriageWrite
+// 💜 受付 v185: はじめての方の登録（紹介者の QR・友だちの招待リンク）→ すぐカードを作る（オーナーが「すぐ使える」をオンにした時だけ）
+const join = require('./join');
+exports.beautyJoin = onDocumentCreated(
+  { document: 'ckApply/{id}', region: 'asia-northeast1', memory: '256MiB' },
+  async (event) => {
+    const a = event.data ? event.data.data() : null;
+    try { console.log('beauty join ' + JSON.stringify(await join.onApply(admin.firestore(), event.params.id, a, Date.now(), admin.firestore.FieldValue.serverTimestamp()))); }
+    catch (e) { console.log('beauty join error ' + e); }
+  });
+
 const { onRequest } = require('firebase-functions/v2/https');
 const { defineSecret } = require('firebase-functions/params');
 const triage = require('./triage');
