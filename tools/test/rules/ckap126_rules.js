@@ -63,11 +63,13 @@ const AID = 'abcdefghijkmnpqrstuvwxyz', AID2 = 'bcdefghijkmnpqrstuvwxyz2', AID3 
   c('会員証のキーだけ（入口なし）は作れない', !(await ok(setDoc(doc(anon, 'cards/' + TOKOLD + '/join/me'), { k: RK3, at: serverTimestamp() }))));
 
   // 申し込み（本人・ログインなし）
-  const A = (x) => Object.assign({ join: 'v_ev1', name: '見本 みどり', kana: 'みほん みどり', union: 'U1', refNo: '', refName: '架空 太郎', evId: 'ev1', ok: true, st: 'wait', at: serverTimestamp() }, x);
-  c('会場のQRから申し込める', await ok(setDoc(doc(anon, 'ckApply/' + AID), A())));
-  c('紹介者のQRから申し込める', await ok(setDoc(doc(anon, 'ckApply/' + AID2), A({ join: RK, refNo: 'ZZ0001', evId: '' }))));
-  c('紹介者のQRで、紹介者を変えては申し込めない', !(await ok(setDoc(doc(anon, 'ckApply/' + AID3), A({ join: RK, refNo: 'ZZ0001', refName: '別の人', evId: '' })))));
-  c('会場のQRで、紹介者の番号を入れては申し込めない', !(await ok(setDoc(doc(anon, 'ckApply/' + AID3), A({ refNo: 'ZZ0001' })))));
+  // v185: 会場の QR からの登録はなくした。紹介者の QR（と友だちの招待リンク）だけ
+  const A = (x) => Object.assign({ join: RK, name: '見本 みどり', kana: 'みほん みどり', union: 'U1', refNo: 'ZZ0001', refName: '架空 太郎', evId: '', ok: true, st: 'wait', at: serverTimestamp() }, x);
+  c('（v185）会場のQRからは登録できない', !(await ok(setDoc(doc(anon, 'ckApply/' + AID3), A({ join: 'v_ev1', refNo: '', evId: 'ev1' })))));
+  c('紹介者のQRから申し込める', await ok(setDoc(doc(anon, 'ckApply/' + AID), A())));
+  c('紹介者のQRから申し込める（2人目）', await ok(setDoc(doc(anon, 'ckApply/' + AID2), A())));
+  c('紹介者のQRで、紹介者を変えては申し込めない', !(await ok(setDoc(doc(anon, 'ckApply/' + AID3), A({ refName: '別の人' })))));
+  c('紹介者のQRで、ほかの紹介者の番号を入れては申し込めない', !(await ok(setDoc(doc(anon, 'ckApply/' + AID3), A({ refNo: 'ZZ0002' })))));
   c('ユニオンが入口と違うと申し込めない', !(await ok(setDoc(doc(anon, 'ckApply/' + AID3), A({ union: 'U2' })))));
   c('ない入口では申し込めない', !(await ok(setDoc(doc(anon, 'ckApply/' + AID3), A({ join: 'v_nope' })))));
   c('同意がないと申し込めない', !(await ok(setDoc(doc(anon, 'ckApply/' + AID3), A({ ok: false })))));

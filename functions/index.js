@@ -246,7 +246,8 @@ exports.beautyDaily = onSchedule(
 //   デプロイ: firebase deploy --only functions:beautyDmMsg（はじめての時は Eventarc の有効化を聞かれることがある）
 const { onDocumentCreated } = require('firebase-functions/v2/firestore');
 exports.beautyDmMsg = onDocumentCreated(
-  { document: 'ckDm/{tid}/m/{mid}', region: 'asia-northeast1', memory: '256MiB' },
+  // データベース（Firestore）が nam5（アメリカ）にあるので、書き込みで動く関数は同じアメリカ（us-central1）に置く（東京だと作れない）
+  { document: 'ckDm/{tid}/m/{mid}', region: 'us-central1', memory: '256MiB' },
   async (event) => {
     const m = event.data ? event.data.data() : null;
     try { console.log('beauty dm ' + JSON.stringify(await dm.onMsg(admin.firestore(), admin.messaging(), event.params.tid, m, Date.now()))); } catch (e) { console.log('beauty dm error ' + e); }
@@ -258,6 +259,16 @@ exports.beautyDmMsg = onDocumentCreated(
 //   鍵はシークレット TRIAGE_KEY（firebase functions:secrets:set TRIAGE_KEY）。ヘッダー X-Triage-Key が違えば 401。
 //   ブラウザからは呼ばないので CORS は付けない。外から呼ぶので invoker は public（鍵で守る）。
 //   デプロイ: firebase deploy --only functions:fbTriageQueue,functions:fbTriageWrite
+// 💜 受付 v185: はじめての方の登録（紹介者の QR・友だちの招待リンク）→ すぐカードを作る（オーナーが「すぐ使える」をオンにした時だけ）
+const join = require('./join');
+exports.beautyJoin = onDocumentCreated(
+  { document: 'ckApply/{id}', region: 'us-central1', memory: '256MiB' },   // データベースと同じアメリカ（上の beautyDmMsg と同じ理由）
+  async (event) => {
+    const a = event.data ? event.data.data() : null;
+    try { console.log('beauty join ' + JSON.stringify(await join.onApply(admin.firestore(), event.params.id, a, Date.now(), admin.firestore.FieldValue.serverTimestamp()))); }
+    catch (e) { console.log('beauty join error ' + e); }
+  });
+
 const { onRequest } = require('firebase-functions/v2/https');
 const { defineSecret } = require('firebase-functions/params');
 const triage = require('./triage');

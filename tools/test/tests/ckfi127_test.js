@@ -60,7 +60,7 @@ const OUT = path.join(__dirname, '../out');
     await ev(`window.__ck.db().collection('ckApply').doc('${appId}').set({ union: '${un}', at: Date.now() }, { merge: true })`);
     await ev(`window.__ck.scan('ua:${appId}', 'scan')`); await wt(500);
     const m = await ev(`document.querySelector('.modal') ? document.querySelector('.modal').innerText : ''`);
-    c('受付の確かめる画面に「招待した人」と、招待リンクからの申し込み', /招待した人\s*見本 はなこ/.test(m) && /友だちの招待リンクから申し込みました（P004）/.test(m) && (await ev(`document.getElementById('apRef').readOnly`)) === true, m);
+    c('受付の確かめる画面に「招待した人」と、招待リンクからの申し込み', /招待した人\s*見本 はなこ/.test(m) && /友だちの招待リンクから登録しました（P004）/.test(m) && (await ev(`document.getElementById('apRef').readOnly`)) === true, m);
     await page.screenshot({ path: OUT + '/ckfi127_desk.png' });
     await ev(`document.getElementById('apGo').click()`); await wt(900);
     const r = JSON.parse(await ev(`(function(){ var d=window.__ck.db(); return d.collection('ckApply').doc('${appId}').get().then(function(s){ var a=s.data(); return Promise.all([d.collection('checkinUsers').doc(a.uid).get(), d.collection('cards').doc('${tok}').get()]).then(function(x){ return JSON.stringify({ a: a, u: x[0].data(), c: x[1].data() }); }); }); })()`));

@@ -1,4 +1,4 @@
-// 受付 v126：ユーザーの申し込み（NAVIGATOR Beauty・準備中）。会場のQR／紹介者のQR → 本人が申し込み → 受付票 →
+// 受付 v126：ユーザーの登録（NAVIGATOR Beauty・準備中）。紹介者のQR → 本人が登録 → 受付票 →（v185: 会場のQRはなくした）
 //   受付で受付票を1回読む → 登録して受付 → 本人の画面がカードに変わる（架空データ・練習モード）
 const path = require('path');
 const P = require('../lib/ckpage.js');
@@ -9,13 +9,14 @@ const pad = n => (n < 10 ? '0' : '') + n, ymd = d => d.getFullYear() + '-' + pad
 const TODAY = ymd(new Date());
 (async () => {
   const b = await P.browser();
-  const venue = { 'ckJoin/v_evA': { kind: 'venue', union: 'ANTARES', evId: 'evA' }, 'checkinEvents/evA': { date: TODAY, name: '12月のDAY', hostUnion: 'ANTARES', unions: ['ANTARES'] } };
+  const RK = 'r_aaaaaaaaaaaaaaaaaaaa';
+  const venue = { ['ckJoin/' + RK]: { kind: 'ref', union: 'ANTARES', refNo: 'P004', refName: 'ジェッ子 ちゃん' } };
   let app = null, appId = '';
-  // ① 会場のQRから本人が申し込む
+  // ① 紹介者のQRから本人が登録する
   for (const dark of [false, true]) {
-    const { ctx, page, ev, wt, errs } = await P.open(b, { dark, hash: '#uj=v_evA', data: Object.assign({}, venue) });
+    const { ctx, page, ev, wt, errs } = await P.open(b, { dark, hash: '#uj=' + RK, data: Object.assign({}, venue) });
     const t0 = await ev(`document.getElementById('joinBox').innerText`);
-    c('申し込みページ：ユニオンとイベントが出る' + (dark ? '（ダーク）' : ''), /はじめての方の申し込み/.test(t0) && /ANTARES/.test(t0) && /12月のDAY/.test(t0) && !!(await ev(`!!document.getElementById('jnRef')`)), t0);
+    c('登録ページ：ユニオンと紹介者が出る・紹介者の欄はない' + (dark ? '（ダーク）' : ''), /はじめての方の登録/.test(t0) && /登録する/.test(t0) && /ANTARES/.test(t0) && /紹介：ジェッ子 ちゃん/.test(t0) && !(await ev(`!!document.getElementById('jnRef')`)), t0);
     c('ログイン画面や受付の画面は出ない', (await ev(`document.getElementById('vLogin').classList.contains('hide') && document.getElementById('vApp').classList.contains('hide')`)) === true);
     await page.screenshot({ path: OUT + '/ckap126_form' + (dark ? '_d' : '') + '.png', fullPage: true });
     if (!dark) {
@@ -23,11 +24,11 @@ const TODAY = ymd(new Date());
       c('名前がないと申し込めない', /お名前を入れて/.test(await ev(`document.getElementById('jnErr').textContent`)));
       await ev(`(function(){ document.getElementById('jnName').value='見本  みどり'; document.getElementById('jnGo').click(); })()`); await wt(200);
       c('同意がないと申し込めない', /同意/.test(await ev(`document.getElementById('jnErr').textContent`)));
-      await ev(`(function(){ document.getElementById('jnKana').value='みほん みどり'; document.getElementById('jnRef').value='ジェッ子 ちゃん'; document.getElementById('jnOk').checked=true; document.getElementById('jnGo').click(); })()`); await wt(500);
+      await ev(`(function(){ document.getElementById('jnKana').value='みほん みどり'; document.getElementById('jnOk').checked=true; document.getElementById('jnGo').click(); })()`); await wt(500);
       appId = await ev(`(location.hash.match(/ua=([a-z0-9]{24})/)||[])[1]||''`);
       app = JSON.parse(await ev(`JSON.stringify(window.__FBDATA['ckApply/${appId}']||null)`) || 'null');
       c('申し込むと受付票のページになる（キー24文字）', /^[a-z0-9]{24}$/.test(appId), await ev('location.hash'));
-      c('申し込みの中身（名前・ふりがな・紹介者・入口・イベント・同意・待ち）', app && app.name === '見本 みどり' && app.kana === 'みほん みどり' && app.refName === 'ジェッ子 ちゃん' && app.refNo === '' && app.join === 'v_evA' && app.evId === 'evA' && app.union === 'ANTARES' && app.ok === true && app.st === 'wait', JSON.stringify(app));
+      c('申し込みの中身（名前・ふりがな・紹介者・入口・イベント・同意・待ち）', app && app.name === '見本 みどり' && app.kana === 'みほん みどり' && app.refName === 'ジェッ子 ちゃん' && app.refNo === 'P004' && app.join === RK && app.evId === '' && app.union === 'ANTARES' && app.ok === true && app.st === 'wait', JSON.stringify(app));
       const t1 = await ev(`document.getElementById('joinBox').innerText`);
       c('受付票：名前・受付で見せる案内・カードに変わる案内', /見本 みどり さん/.test(t1) && /受付でこの画面を見せて/.test(t1) && /カードに変わります/.test(t1), t1);
       c('受付票に紹介者の名前は出さない（v137）', !/紹介/.test(t1) && !/ジェッ子/.test(t1), t1);
@@ -37,10 +38,10 @@ const TODAY = ymd(new Date());
       // 同じスマホで入口を開き直すと、同じ受付票が出る（二重に申し込まない）
       // 読み込み直すとスタブのデータが初めに戻るので、申し込みを足しておく（本物ではサーバーに残っている）
       await page.addInitScript(d => { window.__FBDATA = Object.assign(window.__FBDATA || {}, d); }, { ['ckApply/' + appId]: app });
-      await page.goto('https://hktymc18.github.io/groove-map/checkin/index.html#uj=v_evA'); await page.reload(); await wt(1500);
+      await page.goto('https://hktymc18.github.io/groove-map/checkin/index.html#uj=' + RK); await page.reload(); await wt(1500);
       c('入口を開き直すと同じ受付票', (await ev(`document.getElementById('jnQr') && document.getElementById('jnQr').getAttribute('data-qr')`)) === 'ua:' + appId);
       await ev(`document.getElementById('jnOther').click()`); await wt(500);
-      c('「別の人が、このスマホで申し込む」で申し込みページに戻る', !!(await ev(`!!document.getElementById('jnName')`)) && /uj=v_evA/.test(await ev('location.hash')));
+      c('「別の人が、このスマホで登録する」で申し込みページに戻る', !!(await ev(`!!document.getElementById('jnName')`)) && /uj=r_a/.test(await ev('location.hash')));
     } else {
       await ev(`(function(){ document.getElementById('jnName').value='見本 みどり'; document.getElementById('jnOk').checked=true; document.getElementById('jnGo').click(); })()`); await wt(500);
       await page.screenshot({ path: OUT + '/ckap126_ticket_d.png', fullPage: true });
@@ -50,8 +51,9 @@ const TODAY = ymd(new Date());
   }
   // 終わったイベント・ない入口
   {
-    const o = await P.open(b, { hash: '#uj=v_evOld', data: { 'ckJoin/v_evOld': { kind: 'venue', union: 'ANTARES', evId: 'evOld' }, 'checkinEvents/evOld': { date: '2026-01-01', name: '古い', unions: ['ANTARES'] } } });
-    c('終わったイベントの会場QRは使えない', /申し込みは終わりました/.test(await o.ev(`document.getElementById('joinBox').innerText`)));
+    const o = await P.open(b, { hash: '#uj=v_evA', data: { 'ckJoin/v_evA': { kind: 'venue', union: 'ANTARES', evId: 'evA' }, 'checkinEvents/evA': { date: TODAY, name: '12月のDAY', unions: ['ANTARES'] } } });
+    const tv = await o.ev(`document.getElementById('joinBox').innerText`);
+    c('（v185）会場のQRは、今日のイベントでも使えない（紹介者にもらう案内）', /このQRは使えなくなりました/.test(tv) && /紹介してくれた人に/.test(tv) && !(await o.ev(`!!document.getElementById('jnName')`)), tv);
     await o.ctx.close();
     const o2 = await P.open(b, { hash: '#uj=v_nope', data: {} });
     c('ない入口は「このQRは使えません」', /このQRは使えません/.test(await o2.ev(`document.getElementById('joinBox').innerText`)));
@@ -68,7 +70,7 @@ const TODAY = ymd(new Date());
     await seed(appId, { at: Date.now() });
     await ev(`window.__ck.scan('ua:${appId}', 'scan')`); await wt(500);
     const m = await ev(`document.querySelector('.modal') ? document.querySelector('.modal').innerText : ''`);
-    c('受付票を読むと、確かめる画面（名前・紹介者が名簿にいる・ユニオン・参加費）', /NAVIGATOR Beauty 新規登録/.test(m) && !/ユーザー|ビジネスメンバー/.test(m) && (await ev(`document.getElementById('apName').value`)) === '見本 みどり' && /名簿にいます（P004）/.test(m) && /参加費/.test(m), m);
+    c('受付票を読むと、確かめる画面（名前・紹介者が名簿にいる・ユニオン・参加費）', /NAVIGATOR Beauty 新規登録/.test(m) && !/ユーザー|ビジネスメンバー/.test(m) && (await ev(`document.getElementById('apName').value`)) === '見本 みどり' && /紹介者のQRから登録しました（P004）/.test(m) && /参加費/.test(m), m);
     await page.screenshot({ path: OUT + '/ckap126_desk.png' });
     await ev(`document.getElementById('apGo').click()`); await wt(800);
     const st = JSON.parse(await ev(`(function(){ var r=window.__ck.rec(); var ids=Object.keys(r.att).filter(function(x){ return r.att[x].kind==='user'; }); return window.__ck.db().collection('ckApply').doc('${appId}').get().then(function(s){ var a=s.data(); return window.__ck.db().collection('checkinUsers').doc(a.uid||'x').get().then(function(u){ return JSON.stringify({ ids: ids, att: r.att[ids[0]]||null, a: a, u: u.exists ? u.data() : null, stage: document.getElementById('stageBody').innerText }); }); }); })()`));
@@ -88,9 +90,9 @@ const TODAY = ymd(new Date());
     await ev(`window.__ck.scan('ua:zzzzzzzzzzzzzzzzzzzzzzzz', 'scan')`); await wt(400);
     c('ない受付票は「見つからない受付票」', /見つからない受付票/.test(await ev(`document.getElementById('stageBody').innerText`)));
     await ev(`window.__ck.scan('https://hktymc18.github.io/groove-map/checkin/index.html#uj=v_evA', 'scan')`); await wt(300);
-    c('申し込み用のQRを受付で読むと案内が出る', /申し込み用のQRです/.test(await ev(`document.getElementById('stageBody').innerText`)));
-    // 会場のQRから来て紹介者が空 → 受付で入れる
-    await seed('blankblankblankblankblan', { at: Date.now(), refName: '' });
+    c('申し込み用のQRを受付で読むと案内が出る', /登録用のQRです/.test(await ev(`document.getElementById('stageBody').innerText`)));
+    // 前に会場のQRから登録した受付票（紹介者が空）→ 受付で入れる
+    await seed('blankblankblankblankblan', { at: Date.now(), refName: '', refNo: '', join: 'v_evA' });
     await ev(`window.__ck.scan('ua:blankblankblankblankblan', 'scan')`); await wt(400);
     await ev(`document.getElementById('apGo').click()`); await wt(200);
     c('紹介者が空のままでは登録しない', /紹介者を入れて/.test(await ev(`document.getElementById('toast').textContent`)) && !!(await ev(`!!document.getElementById('apGo')`)));
@@ -145,23 +147,14 @@ const TODAY = ymd(new Date());
     c('ユーザーのカードには「INVITATION」が出ない', (await ou.ev(`document.getElementById('uiArea').innerHTML`)) === '');
     await ou.ctx.close();
   }
-  // ⑤ イベントの一覧の「💜 申し込みQR」・確認メンバーの画面の会員番号
+  // ⑤ イベントの一覧（v185: 会場の登録QRはない）・確認メンバーの画面の会員番号
   {
     const OWNER = 'j2DPDAccCygHmR9i5K3bTvHnH0V2';
     const data = { 'checkinUnions/GRANT': { name: 'GRANT', unionAdmins: [OWNER] }, 'checkinEvents/evG': { date: TODAY, month: TODAY.slice(0, 7), name: '12月のDAY', hostUnion: 'GRANT', unions: ['GRANT'] }, 'checkinConfig/beauty': { testers: [], cardNos: ['ZZ0001'] } };
     const { ctx, page, ev, wt, errs } = await P.open(b, { expose: true, data });
     await ev(`(function(){ var x=document.getElementById('gxHintOk'); if(x) x.click(); })()`);
     await ev(`document.querySelector('nav button[data-pane="pEvents"]').click()`); await wt(800);
-    const has = await ev(`!!document.querySelector('#evList button[data-a="ujqr"]')`);
-    c('イベントの一覧に「💜 申し込みQR」（オーナー・今日以降）', has);
-    if (has) {
-      await ev(`document.querySelector('#evList button[data-a="ujqr"]').click()`); await wt(500);
-      const j = JSON.parse(await ev(`JSON.stringify(window.__FBDATA['ckJoin/v_evG']||null)`));
-      c('押すと会場のQRの入口ができる', j && j.kind === 'venue' && j.union === 'GRANT' && j.evId === 'evG' && j.by === OWNER, JSON.stringify(j));
-      c('会場のQRは申し込みページのURL', (await ev(`document.getElementById('jvQr').getAttribute('data-qr')`)) === 'https://hktymc18.github.io/groove-map/checkin/index.html#uj=v_evG');
-      await page.screenshot({ path: OUT + '/ckap126_venue.png' });
-      await ev(`document.getElementById('jvClose').click()`);
-    }
+    c('（v185）イベントの一覧に「会場の登録QR」は出ない（オーナーでも）', (await ev(`document.querySelectorAll('#evList .evrow').length`)) > 0 && !(await ev(`!!document.querySelector('#evList button[data-a="ujqr"]')`)));
     await ev(`document.querySelector('nav button[data-pane="pRoster"]').click()`); await wt(600);
     await ev(`document.getElementById('btnBeautyTesters').click()`); await wt(500);
     c('確認メンバーの画面に、今の会員番号', /ZZ0001/.test(await ev(`document.getElementById('caNos').value`)));

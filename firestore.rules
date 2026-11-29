@@ -784,7 +784,9 @@ service cloud.firestore {
       allow update: if isCkAdmin(resource.data.get('union', ''))
                     && request.resource.data.get('union', '') == resource.data.get('union', '');
       allow update: if signedIn() && notDisabled(request.auth.uid) && ckMyUnion() != ''
-                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['visits', 'lastAt', 'lastEv', 'prysm', 'prysmAt'])
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['visits', 'lastAt', 'lastEv', 'prysm', 'prysmAt', 'firstEv'])
+                    // 受付v185: アプリで登録した人の、はじめての来場（firstEv が空の時だけ入れられる）
+                    && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['firstEv']) || resource.data.get('firstEv', '') == '')
                     && (request.resource.data.get('visits', 0) == resource.data.get('visits', 0)
                         || request.resource.data.get('visits', 0) == resource.data.get('visits', 0) + 1)
                     && (!('prysm' in request.resource.data)
@@ -935,9 +937,10 @@ service cloud.firestore {
       allow list: if false;
       // 💜 受付v119: 準備中のユーザー機能を見られる確認メンバー（オーナーだけが指定）
       allow create, update: if isOwnerUid() && id == 'beauty'
-        && request.resource.data.keys().hasOnly(['testers', 'cardNos', 'csOpen', 'csNos', 'by', 'at'])
+        && request.resource.data.keys().hasOnly(['testers', 'cardNos', 'csOpen', 'csNos', 'instant', 'by', 'at'])
         && request.resource.data.get('testers', []) is list && request.resource.data.get('testers', []).size() <= 100
         && request.resource.data.get('csOpen', false) is bool
+        && request.resource.data.get('instant', false) is bool
         && request.resource.data.get('csNos', []) is list && request.resource.data.get('csNos', []).size() <= 100
         && request.resource.data.get('cardNos', []) is list && request.resource.data.get('cardNos', []).size() <= 300
         && request.resource.data.by == request.auth.uid
@@ -1670,11 +1673,10 @@ service cloud.firestore {
       allow delete: if signedIn();
     }
     // 申し込みの中身が入口と合っている（会場のQR＝そのイベント・紹介者は本人が書く／紹介者のQR＝紹介者はQRのとおり）
+    // 受付v185: 会場の QR（kind 'venue'）からの登録はなくした。紹介者の QR（'ref'）と友だちの招待リンク（'friend'）だけ
     function ckApplyJoinOk(d, j) {
       return d.get('union', '') == j.get('union', '_')
-        && ((j.get('kind', '') == 'venue' && d.get('refNo', '') == '' && d.get('evId', '') == j.get('evId', '_')
-             && d.get('invUid', '') == '' && d.get('invName', '') == '')
-            || (j.get('kind', '') == 'ref' && d.get('refNo', '') == j.get('refNo', '_')
+        && ((j.get('kind', '') == 'ref' && d.get('refNo', '') == j.get('refNo', '_')
                 && d.get('refName', '') == j.get('refName', '_') && d.get('evId', '') == ''
                 && d.get('invUid', '') == '' && d.get('invName', '') == '')
             || (j.get('kind', '') == 'friend' && d.get('refNo', '') == j.get('refNo', '_')
