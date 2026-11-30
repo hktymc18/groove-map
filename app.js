@@ -1,5 +1,5 @@
 // v512: アプリ本体（index.htmlから分離。ブラウザがコンパイル結果を保存でき、2回目以降の起動が速くなる）
-var APP_JS_VERSION = 'v929';
+var APP_JS_VERSION = 'v930';
 // index.htmlとapp.jsの版ズレ検知：アップロード途中や古いキャッシュで組み合わせが食い違ったら
 // app.jsのキャッシュを捨てて1回だけ読み直す。それでも合わなければ案内を出して起動を止める（壊れた組み合わせで保存させない）
 (function() {
@@ -5370,7 +5370,7 @@ function _evMarkIc(e) {
 
 // ── INIT ──
 function init() {
-  var DATA_VERSION = 'v929';
+  var DATA_VERSION = 'v930';
   populateUnionSelects(); // 登録フォームのユニオン選択肢を流し込む
   _unionCfgLoad(); // v838: オーナーが設定したユニオンとUPBD
   // localStorageを完全クリア（旧キャッシュ対策）
@@ -7551,6 +7551,7 @@ function gameRankPaint() {
 }
 // ── お知らせ（リリースノート）：新バージョンを出したらここに追記 ──
 var RELEASE_NOTES = [
+  { v:'v930', d:'2026-11-30', items:['結合したMAPを「〇〇さん経由」で共有された人も、その部分を編集できるようになりました（経由した人が持ち主から「編集可」で共有されていて、あなたにも「編集可」で共有している時だけ）','持ち主の共有の一覧に「〇〇経由・編集可」と出ます。「編集を止める」で、その人の編集だけ止められます（見ることはできます）','経由で編集できるのはMAPの中身とメンバーの写真だけです。予定・タスク・結合の設定は今まで通り見せません'] },
   { v:'v929', d:'2026-11-30', items:['受付の研修生登録で登録された研修生が、自動でMAPに入るようになりました（MAPを開いた時に、紹介者の下へ研修生として入ります）','紹介者がMAPで1人に決まらない時（名前の字がちがう・同じ名前の人が2人いる・紹介者がMAPにいない）は入れずにお知らせします。MAP › 受付連携 › 名簿から追加 で置き場所を選べます','自動で入るのは今日から登録された研修生だけです。前に登録された人は今まで通り「名簿から追加」で入れてください。MAPから消した人は、もう一度は入りません'] },
   { v:'v928', d:'2026-11-28', items:['📊 利用状況の一番上に「NAVIGATOR｜ATTACK LIST｜受付・会員証」の切りかえを付けました。選んだシステムだけの数（開いた人・画面・人ごと・読み取り）が見られます','「1人あたりの読み取り（昨日）」を、選んだシステムの分だけで数えるように直しました（前は受付などほかのアプリの分も入って大きく出ていました）'] },
   { v:'v927', d:'2026-11-27', items:['🔁 予定の繰り返しに「平日（月〜金）」を足しました（土日は入りません。土日から始めた時は次の月曜から）','🌈 夢100の期日に「日にち」も入れられるように（入れなくても大丈夫）。近づくと「あと○日」、過ぎると「期日を過ぎました」と出ます','🔗 MAPの結合は、アカウント管理で許可された人（とオーナー・管理者）だけができるようにしました'] },
@@ -13240,7 +13241,7 @@ function _olCanWriteTo(uid) {
   if (!currentUser || !uid) return Promise.resolve(false);
   if (_olPermCache[uid] && Date.now() - _olPermCache[uid].t < 300000) return Promise.resolve(_olPermCache[uid].ok);
   return fsGet('maps/' + uid + '/shared/' + currentUser.uid).then(function(d) {
-    var ok = !!(d && d.perm === 'edit' && !d.derived);
+    var ok = !!(d && d.perm === 'edit' && !(d.derived && d.ownerLock)); // v930: 経由の共有でも編集可なら（条件はルールが確かめる）
     _olPermCache[uid] = { ok: ok, t: Date.now() };
     return ok;
   }).catch(function() { return false; });
@@ -41132,7 +41133,15 @@ function loadShareUserList() {
       emailEl.textContent = d.email || '';
       var permEl = document.createElement('div');
       permEl.style.cssText = 'font-size:11px;color:var(--text-dim);font-family:Inter,IBM Plex Mono,monospace';
-      permEl.textContent = d.derived ? ('👁 🔗' + (d.viaName ? d.viaName + '経由' : '結合経由') + '・予定なし') : (d.perm === 'edit' ? '編集可' : '閲覧のみ');
+      permEl.textContent = d.derived ? ((d.perm === 'edit' && !d.ownerLock ? '✏️ 🔗' : '👁 🔗') + (d.viaName ? d.viaName + '経由' : '結合経由') + (d.perm === 'edit' && !d.ownerLock ? '・編集可' : '') + (d.ownerLock ? '・編集は止めています' : '') + '・予定なし') : (d.perm === 'edit' ? '編集可' : '閲覧のみ');
+      // v930: 経由の共有で編集できる人は、持ち主が「編集を止める」ことができる（止めたら、経由した人が配り直しても閲覧のみのまま）
+      var lkEl = null;
+      if (d.derived && (d.ownerLock || d.perm === 'edit')) {
+        lkEl = document.createElement('div');
+        lkEl.style.cssText = 'font-size:11px;padding:3px 8px;border-radius:8px;cursor:pointer;white-space:nowrap;border:1px solid var(--border2);color:var(--text-dim)';
+        lkEl.textContent = d.ownerLock ? '編集を許す' : '編集を止める';
+        (function(id, lk){ lkEl.onclick = function(){ shareDerivedLock(id, !lk); }; })(d.id, !!d.ownerLock);
+      }
       // v533: 予定・タスクを見せるかどうか（タップで切替）
       var scEl = null;
       if (!d.derived) {
@@ -41151,6 +41160,7 @@ function loadShareUserList() {
       row.appendChild(emailEl);
       row.appendChild(permEl);
       if (scEl) row.appendChild(scEl);
+      if (lkEl) row.appendChild(lkEl);
       if (!d.derived) row.appendChild(delEl); // v355: 連鎖共有(自動配布)は経由元の解除で消えるため手動削除なし
       listEl.appendChild(row);
     });
@@ -42106,7 +42116,18 @@ function mgNodeClick(mid) {
   // 権限はオーナー側の正データ（maps/{owner}/shared/{自分}）で確認
   fsGet('maps/' + r.uid + '/shared/' + currentUser.uid).then(function(d) {
     var perm = (d && d.perm) || (_own ? _own.perm : 'view');
-    if (perm !== 'edit') { _hideSwitching(); toast('👁 閲覧のみで共有されています（編集するには相手に「編集」で共有してもらってください）'); return; }
+    if (d && d.derived && d.ownerLock) perm = 'view'; // v930: 持ち主が経由の編集を止めている
+    if (perm !== 'edit') {
+      _hideSwitching();
+      toast(d && d.derived ? '👁 ' + (d.viaName || '経由した人') + 'さん経由の共有は閲覧のみです（' + (d.viaName || '経由した人') + 'さんが持ち主から「編集可」で共有されていて、あなたに「編集可」で共有している時だけ編集できます）'
+        : '👁 閲覧のみで共有されています（編集するには相手に「編集」で共有してもらってください）');
+      return;
+    }
+    // v930: 経由（○○経由）の共有で編集する時は、共有のカードが無いので、ここで足す（予定・タスクは見せない共有）
+    if (d && d.derived && !_own) {
+      var _pc = _mgParse(mid) || {};
+      sharedOwners.push({ uid: r.uid, perm: 'edit', name: _pc.name || '', org: _pc.name || '', area: '', union: '', email: '', scope: 'map', derived: true, viaName: d.viaName || '' });
+    }
     _pendingSharedEditId = r.srcId;
     switchToOwner(r.uid, 'edit');
   }).catch(function(){ _hideSwitching(); toast('権限を確認できませんでした'); });
@@ -42220,21 +42241,36 @@ function propagateDerivedShares() {
   if (!db || !currentUser) return;
   var mm = state.mergedMaps || [];
   if (!mm.length) return;
-  fsGetCol('maps/' + currentUser.uid + '/shared').then(function(docs) {
+  // v930: 結合した MAP を自分が直接「編集可」で共有されていて、相手に自分の MAP を「編集可」で共有している時は「編集可」で配る
+  var mine = {};
+  Promise.all([fsGetCol('maps/' + currentUser.uid + '/shared')].concat(mm.map(function(cfg) {
+    return fsGet('maps/' + cfg.uid + '/shared/' + currentUser.uid).then(function(d) { mine[cfg.uid] = !!(d && d.perm === 'edit' && !d.derived); }, function() { mine[cfg.uid] = false; });
+  }))).then(function(R) {
+    var docs = R[0] || [];
     docs.forEach(function(r) {
       var rid = r.recipientUid || r.id;
       if (!rid || rid === currentUser.uid) return; // v370: 自分自身への配布は不要
       mm.forEach(function(cfg) {
         if (rid === cfg.uid) return; // 結合元本人は自分のMAPなので不要
-        fsSet('maps/' + cfg.uid + '/shared/' + rid, {
-          derived: true, via: currentUser.uid,
-          viaName: currentUser.org || currentUser.name || '',
-          perm: 'view', email: r.email || '', recipientUid: rid,
-          addedAt: new Date().toISOString()
-        }).catch(function(){}); // 相手が直接共有済みの場合等はルールが拒否（既存の権限を守る）
+        var path = 'maps/' + cfg.uid + '/shared/' + rid;
+        var doc = function(perm) { return { derived: true, via: currentUser.uid, viaName: currentUser.org || currentUser.name || '', perm: perm, email: r.email || '', recipientUid: rid, addedAt: new Date().toISOString() }; };
+        var perm = (!r.derived && r.perm === 'edit' && mine[cfg.uid]) ? 'edit' : 'view'; // 経由で届いた相手（r.derived）には閲覧のみ
+        fsSet(path, doc(perm)).catch(function() { // 相手が直接共有済みの場合・持ち主が編集を止めた場合はルールが拒否（既存の権限を守る）
+          if (perm === 'edit') fsSet(path, doc('view')).catch(function() {});
+        });
       });
     });
   }).catch(function(){});
+}
+// v930: 経由の共有の編集を、MAP の持ち主が止める・許す（止める＝閲覧のみにして ownerLock。許す＝ownerLock を外して編集可に戻す。
+//   編集できるかは、経由した人が編集可で共有されているか・経由した人が相手に編集可で共有しているかを、ルールが毎回確かめる）
+function shareDerivedLock(id, lock) {
+  if (!db || !currentUser || !id) return;
+  if (lock && !confirm('この人の「経由での編集」を止めますか？\n（あなたの MAP は見られますが、編集はできなくなります）')) return;
+  fsSet('maps/' + currentUser.uid + '/shared/' + id, lock ? { perm: 'view', ownerLock: true } : { perm: 'edit', ownerLock: false }).then(function() {
+    toast(lock ? '経由での編集を止めました（見ることはできます）' : '経由での編集を許しました');
+    loadShareUserList();
+  }).catch(function(e) { toast('⚠️ 変えられませんでした: ' + ((e && e.message) || '')); });
 }
 // 共有MAP閲覧中：閲覧先の結合構成(meta/merged)を読み、結合先ツリーのデータも取得して合成する
 var _viewMerged = { owner: null, maps: [], data: {} };
