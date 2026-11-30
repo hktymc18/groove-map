@@ -1,5 +1,5 @@
 // v512: アプリ本体（index.htmlから分離。ブラウザがコンパイル結果を保存でき、2回目以降の起動が速くなる）
-var APP_JS_VERSION = 'v928';
+var APP_JS_VERSION = 'v929';
 // index.htmlとapp.jsの版ズレ検知：アップロード途中や古いキャッシュで組み合わせが食い違ったら
 // app.jsのキャッシュを捨てて1回だけ読み直す。それでも合わなければ案内を出して起動を止める（壊れた組み合わせで保存させない）
 (function() {
@@ -5370,7 +5370,7 @@ function _evMarkIc(e) {
 
 // ── INIT ──
 function init() {
-  var DATA_VERSION = 'v928';
+  var DATA_VERSION = 'v929';
   populateUnionSelects(); // 登録フォームのユニオン選択肢を流し込む
   _unionCfgLoad(); // v838: オーナーが設定したユニオンとUPBD
   // localStorageを完全クリア（旧キャッシュ対策）
@@ -5524,7 +5524,7 @@ function switchView(v) {
   try { document.body.setAttribute('data-v', v); } catch (eDv) {}
   if (v !== 'stats') document.body.classList.remove('dt-lf', 'dt-rgx', 'dt-rgc'); // v646
   try { if (typeof mxOrbitClose === 'function') mxOrbitClose(); } catch (eMo) {} // v659 // v632: 左下の「‹ メニュー」を出すかの判定用
-  if (v === 'current') setTimeout(function() { try { ckTrAuto(); } catch (eCk) {} try { if (_umMode) umCkSync(false); } catch (eU) {} }, 1500); // v623: MAPを開いた時に受付の研修記録を取り込む（1日1回）・v864: ユーザー台帳を開いていれば受付のユーザーも
+  if (v === 'current') setTimeout(function() { try { ckTrAuto(); } catch (eCk) {} try { ckNewTrAuto(); } catch (eNt) {} try { if (_umMode) umCkSync(false); } catch (eU) {} }, 1500); // v623: MAPを開いた時に受付の研修記録を取り込む（1日1回）・v864: ユーザー台帳を開いていれば受付のユーザーも
   if (v !== 'ideal') { try { _p2BackHide(); } catch (eB) {} } // v575
   var _prevView = currentView;
   currentView = v;
@@ -7551,6 +7551,7 @@ function gameRankPaint() {
 }
 // ── お知らせ（リリースノート）：新バージョンを出したらここに追記 ──
 var RELEASE_NOTES = [
+  { v:'v929', d:'2026-11-30', items:['受付の研修生登録で登録された研修生が、自動でMAPに入るようになりました（MAPを開いた時に、紹介者の下へ研修生として入ります）','紹介者がMAPで1人に決まらない時（名前の字がちがう・同じ名前の人が2人いる・紹介者がMAPにいない）は入れずにお知らせします。MAP › 受付連携 › 名簿から追加 で置き場所を選べます','自動で入るのは今日から登録された研修生だけです。前に登録された人は今まで通り「名簿から追加」で入れてください。MAPから消した人は、もう一度は入りません'] },
   { v:'v928', d:'2026-11-28', items:['📊 利用状況の一番上に「NAVIGATOR｜ATTACK LIST｜受付・会員証」の切りかえを付けました。選んだシステムだけの数（開いた人・画面・人ごと・読み取り）が見られます','「1人あたりの読み取り（昨日）」を、選んだシステムの分だけで数えるように直しました（前は受付などほかのアプリの分も入って大きく出ていました）'] },
   { v:'v927', d:'2026-11-27', items:['🔁 予定の繰り返しに「平日（月〜金）」を足しました（土日は入りません。土日から始めた時は次の月曜から）','🌈 夢100の期日に「日にち」も入れられるように（入れなくても大丈夫）。近づくと「あと○日」、過ぎると「期日を過ぎました」と出ます','🔗 MAPの結合は、アカウント管理で許可された人（とオーナー・管理者）だけができるようにしました'] },
   { v:'v926', d:'2026-11-27', items:['🐛 #42 前の月に作った翌月の予定で、月が変わると関連メンバーが「?」になるバグを修正（翌月へコピーする前でも、前の月のMAPの名前で表示されます。共有メンバーも）'] },
@@ -9213,6 +9214,71 @@ function ckTrAuto(force) {
       if (o.promo.length) setTimeout(function() { toast('⭐ 受付で昇格した人：' + o.promo.slice(0, 3).join('・') + (o.promo.length > 3 ? ' ほか' + (o.promo.length - 3) + '人' : '') + '（MAPの研修結果は必要なら直してください）'); }, o.n ? 3200 : 0);
     }).catch(function() { window._ckTrBusy = false; try { localStorage.setItem(key, today); } catch (eF) {} }); // v866: 読めなかった日も「今日は確認済み」に（前はMAPを開くたびに読み直していた）
   } catch (e) { window._ckTrBusy = false; }
+}
+// ═══ v929: 受付で登録された研修生を、自動でMAPに入れる ═══
+//   MAPを開いた時（5分に1回まで）、受付で最近（14日以内・v929 を出した日から）登録された研修生を読む（新しい人だけなので読み取りは少ない）。
+//   紹介者と同じ名前の人がMAPに1人だけいれば、その人の下に研修生として足す。決められない人は足さずに知らせる（受付連携 › 名簿から追加 で選ぶ）。
+//   ・今の月を開いている時・自分のMAPを編集できる時だけ
+//   ・MAPに同じ番号か同じ名前の人がいれば足さない（消した人も番号が残るので足さない）
+//   ・足した番号は端末に覚えて、二度は足さない（MAPから消した人を足し直さない）
+//   ・決められなかった人は、知らせるのは1回だけ。紹介者がMAPに入ったら、次に開いた時に足す
+var CK_NEWTR_FROM = Date.parse('2026-11-30T00:00:00+09:00'); // これより前に登録された研修生は自動では足さない（今まで通り 名簿から追加）
+function _ckRefKey(s) { return _ckNorm(String(s || '').replace(/(さん|様|君|くん|ちゃん)$/, '')); }
+// 名簿の研修生（rs）を、自分のMAPに足す。{ add: [足した人], left: [足せなかった人] }。seen に、足した・もういる番号を入れる
+function _ckNewTrPlace(rs, seen) {
+  var out = { add: [], left: [] }, all = (state.members || []), nos = {}, names = {}, par = {};
+  all.forEach(function(m) { if (m.checkinNo) nos[m.checkinNo] = 1; if (/^MG_/.test(m.id || '')) return; var k = _ckNorm((m.lastName || '') + (m.firstName || '')); if (k && !m.deleted) names[k] = 1; });
+  _ckSyncMembers().forEach(function(m) { var k = _ckNorm((m.lastName || '') + (m.firstName || '')); if (k) (par[k] = par[k] || []).push(m); });
+  var cm = state.currentMonth || currentMonthStr(), area = normalizeRegionValue((currentUser && currentUser.area) || '');
+  rs.slice().sort(function(a, b) { return (a._at || 0) - (b._at || 0); }).forEach(function(r) { // 先に登録された人から（研修生が紹介した研修生も、紹介者の下に入る）
+    if (!r || !r.no || seen[r.no]) return;
+    if (nos[r.no] || names[_ckNorm(r.name)]) { seen[r.no] = 1; return; } // もうMAPにいる（消した人も）
+    var hit = par[_ckRefKey(r.referrer)] || [];
+    if (hit.length !== 1) { out.left.push(r); return; }
+    seen[r.no] = 1;
+    var m = _ckNewMember(r, hit[0].id, cm, area);
+    nos[r.no] = 1; names[_ckNorm(r.name)] = 1;
+    var k2 = _ckNorm((m.lastName || '') + (m.firstName || '')); if (k2) (par[k2] = par[k2] || []).push(m);
+    out.add.push(m);
+  });
+  return out;
+}
+function ckNewTrAuto(force) {
+  try {
+    if (!db || !currentUser || viewingOwnerUid || !state.isEditor || !(state.members || []).length) return;
+    if ((state.currentMonth || currentMonthStr()) !== currentMonthStr()) return; // 前の月を見ている時は足さない
+    var key = 'gm_ckNewTr_' + currentUser.uid, now = Date.now(), st = {};
+    try { st = JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch (e0) { st = {}; }
+    if (!force && st.at && now - st.at < 300000) return;
+    if (window._ckNewTrBusy) return; window._ckNewTrBusy = true;
+    var since = Math.max(CK_NEWTR_FROM, now - 14 * 86400000);
+    _ckUnionsList(false).then(function(unions) {
+      var un = _ckPickUnion(unions, '');
+      if (!un) return null;
+      return db.collection('checkinMembers').where('union', '==', un).where('createdAt', '>=', firebase.firestore.Timestamp.fromMillis(since)).get();
+    }).then(function(qs) {
+      window._ckNewTrBusy = false;
+      var seen = st.seen || {}, told = st.told || {};
+      [seen, told].forEach(function(o) { Object.keys(o).forEach(function(no) { if (now - o[no] > 30 * 86400000) delete o[no]; }); }); // 30日たった番号は忘れる（もう読まないため）
+      var save = function() { try { localStorage.setItem(key, JSON.stringify({ at: now, seen: seen, told: told })); } catch (eS) {} };
+      if (!qs) { save(); return; }
+      var rs = [];
+      qs.forEach(function(d) { var r = d.data() || {}; r.no = d.id; if (r.trainee === true && r.active !== false) { r._at = r.createdAt && r.createdAt.toMillis ? r.createdAt.toMillis() : 0; rs.push(r); } });
+      var mark = {}; Object.keys(seen).forEach(function(no) { mark[no] = 1; });
+      var o = _ckNewTrPlace(rs, mark);
+      Object.keys(mark).forEach(function(no) { if (!seen[no]) seen[no] = now; });
+      var newLeft = o.left.filter(function(r) { return !told[r.no]; });
+      newLeft.forEach(function(r) { told[r.no] = now; });
+      save();
+      if (o.add.length) {
+        _memMap = null; recalcAllGSV(); autoSave(); try { renderCurrentView(); } catch (eR) {}
+        toast('🎓 受付で登録された研修生を MAP に入れました：' + o.add.slice(0, 3).map(_ckMapName).join('・') + (o.add.length > 3 ? ' ほか' + (o.add.length - 3) + '人' : '') + '（紹介者の下）');
+      }
+      if (newLeft.length) setTimeout(function() {
+        toast('🎓 受付で登録された研修生 ' + newLeft.length + '人は、紹介者が MAP で1人に決まらないため入れていません（MAP › 受付連携 › 名簿から追加 で置き場所を選べます）');
+      }, o.add.length ? 3500 : 0);
+    }).catch(function() { window._ckNewTrBusy = false; try { localStorage.setItem(key, JSON.stringify({ at: now, seen: st.seen || {}, told: st.told || {} })); } catch (eF) {} });
+  } catch (e) { window._ckNewTrBusy = false; }
 }
 var _ckLink = null;
 function ckLinkOpen(unionId) {
@@ -20798,6 +20864,17 @@ function ckPgRender() {
 function ckAddTgl(k) { var a = _ckLink.adds[k]; if (!a) return; if (!a.pid) { toast('先に置き場所を選んでください'); return; } a.on = !a.on; ckPgRender(); }
 function ckAddPid(k, v) { var a = _ckLink.adds[k]; if (!a) return; a.pid = v; a.on = !!v; a.auto = false; ckPgRender(); }
 function ckFixTgl(k) { var f = _ckLink.fixes[k]; if (f) { f.on = !f.on; ckPgRender(); } }
+// 受付の名簿の人（r）を、MAPの pid の人の下に足す（名簿から追加・v929 研修生の自動追加で共通）
+function _ckNewMember(r, pid, cm, area) {
+  var nm = _ckSplit(r.name), id = 'id-' + Date.now() + '-' + Math.floor(Math.random() * 100000);
+  var m = { id: id, lastName: nm.last, firstName: nm.first, gender: r.sex === 'f' ? 'female' : 'male', title: r.grade === 'BR' ? 'BR' : '', activity: '', actRate: '', morale: 1, priority: '',
+    ptCurrent: 0, ptFixed: 0, ptSelf: 0, trainee: !!r.trainee, parentId: pid, mapType: 'both', memo: '', nextDate: '', aSan: '', instaUrl: '', lineId: '',
+    traineeStatus: '', traineeHistory: [], traineeResult: '', traineeResultMonth: '', region: area, birthday: '', age: '', startMonth: cm, rollup: '', outHidden: false, badgeMode: '', month: cm, checkinNo: r.no };
+  if (r._ext) m.checkinUnion = r.union; // v815
+  state.members.push(m);
+  try { _ckTrSync(m, r); } catch (eT) {} // v623: 研修の進み具合（受講済み・タイトル）もいっしょに
+  return m;
+}
 function ckAddApply() {
   var adds = (_ckLink.adds || []).filter(function(a) { return a.on && a.pid; }), made = {}, n = 0, cm = state.currentMonth || currentMonthStr(), guard = 0;
   var area = normalizeRegionValue((currentUser && currentUser.area) || '');
@@ -20807,13 +20884,7 @@ function ckAddApply() {
     left.forEach(function(a) {
       var pid = a.pid;
       if (pid.indexOf('new:') === 0) { pid = made[pid.slice(4)]; if (!pid) { rest.push(a); return; } }
-      var nm = _ckSplit(a.r.name), id = 'id-' + Date.now() + '-' + Math.floor(Math.random() * 100000);
-      state.members.push({ id: id, lastName: nm.last, firstName: nm.first, gender: a.r.sex === 'f' ? 'female' : 'male', title: a.r.grade === 'BR' ? 'BR' : '', activity: '', actRate: '', morale: 1, priority: '',
-        ptCurrent: 0, ptFixed: 0, ptSelf: 0, trainee: !!a.r.trainee, parentId: pid, mapType: 'both', memo: '', nextDate: '', aSan: '', instaUrl: '', lineId: '',
-        traineeStatus: '', traineeHistory: [], traineeResult: '', traineeResultMonth: '', region: area, birthday: '', age: '', startMonth: cm, rollup: '', outHidden: false, badgeMode: '', month: cm, checkinNo: a.r.no });
-      if (a.r._ext) state.members[state.members.length - 1].checkinUnion = a.r.union; // v815
-      try { _ckTrSync(state.members[state.members.length - 1], a.r); } catch (eT) {} // v623: 研修の進み具合（受講済み・タイトル）もいっしょに
-      made[a.r.no] = id; n++;
+      made[a.r.no] = _ckNewMember(a.r, pid, cm, area).id; n++;
     });
     if (rest.length === left.length) break;
     left = rest;
@@ -40903,6 +40974,7 @@ function loginSuccess(user) {
   applyTabPrefs();
   switchView(isPCMode() ? 'home' : 'events');
   setTimeout(function() { ckTrAuto(); }, 8000); // v623: 受付の研修記録を1日1回取り込む
+  setTimeout(function() { try { ckNewTrAuto(); } catch (eNt) {} }, 9000); // v929: 受付で新しく登録された研修生をMAPに入れる
 }
 
 function _resetAuthErrMsg(code) {
