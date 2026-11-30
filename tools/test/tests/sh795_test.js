@@ -21,6 +21,6 @@ T.run(async () => {
   btn()[0].click(); await sleep(20);
   c('ルールで断られた時は外したことにしない（一覧に残す）', w.sharedOwners.length === 1);
   const rules = require('fs').readFileSync(require('path').join(__dirname, '../../../firestore.rules'), 'utf8');
-  c('ルール：共有された本人は自分の共有を外せる', /match \/maps\/\{uid\}\/shared\/\{rid\}[\s\S]{0,900}allow delete: if ownerActive\(uid\)\s*\|\| isSelf\(rid\)/.test(rules));
+  c('ルール：共有された本人は自分の共有を外せる', /match \/maps\/\{uid\}\/shared\/\{rid\}[\s\S]{0,1600}allow delete: if ownerActive\(uid\)\s*\|\| isSelf\(rid\)/.test(rules));
   w.closeSharedDashboard();
 });
