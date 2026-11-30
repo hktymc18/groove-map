@@ -1,5 +1,5 @@
 // v512: アプリ本体（index.htmlから分離。ブラウザがコンパイル結果を保存でき、2回目以降の起動が速くなる）
-var APP_JS_VERSION = 'v930';
+var APP_JS_VERSION = 'v931';
 // index.htmlとapp.jsの版ズレ検知：アップロード途中や古いキャッシュで組み合わせが食い違ったら
 // app.jsのキャッシュを捨てて1回だけ読み直す。それでも合わなければ案内を出して起動を止める（壊れた組み合わせで保存させない）
 (function() {
@@ -3571,7 +3571,7 @@ function buildMapCatChips(members) {
   if (wrap) wrap.innerHTML = html;
   if (pcWrap) {
     pcWrap.innerHTML = html;
-    pcWrap.classList.toggle('show', (typeof _pcView === 'undefined') || _pcView === 'tree');
+    pcWrap.classList.toggle('show', (typeof _pcView === 'undefined') || _pcView === 'tree' || _pcView === 'orbit'); // v931 #51: サークルMAPでも出したまま（前はタブを押すと消えて、解除できなかった）
   }
 }
 function setMapCatFilter(f) { mapCatFilter = f; renderCurrentView(); setTimeout(applyMapCatDim, 180); }
@@ -5370,7 +5370,7 @@ function _evMarkIc(e) {
 
 // ── INIT ──
 function init() {
-  var DATA_VERSION = 'v930';
+  var DATA_VERSION = 'v931';
   populateUnionSelects(); // 登録フォームのユニオン選択肢を流し込む
   _unionCfgLoad(); // v838: オーナーが設定したユニオンとUPBD
   // localStorageを完全クリア（旧キャッシュ対策）
@@ -7551,6 +7551,7 @@ function gameRankPaint() {
 }
 // ── お知らせ（リリースノート）：新バージョンを出したらここに追記 ──
 var RELEASE_NOTES = [
+  { v:'v931', d:'2026-11-30', items:['サークルMAP（パソコン）で「すべて・研修生・フレッシュ」などのタブを押すと、タブが消えて解除できなかったのを直しました','「フレッシュ」のタブで、審査中（LOI・Q2・Q3）の人も出ていたのを直しました。MAPでフレッシュの色になっている人（登録6ヶ月以内）だけが出ます'] },
   { v:'v930', d:'2026-11-30', items:['結合したMAPを「〇〇さん経由」で共有された人も、その部分を編集できるようになりました（経由した人が持ち主から「編集可」で共有されていて、あなたにも「編集可」で共有している時だけ）','持ち主の共有の一覧に「〇〇経由・編集可」と出ます。「編集を止める」で、その人の編集だけ止められます（見ることはできます）','経由で編集できるのはMAPの中身とメンバーの写真だけです。予定・タスク・結合の設定は今まで通り見せません'] },
   { v:'v929', d:'2026-11-30', items:['受付の研修生登録で登録された研修生が、自動でMAPに入るようになりました（MAPを開いた時に、紹介者の下へ研修生として入ります）','紹介者がMAPで1人に決まらない時（名前の字がちがう・同じ名前の人が2人いる・紹介者がMAPにいない）は入れずにお知らせします。MAP › 受付連携 › 名簿から追加 で置き場所を選べます','自動で入るのは今日から登録された研修生だけです。前に登録された人は今まで通り「名簿から追加」で入れてください。MAPから消した人は、もう一度は入りません'] },
   { v:'v928', d:'2026-11-28', items:['📊 利用状況の一番上に「NAVIGATOR｜ATTACK LIST｜受付・会員証」の切りかえを付けました。選んだシステムだけの数（開いた人・画面・人ごと・読み取り）が見られます','「1人あたりの読み取り（昨日）」を、選んだシステムの分だけで数えるように直しました（前は受付などほかのアプリの分も入って大きく出ていました）'] },
@@ -9059,10 +9060,19 @@ function homeMenuHtml() {
 // ── メンバー一覧（1列カード＋層フィルタ＋優先度ドット）②──
 var _memberFilter = 'all';
 function setMemberFilter(f) { _memberFilter = f; renderMembers(); }
+// v931 #52: MAP（ツリー・サークル）で「フレッシュ」の色になる人＝登録から6ヶ月以内で、BR以上・審査中（LOI〜Q4）・研修生・BM・OUT ではなく、バッジを消していない人
+function _isFreshCat(m) {
+  var t = (m.title || '').trim();
+  if ((typeof isBROrAbove === 'function') && isBROrAbove(t)) return false;
+  if (['LOI', 'Q1', 'Q2', 'Q3', 'Q4', 'BM', 'OUT'].indexOf(t) >= 0) return false;
+  if (memberCat(m) === '研修生') return false;
+  if ((m.badgeMode || '') === 'off') return false;
+  return typeof ckIsFreshByStart === 'function' && ckIsFreshByStart(m);
+}
 function memberMatchesFilter(m, f) {
   if (f === 'all') return true;
   if (f === 'trainee') return memberCat(m) === '研修生';
-  if (f === 'fresh') return CK_FRESH_TITLES.indexOf((m.title||'').trim()) >= 0;
+  if (f === 'fresh') return _isFreshCat(m); // v931 #52: MAP の色（凡例の「フレッシュ」）と同じ人だけ（前はタイトルだけで見て、LOI・Q2・Q3 の人も出ていた）
   if (f === 'br') return memberCat(m) === 'BR';
   if (f === 'bday') return (typeof _bdayIn30 === 'function') && _bdayIn30(m) !== null; // v505: 誕生日30日以内
   if (f === 'merged') return /^MG_/.test(m.id || '');
