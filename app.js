@@ -1,5 +1,5 @@
 // v512: アプリ本体（index.htmlから分離。ブラウザがコンパイル結果を保存でき、2回目以降の起動が速くなる）
-var APP_JS_VERSION = 'v931';
+var APP_JS_VERSION = 'v932';
 // index.htmlとapp.jsの版ズレ検知：アップロード途中や古いキャッシュで組み合わせが食い違ったら
 // app.jsのキャッシュを捨てて1回だけ読み直す。それでも合わなければ案内を出して起動を止める（壊れた組み合わせで保存させない）
 (function() {
@@ -5370,7 +5370,7 @@ function _evMarkIc(e) {
 
 // ── INIT ──
 function init() {
-  var DATA_VERSION = 'v931';
+  var DATA_VERSION = 'v932';
   populateUnionSelects(); // 登録フォームのユニオン選択肢を流し込む
   _unionCfgLoad(); // v838: オーナーが設定したユニオンとUPBD
   // localStorageを完全クリア（旧キャッシュ対策）
@@ -7551,6 +7551,7 @@ function gameRankPaint() {
 }
 // ── お知らせ（リリースノート）：新バージョンを出したらここに追記 ──
 var RELEASE_NOTES = [
+  { v:'v932', d:'2026-12-01', items:['パソコンの予定の週表示で、字を大きくしました（予定の名前・時刻・日付・終日の予定・左の時刻）','パソコンの週表示は1時間の高さを少し高くして、1時間の予定にも時刻と名前が2行で入るようにしました。30分の短い予定は「14:00 名前」のように1行で出ます','スマホの週表示は今まで通りです'] },
   { v:'v931', d:'2026-11-30', items:['サークルMAP（パソコン）で「すべて・研修生・フレッシュ」などのタブを押すと、タブが消えて解除できなかったのを直しました','「フレッシュ」のタブで、審査中（LOI・Q2・Q3）の人も出ていたのを直しました。MAPでフレッシュの色になっている人（登録6ヶ月以内）だけが出ます'] },
   { v:'v930', d:'2026-11-30', items:['結合したMAPを「〇〇さん経由」で共有された人も、その部分を編集できるようになりました（経由した人が持ち主から「編集可」で共有されていて、あなたにも「編集可」で共有している時だけ）','持ち主の共有の一覧に「〇〇経由・編集可」と出ます。「編集を止める」で、その人の編集だけ止められます（見ることはできます）','経由で編集できるのはMAPの中身とメンバーの写真だけです。予定・タスク・結合の設定は今まで通り見せません'] },
   { v:'v929', d:'2026-11-30', items:['受付の研修生登録で登録された研修生が、自動でMAPに入るようになりました（MAPを開いた時に、紹介者の下へ研修生として入ります）','紹介者がMAPで1人に決まらない時（名前の字がちがう・同じ名前の人が2人いる・紹介者がMAPにいない）は入れずにお知らせします。MAP › 受付連携 › 名簿から追加 で置き場所を選べます','自動で入るのは今日から登録された研修生だけです。前に登録された人は今まで通り「名簿から追加」で入れてください。MAPから消した人は、もう一度は入りません'] },
@@ -35517,6 +35518,8 @@ function weekShift(delta) {
   _weekOffset = (delta === 0) ? 0 : _weekOffset + delta;
   renderWeek();
 }
+// v932: 週表示をパソコンの大きさで出すか（字を大きく・1時間60px）。CSS の @media と同じ条件
+function _wkBig() { try { return window.matchMedia('(min-width:768px) and (min-height:501px)').matches; } catch (e) { return false; } }
 function renderWeek() {
   // v304: Lifebear式＝7列×時間軸のタイムライン週ビュー（月/日ビューと統一デザイン）
   var daysRow = document.getElementById('wkvDays');
@@ -35567,7 +35570,8 @@ function renderWeek() {
     adRow.innerHTML = anyBand ? adH : '';
   }
   // タイムライン 6:00〜30:00（=翌6時前まで。29時台の深夜予定も当日列に表示）
-  var HH = 48, startH = 6, endH = 30;
+  var HH = _wkBig() ? 60 : 48, // v932: パソコンは1時間を60px（字を大きくしたため）
+      startH = 6, endH = 30;
   var totalH = (endH - startH) * HH;
   var h = '';
   for (var hh = startH; hh <= endH; hh++) {
@@ -35604,7 +35608,7 @@ function renderWeek() {
       var hgt = Math.max(20, (eMin - sMin) / 60 * HH - 2);
       var _c9 = evColorOf(e);
       var st = _c9 ? ('background:' + _c9 + ';color:' + catTextColor(_c9)) : 'background:var(--purple);color:#fff';
-      col += '<div class="dayv-ev" style="top:' + top + 'px;height:' + hgt + 'px;left:' + (lane * 30) + '%;right:1px;' + st + (e.done ? ';opacity:.45' : '') + '" data-eid="' + e.id + '" onclick="evTapPC(\'' + e.id + '\',event)">'
+      col += '<div class="dayv-ev' + (hgt < 44 ? ' one' : '') + '" style="top:' + top + 'px;height:' + hgt + 'px;left:' + (lane * 30) + '%;right:1px;' + st + (e.done ? ';opacity:.45' : '') + '" data-eid="' + e.id + '" onclick="evTapPC(\'' + e.id + '\',event)">'
         + '<span class="t">' + evEsc(e.time) + '</span>' + (e.done ? '✓' : '') + _evMarkIc(e) + evEsc(e.title || '') + '</div>';
     });
     // 現在時刻ライン（今日の列のみ）
