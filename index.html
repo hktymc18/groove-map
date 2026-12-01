@@ -1383,6 +1383,16 @@ body.light .ev-cell.alt{background:rgba(0,0,0,.04)}
 .wkv-col.today{background:var(--accent-dim)}
 .wkv-col .dayv-ev{font-size:9px;padding:2px 3px;border-radius:5px;box-shadow:none}
 .wkv-col .dayv-ev .t{font-size:8px;display:block}
+/* v932: パソコンの週表示の字を大きく（名前13px・時刻11px・日付15px・終日12px・左の時刻12px。1時間は60px＝app.js の _wkBig）。スマホは今のまま */
+@media(min-width:768px) and (min-height:501px){
+.wkv-days span{font-size:15px;padding:4px 0}
+.wkv-allday .ev-bar{font-size:12px;padding:2px 6px;line-height:1.5}
+.wkv-canvas .dayv-hour{font-size:12px}
+.wkv-col .dayv-ev{font-size:13px;font-weight:700;line-height:1.35;padding:3px 6px;border-radius:6px}
+.wkv-col .dayv-ev .t{font-size:11px;font-weight:600;opacity:.9}
+.wkv-col .dayv-ev.one{white-space:nowrap;text-overflow:ellipsis;padding-top:2px}
+.wkv-col .dayv-ev.one .t{display:inline;margin-right:5px}
+}
 /* v303: バーチカル日ビュー（6時〜24時の時間軸。ブロック＝予定） */
 .dayv-allday{flex:none;display:flex;flex-direction:column;gap:2px;padding:4px 10px 6px;border-bottom:1px solid var(--border)}
 .dayv-allday .ev-bar{font-size:11px;padding:3px 8px;border-radius:6px;letter-spacing:0;cursor:pointer}
@@ -3189,7 +3199,7 @@ body .sm1-r .fb .fbr,body .p2fb .fbr{filter:drop-shadow(0 1px 0 rgba(140,90,0,.2
     </div>
     <div id="sharedMapBtn" style="display:none;font-size:11px;padding:4px 10px;border-radius:12px;cursor:pointer;font-family:'Inter','IBM Plex Mono',monospace;border:1px solid var(--purple);color:var(--purple);background:var(--purple-dim);white-space:nowrap" onclick="openSharedDashboard()">共有MAP <span id="sharedMapCount"></span></div>
     <div class="user-dot" id="userDot" title=""></div>
-    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:1px"><div id="versionTag" onclick="openReleaseNotes()" style="font-size:9px;color:var(--text-dim);font-family:Inter,IBM Plex Mono,monospace;opacity:0.5;letter-spacing:0.5px;cursor:pointer" title="お知らせ（アップデート情報）">v931</div><div id="lastSavedTag" style="font-size:9px;color:var(--text-dim);font-family:Inter,IBM Plex Mono,monospace;opacity:0.5"></div></div>
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:1px"><div id="versionTag" onclick="openReleaseNotes()" style="font-size:9px;color:var(--text-dim);font-family:Inter,IBM Plex Mono,monospace;opacity:0.5;letter-spacing:0.5px;cursor:pointer" title="お知らせ（アップデート情報）">v932</div><div id="lastSavedTag" style="font-size:9px;color:var(--text-dim);font-family:Inter,IBM Plex Mono,monospace;opacity:0.5"></div></div>
   </div>
 </header>
 
@@ -4145,7 +4155,7 @@ body .sm1-r .fb .fbr,body .p2fb .fbr{filter:drop-shadow(0 1px 0 rgba(140,90,0,.2
   </div>
 </div>
 
-<script>window.GM_EXPECT_JS='v931';</script>
-<script src="app.js?v=v931"></script>
+<script>window.GM_EXPECT_JS='v932';</script>
+<script src="app.js?v=v932"></script>
 </body>
 </html>
