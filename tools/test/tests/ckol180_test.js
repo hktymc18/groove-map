@@ -40,6 +40,8 @@ const st = (ev, p) => ev(`JSON.parse(JSON.stringify(window.__FBDATA[${JSON.strin
     const c3 = await st(ev, 'cards/tok3'), c4 = await st(ev, 'cards/tok4');
     c('設定タブ：OL 受付中で鍵が消えていた会員証を直す', c3 && c3.olKey === 'olk3', JSON.stringify(c3));
     c('設定タブ：OL を止めている人の会員証は触らない', c4 && c4.olKey === '', JSON.stringify(c4));
+    const top = await ev(`document.getElementById('setBody').innerText`);
+    c('v181 体制チェック：OL 受付中の行に結果が残る', /OL 受付中 2人・全員の会員証に QR が出ます/.test(top), top.slice(0, 600));
     c('エラーなし', errs.length === 0, errs.join(' | '));
     await ctx.close();
   }
@@ -55,6 +57,17 @@ const st = (ev, p) => ev(`JSON.parse(JSON.stringify(window.__FBDATA[${JSON.strin
     const { ev, wt, ctx } = await P.open(b, { data: data(), uid: null, hash: '#c=tok3', vw: 390, vh: 844, wait: 2500 });
     await ev(`(function(){ var f=document.getElementById('olFold'); if(f) f.click(); })()`); await wt(300);
     c('（直す前の状態の再現）鍵が無いとボタンが出ない', await ev(`!document.getElementById('olHostQr') && !!document.getElementById('olScanBtn')`));
+    await ctx.close();
+  }
+  // 会員証が未発行の人がいる時は「！」で知らせる
+  {
+    const d = data(); delete d['checkinMembers/GR0003'].cardToken;
+    const { ev, wt, ctx } = await P.open(b, { data: d, uid: 'ua1', vw: 390, vh: 844, wait: 2000 });
+    await ev(`(function(){ var x=document.getElementById('gxHintOk'); if(x) x.click(); })()`);
+    await ev(`document.querySelector('nav button[data-pane="pSet"]').click()`); await wt(400);
+    await ev(`(function(){ var s=document.getElementById('setUnionSel'); s.value='GRANT'; s.dispatchEvent(new Event('change')); })()`); await wt(1500);
+    const top = await ev(`document.getElementById('setBody').innerText`);
+    c('v181 体制チェック：会員証が未発行の OL 受付中の人を知らせる', /OL 受付中 2人・会員証に QR が出ない人 1人（会員証が未発行 1人）/.test(top), top.slice(0, 600));
     await ctx.close();
   }
   await b.close();
