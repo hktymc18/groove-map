@@ -3143,6 +3143,7 @@ var CHANGELOG = [
   { v: 'v182', d: '2026/11/26', items: ['新しい機能の準備をしました（今は画面の変化はありません）'] },
   { v: 'v181', d: '2026/11/26', items: ['新しい機能の準備をしました（今は画面の変化はありません）'] },
   { v: 'v180', d: '2026/11/26', items: ['新しい機能の準備をしました（今は画面の変化はありません）'] },
+  { v: 'v180', d: '2026/12/01', items: ['🐛 OL を受け付けているのに、会員証に「OLチェックアウトQRを出す」が出ないことがあったのを直しました（名簿で編集・発行し直しをした人）。「⚙ 設定」タブを開くと自動で直ります', '🐛 名簿で編集して保存した時に、会員証のタイトル・バッジ・特別カードが消えることがあったのも直しました'] },
   { v: 'v179', d: '2026/11/24', items: ['🖥 PC の「⚙ 設定 › 人と役割」を1行1名の表にしました（役割ごとの列に ✓。縦に見ると、だれが OL を受け付けているかなどがひと目で分かります）'] },
   { v: 'v178', d: '2026/11/24', items: ['🖥 「⚙ 設定」タブを PC の広い画面に合わせました（体制チェックとメニューを横に並べ、人と役割の一覧も2〜3列に）'] },
   { v: 'v177', d: '2026/11/24', items: ['🧹 名簿の「⚙ 管理メニュー」をすっきりさせました。受付管理者・研修担当・徴収なし・ユニオン管理者・リーダーの任命、管理者一覧、受付の金額、オーナー用の機能（特別カード工房・カードの裏面・ユニオンの追加・名前の変更・削除など）は「⚙ 設定」タブから使えます'] },
@@ -5922,8 +5923,15 @@ function olHostSet(m, on){
     if(m.cardToken) batch.set(db.collection('cards').doc(m.cardToken), { olKey: key }, { merge: true });
   } else {
     batch.set(ref, { on: !!on, name: m.name || '', design: olDesign(m) }, { merge: true });
+    // 🐛 v180: 会員証から鍵が消えていても、付け直せば直る
+    if(m.cardToken) batch.set(db.collection('cards').doc(m.cardToken), { olKey: key }, { merge: true });
   }
-  return batch.commit().then(function(){ m.olKey = key; });
+  return batch.commit().then(function(){
+    m.olKey = key;
+    // 名簿タブの手元の一覧にも入れる（古い一覧のまま会員証を作り直すと鍵が消えるため）
+    (gMembers || []).forEach(function(x){ if(x.no === m.no) x.olKey = key; });
+    if(m.union && gMemCache[m.union]) delete gMemCache[m.union];
+  });
 }
 function olSyncDesign(m){
   if(!m.olKey) return;
@@ -10101,10 +10109,18 @@ function statMemberSheet(no){
 
 /* ── スマホ会員証の発行・管理 ── */
 // 会員証ドキュメントの内容を作り直す（URLとQRはそのまま。update権限を使わず delete→create で行う）
-function refreshCardDoc(token, m){
+function refreshCardDoc(token, m0){
   if(!token) return Promise.resolve();
-  var ref = db.collection('cards').doc(token);
-  return ref.delete().then(function(){
+  var ref = db.collection('cards').doc(token), m = m0;
+  // 🐛 v180: 編集画面の保存データ（氏名・グレードなど）には OL の鍵・タイトル・バッジ・特別カードが入っていない。
+  //   そのまま作り直すと会員証から消えていた（OLチェックアウトのQRが出ない等）。保存後の名簿を読み直して、全部を引き継ぐ
+  return db.collection('checkinMembers').doc(String(m0.no)).get().then(function(s){
+    if(!s.exists) return;
+    var f = s.data(), x = {}, k;
+    for(k in f) if(f.hasOwnProperty(k)) x[k] = f[k];
+    for(k in m0) if(m0.hasOwnProperty(k) && m0[k] !== undefined) x[k] = m0[k];   // 渡された値が優先。無い項目（OL の鍵など）だけ名簿から
+    m = x;
+  }).catch(function(){}).then(function(){ return ref.delete(); }).then(function(){
     return ref.set({
       no: m.no, name: m.name || '', group: m.group || '', union: m.union || gRosterUnion,
       grade: m.grade || '',
@@ -10130,6 +10146,7 @@ function issueCard(m, cb){
     if(!s.exists) return;
     var f = s.data();
     ['skin', 'badge', 'cardTitle', 'badges'].concat(KB_TEXT_KEYS).forEach(function(k){ if(f[k]) m[k] = f[k]; else delete m[k]; });
+    if(f.olKey) m.olKey = f.olKey;   // 🐛 v180: OL を受け付けている人は、発行し直しても OLチェックアウトQR が出るように
   }).catch(function(){}).then(function(){ return issueCardNow(m, cb); });
 }
 function issueCardNow(m, cb){
@@ -11187,6 +11204,15 @@ function stLoad(){
       // OL チェックアウトを受け付けている人
       var ols = persons.filter(function(p){ return p.m && p.m.olKey; });
       return Promise.all(ols.map(function(p){ return db.collection('olHosts').doc(p.m.olKey).get().then(function(s){ p.ol = s.exists && !!s.data().on; p.olCount = s.exists ? (s.data().count || 0) : 0; }).catch(function(){}); }));
+    }).then(function(){
+      // 🐛 v180: OL を受け付けているのに会員証に鍵が無い人（名簿の編集・発行し直しで消えていた）を直す
+      if(!canEditUnion(un)) return;
+      var fix = persons.filter(function(p){ return p.ol && p.m.cardToken; }), n = 0;
+      return Promise.all(fix.map(function(p){
+        return db.collection('cards').doc(p.m.cardToken).get().then(function(s){
+          if(s.exists && s.data().olKey !== p.m.olKey){ n++; return s.ref.set({ olKey: p.m.olKey }, { merge: true }); }
+        }).catch(function(){});
+      })).then(function(){ if(n) toast('OLチェックアウトQRが出なくなっていた ' + n + '人の会員証を直しました'); });
     }).then(function(){
       if(un !== gSetUnion) return;
       gSetData = { un: un, ud: ud, persons: persons, members: members, inv: r[3] && r[3].exists ? r[3].data() : null };
