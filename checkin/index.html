@@ -3307,10 +3307,11 @@ if(gTrainerMode) document.documentElement.classList.add('trm');   // 🎓 研修
    checkin/index.html を変更したら APP_VER を上げ、CHANGELOG の先頭に
    ユーザー向けの変更点を追記する（CLAUDE.md の規約参照）。
    未読の更新があると📣の横に赤丸が付き、開くと既読になる */
-var APP_VER = 'v188';
+var APP_VER = 'v189';
 // 🙈 お知らせ（更新履歴）の表示を一時停止中（ネタバレ防止・オーナーの指示）。再開するときは false に
 var CHANGELOG_OFF = true;
 var CHANGELOG = [
+  { v: 'v189', d: '2026/12/01', items: ['💜 名簿の「ユーザー」の編集に、会員番号（コピーできる）を出しました', '💜 確認メンバーにチェックした人の会員証に、自動で「INVITATION」が出るようにしました（出るまで、開き直して10分ほど）'] },
   { v: 'v188', d: '2026/12/01', items: ['🎨 画面の絵文字を、すべて専用のアイコン（SVG）にしました。スマホの機種で絵柄が変わらず、文字の色に合わせてすっきり見えます。💜 Beauty のハートは、つやのある紫のハートで描き直しました'] },
   { v: 'v187', d: '2026/12/01', items: ['⚙ 設定の体制チェックに「OL 受付中」の行を追加：受け付けている人の会員証に「OLチェックアウトQRを出す」が出るかを確かめて、出ない人は自動で直し、結果をここに出します'] },
   { v: 'v186', d: '2026/12/01', items: ['🐛 OL を受け付けているのに、会員証に「OLチェックアウトQRを出す」が出ないことがあったのを直しました（名簿で編集・発行し直しをした人）。「⚙ 設定」タブを開くと自動で直ります', '🐛 名簿で編集して保存した時に、会員証のタイトル・バッジ・特別カードが消えることがあったのも直しました'] },
@@ -8272,8 +8273,8 @@ $('btnBeautyTesters').onclick = function(){
     return Promise.all(cur.map(function(uid){
       return db.collection('users').doc(uid).get().then(function(u){
         var d = u.exists ? u.data() : {};
-        return { uid: uid, name: d.name || uid.slice(0, 8), union: d.union || '?', role: d.role || '', checked: true };
-      }).catch(function(){ return { uid: uid, name: uid.slice(0, 8), union: '?', role: '', checked: true }; });
+        return { uid: uid, name: d.name || uid.slice(0, 8), union: d.union || '?', role: d.role || '', ckNo: String(d.ckNo || '').toUpperCase(), checked: true };
+      }).catch(function(){ return { uid: uid, name: uid.slice(0, 8), union: '?', role: '', ckNo: '', checked: true }; });
     }));
   }).then(function(rows){ coreAdminsModal(gRosterUnion, rows, 'beauty', { cardNos: nos }); })
   .catch(function(e){ toast('読込エラー: ' + e.message); });
@@ -8364,7 +8365,7 @@ function coreAdminsModal(un, rows, kind, opt){
         + '<button id="caLoad">ユーザーを表示</button></div>'
       : '')
     // 💜 v126: 会員証に「ユーザーを招待」を出す会員番号（準備中に試す人だけ）
-    + (bty ? '<label for="caNos" style="margin-top:14px;">会員証に「INVITATION」を出す会員番号' + hq('ここに入れた会員番号の会員証にだけ、お客さんに読んでもらう招待のQR（紹介者として入る申し込みQR）が出ます。改行・カンマ・スペースで区切ります。この端末で開く会員証にはすぐ、ほかの端末の会員証には6時間ほどで反映されます（すぐ見たい時は、その端末のプライベートタブで会員証を開いてください）。') + '</label>'
+    + (bty ? '<label for="caNos" style="margin-top:14px;">会員証に「INVITATION」を出す会員番号' + hq('ここに入っている会員番号の会員証にだけ、お客さんに読んでもらう招待のQR（紹介者として入る登録QR）が出ます。上でチェックした人のうち、番号が出ている人（受付の名簿と紐付いている人）は、保存すると自動でここに入ります。「番号なし」の人だけ、会員番号を手で入れてください。改行・カンマ・スペースで区切ります。この端末で開く会員証にはすぐ、ほかの端末の会員証には、開き直すと10分ほどで出ます。') + '</label>'
         + '<textarea id="caNos" rows="2" autocomplete="off" placeholder="例: ANT0012, RV0034">' + esc(((opt && opt.cardNos) || []).join(', ')) + '</textarea>' : '')
     + '<div class="btns"><button id="caCancel">キャンセル</button><button class="primary" id="caSave">保存</button></div>', true);
   function paint(){
@@ -8372,6 +8373,7 @@ function coreAdminsModal(un, rows, kind, opt){
       return '<div style="display:flex;align-items:center;gap:10px;padding:7px 2px;border-bottom:1px solid var(--line);">'
         + '<input type="checkbox" id="cax_' + i + '"' + (r.checked ? ' checked' : '') + '>'
         + '<label for="cax_' + i + '" style="margin:0;font-weight:400;color:var(--ink);font-size:14px;flex:1;">' + esc(r.name) + '</label>'
+        + (bty ? (r.ckNo ? '<span class="pill n mono" title="チェックすると、この番号の会員証に「INVITATION」が出ます">' + esc(r.ckNo) + '</span>' : '<span class="pill n" title="受付の名簿とまだ紐付いていないので、下の欄に会員番号を入れてください">番号なし</span>') : '')
         + '<span class="pill n">所属: ' + esc(r.union) + '</span>'
         + (r.role === 'admin' ? '<span class="pill">NAVIGATOR管理者</span>' : '') + '</div>';
     }).join('') || '<p style="font-size:12px;color:var(--sub);margin:4px 0;">まだいません。下で選んで追加できます。</p>';
@@ -8387,7 +8389,7 @@ function coreAdminsModal(un, rows, kind, opt){
       qs.forEach(function(d){
         var u = d.data();
         if(u.status === 'disabled' || rows.some(function(r){ return r.uid === d.id; })) return;
-        rows.push({ uid: d.id, name: u.name || d.id.slice(0, 8), union: xun, role: u.role || '', checked: false });
+        rows.push({ uid: d.id, name: u.name || d.id.slice(0, 8), union: xun, role: u.role || '', ckNo: String(u.ckNo || '').toUpperCase(), checked: false });
         added++;
       });
       ld.disabled = false;
@@ -8400,8 +8402,13 @@ function coreAdminsModal(un, rows, kind, opt){
   $('caSave').onclick = function(){
     var arr = rows.filter(function(r){ return r.checked; }).map(function(r){ return r.uid; });
     $('caSave').disabled = true;
-    var cnos = bty ? ($('caNos').value || '').split(/[\s,、，]+/).map(function(x){ return x.trim().toUpperCase(); })
-      .filter(function(x, i, a){ return x && a.indexOf(x) === i; }).slice(0, 300) : [];
+    var cnos = bty ? ($('caNos').value || '').split(/[\s,、，]+/).map(function(x){ return x.trim().toUpperCase(); }) : [];
+    // 💜 v189: チェックした人の会員番号（受付と紐付いている人）は、自動で「INVITATION」を出す番号に入れる。チェックを外した人の番号は外す
+    if(bty){
+      var offNo = rows.filter(function(r){ return !r.checked && r.ckNo; }).map(function(r){ return r.ckNo; });
+      cnos = cnos.filter(function(x){ return offNo.indexOf(x) < 0; }).concat(rows.filter(function(r){ return r.checked && r.ckNo; }).map(function(r){ return r.ckNo; }));
+    }
+    cnos = cnos.filter(function(x, i, a){ return x && a.indexOf(x) === i; }).slice(0, 300);
     var w = bty ? db.collection('checkinConfig').doc('beauty').set({ testers: arr, cardNos: cnos, by: gUser.uid, at: FV.serverTimestamp() }, { merge: true })
       : db.collection('checkinUnions').doc(un).set(day ? { dayStaff: arr } : lead ? { leaders: arr } : { unionAdmins: arr }, { merge: true });
     var what = day ? CK_DAY_NAME : bty ? 'ユーザー機能の確認メンバー' : lead ? 'リーダー' : 'ユニオン管理者';
@@ -10045,8 +10052,11 @@ function ckUserEditModal(u){
         .map(function(m){ return '<option value="' + esc(m.name) + '"></option>'; }).join('') + '</datalist>'
     + '<p style="font-size:12.5px;color:var(--sub);">来場 ' + (u.visits || 0) + '回・最後の来場 ' + esc(ckUserDay(u.lastAt) || '—')
     + (u.byName ? '・登録: ' + esc(u.byName) : '') + '</p>'
+    // 💜 v186: 会員番号（「💜 Beauty」タブの「相談を出す・試す会員番号」に入れる番号）
+    + '<p style="font-size:12.5px;color:var(--sub);display:flex;gap:8px;align-items:center;flex-wrap:wrap;">会員番号 <b class="mono" id="ueNo" style="user-select:all;">' + esc(u.uid || '') + '</b><button type="button" id="ueNoCp" style="padding:4px 10px;">コピー</button></p>'
     + '<div class="btns"><button id="ueCancel">キャンセル</button><button class="primary" id="ueGo">保存</button></div>');
   $('ueCancel').onclick = closeModal;
+  $('ueNoCp').onclick = function(){ var t = u.uid || ''; try{ navigator.clipboard.writeText(t).then(function(){ toast('会員番号をコピーしました'); }, function(){ toast(t); }); }catch(e){ toast(t); } };
   $('ueGo').onclick = function(){
     var nm = $('ueName').value.trim(), rf = $('ueRef').value.trim(), rno = '';
     if(!nm){ toast('氏名を入れてください'); return; }
@@ -16546,10 +16556,12 @@ function ckApplyRegister(id, a, o, method){
 /* 💜 v185: 会場の「ユーザー登録QR」はなくした（登録は紹介者の QR・友だちの招待リンクからだけ＝紹介者がいつも決まる）。前に配った会場の QR は、読むと「使えません」と出る */
 /* 会員証（ビジネスメンバー）の「💜 ユーザーを招待」: 自分が紹介者として入る登録QR（キー r_20文字）。
    準備中は、オーナーが指定した会員番号（checkinConfig/beauty.cardNos）の会員証だけに出す。設定は端末に6時間覚える */
-function ckBeautyCardNos(cb){
+function ckBeautyCardNos(cb, myNo){
   var c = null;
   try{ c = JSON.parse(localStorage.getItem('bci_bty_nos') || 'null'); }catch(e){}
-  if(c && c.at && Date.now() - c.at < 6 * 3600e3){ cb(c.nos || []); return; }
+  // 💜 v189: 自分の番号が入っている時は6時間覚える。入っていない時は10分で読み直す（オーナーが足したら、開き直すとすぐ出るように）
+  var mine = c && myNo && (c.nos || []).map(function(x){ return String(x).toUpperCase(); }).indexOf(String(myNo).toUpperCase()) >= 0;
+  if(c && c.at && Date.now() - c.at < (mine || !myNo ? 6 * 3600e3 : 10 * 60e3)){ cb(c.nos || []); return; }
   ckAnonDb().collection('checkinConfig').doc('beauty').get().then(function(s){
     var nos = (s.exists && s.data().cardNos) || [];
     try{ localStorage.setItem('bci_bty_nos', JSON.stringify({ nos: nos, at: Date.now() })); }catch(e){}
@@ -16567,7 +16579,7 @@ function renderUserInvite(c, token){
       + '<p class="ui-s">お客さんにこのQRを読んでもらうと、あなたが紹介者として入った登録ページが開きます。リンクで送って、前の日に登録してもらうこともできます。</p>'
       + '<button class="primary" id="uiOpen" style="width:100%;">💜 INVITATION</button></div>';
     $('uiOpen').onclick = function(){ ckJoinRefOpen(c, token); };
-  });
+  }, c.no);
 }
 function ckJoinRefOpen(c, token){
   var adb = ckAnonDb(), jr = adb.collection('cards').doc(token).collection('join').doc('me');
@@ -19045,7 +19057,7 @@ function renderDayReq(c, token){
       if(!days.length && !reqs.filter(function(x){ return (x.date || '') >= t; }).length) return;
       rqCardDraw(el, c, token, days, reqs);
     });
-  });
+  }, c.no);
 }
 function rqCardDraw(el, c, token, days, reqs){
   var t = todayStr();
