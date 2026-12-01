@@ -1,5 +1,5 @@
 // v512: アプリ本体（index.htmlから分離。ブラウザがコンパイル結果を保存でき、2回目以降の起動が速くなる）
-var APP_JS_VERSION = 'v928';
+var APP_JS_VERSION = 'v932';
 // index.htmlとapp.jsの版ズレ検知：アップロード途中や古いキャッシュで組み合わせが食い違ったら
 // app.jsのキャッシュを捨てて1回だけ読み直す。それでも合わなければ案内を出して起動を止める（壊れた組み合わせで保存させない）
 (function() {
@@ -3571,7 +3571,7 @@ function buildMapCatChips(members) {
   if (wrap) wrap.innerHTML = html;
   if (pcWrap) {
     pcWrap.innerHTML = html;
-    pcWrap.classList.toggle('show', (typeof _pcView === 'undefined') || _pcView === 'tree');
+    pcWrap.classList.toggle('show', (typeof _pcView === 'undefined') || _pcView === 'tree' || _pcView === 'orbit'); // v931 #51: サークルMAPでも出したまま（前はタブを押すと消えて、解除できなかった）
   }
 }
 function setMapCatFilter(f) { mapCatFilter = f; renderCurrentView(); setTimeout(applyMapCatDim, 180); }
@@ -5370,7 +5370,7 @@ function _evMarkIc(e) {
 
 // ── INIT ──
 function init() {
-  var DATA_VERSION = 'v928';
+  var DATA_VERSION = 'v932';
   populateUnionSelects(); // 登録フォームのユニオン選択肢を流し込む
   _unionCfgLoad(); // v838: オーナーが設定したユニオンとUPBD
   // localStorageを完全クリア（旧キャッシュ対策）
@@ -5524,7 +5524,7 @@ function switchView(v) {
   try { document.body.setAttribute('data-v', v); } catch (eDv) {}
   if (v !== 'stats') document.body.classList.remove('dt-lf', 'dt-rgx', 'dt-rgc'); // v646
   try { if (typeof mxOrbitClose === 'function') mxOrbitClose(); } catch (eMo) {} // v659 // v632: 左下の「‹ メニュー」を出すかの判定用
-  if (v === 'current') setTimeout(function() { try { ckTrAuto(); } catch (eCk) {} try { if (_umMode) umCkSync(false); } catch (eU) {} }, 1500); // v623: MAPを開いた時に受付の研修記録を取り込む（1日1回）・v864: ユーザー台帳を開いていれば受付のユーザーも
+  if (v === 'current') setTimeout(function() { try { ckTrAuto(); } catch (eCk) {} try { ckNewTrAuto(); } catch (eNt) {} try { if (_umMode) umCkSync(false); } catch (eU) {} }, 1500); // v623: MAPを開いた時に受付の研修記録を取り込む（1日1回）・v864: ユーザー台帳を開いていれば受付のユーザーも
   if (v !== 'ideal') { try { _p2BackHide(); } catch (eB) {} } // v575
   var _prevView = currentView;
   currentView = v;
@@ -7551,6 +7551,10 @@ function gameRankPaint() {
 }
 // ── お知らせ（リリースノート）：新バージョンを出したらここに追記 ──
 var RELEASE_NOTES = [
+  { v:'v932', d:'2026-12-01', items:['パソコンの予定の週表示で、字を大きくしました（予定の名前・時刻・日付・終日の予定・左の時刻）','パソコンの週表示は1時間の高さを少し高くして、1時間の予定にも時刻と名前が2行で入るようにしました。30分の短い予定は「14:00 名前」のように1行で出ます','スマホの週表示は今まで通りです'] },
+  { v:'v931', d:'2026-11-30', items:['サークルMAP（パソコン）で「すべて・研修生・フレッシュ」などのタブを押すと、タブが消えて解除できなかったのを直しました','「フレッシュ」のタブで、審査中（LOI・Q2・Q3）の人も出ていたのを直しました。MAPでフレッシュの色になっている人（登録6ヶ月以内）だけが出ます'] },
+  { v:'v930', d:'2026-11-30', items:['結合したMAPを「〇〇さん経由」で共有された人も、その部分を編集できるようになりました（経由した人が持ち主から「編集可」で共有されていて、あなたにも「編集可」で共有している時だけ）','持ち主の共有の一覧に「〇〇経由・編集可」と出ます。「編集を止める」で、その人の編集だけ止められます（見ることはできます）','経由で編集できるのはMAPの中身とメンバーの写真だけです。予定・タスク・結合の設定は今まで通り見せません'] },
+  { v:'v929', d:'2026-11-30', items:['受付の研修生登録で登録された研修生が、自動でMAPに入るようになりました（MAPを開いた時に、紹介者の下へ研修生として入ります）','紹介者がMAPで1人に決まらない時（名前の字がちがう・同じ名前の人が2人いる・紹介者がMAPにいない）は入れずにお知らせします。MAP › 受付連携 › 名簿から追加 で置き場所を選べます','自動で入るのは今日から登録された研修生だけです。前に登録された人は今まで通り「名簿から追加」で入れてください。MAPから消した人は、もう一度は入りません'] },
   { v:'v928', d:'2026-11-28', items:['📊 利用状況の一番上に「NAVIGATOR｜ATTACK LIST｜受付・会員証」の切りかえを付けました。選んだシステムだけの数（開いた人・画面・人ごと・読み取り）が見られます','「1人あたりの読み取り（昨日）」を、選んだシステムの分だけで数えるように直しました（前は受付などほかのアプリの分も入って大きく出ていました）'] },
   { v:'v927', d:'2026-11-27', items:['🔁 予定の繰り返しに「平日（月〜金）」を足しました（土日は入りません。土日から始めた時は次の月曜から）','🌈 夢100の期日に「日にち」も入れられるように（入れなくても大丈夫）。近づくと「あと○日」、過ぎると「期日を過ぎました」と出ます','🔗 MAPの結合は、アカウント管理で許可された人（とオーナー・管理者）だけができるようにしました'] },
   { v:'v926', d:'2026-11-27', items:['🐛 #42 前の月に作った翌月の予定で、月が変わると関連メンバーが「?」になるバグを修正（翌月へコピーする前でも、前の月のMAPの名前で表示されます。共有メンバーも）'] },
@@ -9057,10 +9061,19 @@ function homeMenuHtml() {
 // ── メンバー一覧（1列カード＋層フィルタ＋優先度ドット）②──
 var _memberFilter = 'all';
 function setMemberFilter(f) { _memberFilter = f; renderMembers(); }
+// v931 #52: MAP（ツリー・サークル）で「フレッシュ」の色になる人＝登録から6ヶ月以内で、BR以上・審査中（LOI〜Q4）・研修生・BM・OUT ではなく、バッジを消していない人
+function _isFreshCat(m) {
+  var t = (m.title || '').trim();
+  if ((typeof isBROrAbove === 'function') && isBROrAbove(t)) return false;
+  if (['LOI', 'Q1', 'Q2', 'Q3', 'Q4', 'BM', 'OUT'].indexOf(t) >= 0) return false;
+  if (memberCat(m) === '研修生') return false;
+  if ((m.badgeMode || '') === 'off') return false;
+  return typeof ckIsFreshByStart === 'function' && ckIsFreshByStart(m);
+}
 function memberMatchesFilter(m, f) {
   if (f === 'all') return true;
   if (f === 'trainee') return memberCat(m) === '研修生';
-  if (f === 'fresh') return CK_FRESH_TITLES.indexOf((m.title||'').trim()) >= 0;
+  if (f === 'fresh') return _isFreshCat(m); // v931 #52: MAP の色（凡例の「フレッシュ」）と同じ人だけ（前はタイトルだけで見て、LOI・Q2・Q3 の人も出ていた）
   if (f === 'br') return memberCat(m) === 'BR';
   if (f === 'bday') return (typeof _bdayIn30 === 'function') && _bdayIn30(m) !== null; // v505: 誕生日30日以内
   if (f === 'merged') return /^MG_/.test(m.id || '');
@@ -9213,6 +9226,71 @@ function ckTrAuto(force) {
       if (o.promo.length) setTimeout(function() { toast('⭐ 受付で昇格した人：' + o.promo.slice(0, 3).join('・') + (o.promo.length > 3 ? ' ほか' + (o.promo.length - 3) + '人' : '') + '（MAPの研修結果は必要なら直してください）'); }, o.n ? 3200 : 0);
     }).catch(function() { window._ckTrBusy = false; try { localStorage.setItem(key, today); } catch (eF) {} }); // v866: 読めなかった日も「今日は確認済み」に（前はMAPを開くたびに読み直していた）
   } catch (e) { window._ckTrBusy = false; }
+}
+// ═══ v929: 受付で登録された研修生を、自動でMAPに入れる ═══
+//   MAPを開いた時（5分に1回まで）、受付で最近（14日以内・v929 を出した日から）登録された研修生を読む（新しい人だけなので読み取りは少ない）。
+//   紹介者と同じ名前の人がMAPに1人だけいれば、その人の下に研修生として足す。決められない人は足さずに知らせる（受付連携 › 名簿から追加 で選ぶ）。
+//   ・今の月を開いている時・自分のMAPを編集できる時だけ
+//   ・MAPに同じ番号か同じ名前の人がいれば足さない（消した人も番号が残るので足さない）
+//   ・足した番号は端末に覚えて、二度は足さない（MAPから消した人を足し直さない）
+//   ・決められなかった人は、知らせるのは1回だけ。紹介者がMAPに入ったら、次に開いた時に足す
+var CK_NEWTR_FROM = Date.parse('2026-11-30T00:00:00+09:00'); // これより前に登録された研修生は自動では足さない（今まで通り 名簿から追加）
+function _ckRefKey(s) { return _ckNorm(String(s || '').replace(/(さん|様|君|くん|ちゃん)$/, '')); }
+// 名簿の研修生（rs）を、自分のMAPに足す。{ add: [足した人], left: [足せなかった人] }。seen に、足した・もういる番号を入れる
+function _ckNewTrPlace(rs, seen) {
+  var out = { add: [], left: [] }, all = (state.members || []), nos = {}, names = {}, par = {};
+  all.forEach(function(m) { if (m.checkinNo) nos[m.checkinNo] = 1; if (/^MG_/.test(m.id || '')) return; var k = _ckNorm((m.lastName || '') + (m.firstName || '')); if (k && !m.deleted) names[k] = 1; });
+  _ckSyncMembers().forEach(function(m) { var k = _ckNorm((m.lastName || '') + (m.firstName || '')); if (k) (par[k] = par[k] || []).push(m); });
+  var cm = state.currentMonth || currentMonthStr(), area = normalizeRegionValue((currentUser && currentUser.area) || '');
+  rs.slice().sort(function(a, b) { return (a._at || 0) - (b._at || 0); }).forEach(function(r) { // 先に登録された人から（研修生が紹介した研修生も、紹介者の下に入る）
+    if (!r || !r.no || seen[r.no]) return;
+    if (nos[r.no] || names[_ckNorm(r.name)]) { seen[r.no] = 1; return; } // もうMAPにいる（消した人も）
+    var hit = par[_ckRefKey(r.referrer)] || [];
+    if (hit.length !== 1) { out.left.push(r); return; }
+    seen[r.no] = 1;
+    var m = _ckNewMember(r, hit[0].id, cm, area);
+    nos[r.no] = 1; names[_ckNorm(r.name)] = 1;
+    var k2 = _ckNorm((m.lastName || '') + (m.firstName || '')); if (k2) (par[k2] = par[k2] || []).push(m);
+    out.add.push(m);
+  });
+  return out;
+}
+function ckNewTrAuto(force) {
+  try {
+    if (!db || !currentUser || viewingOwnerUid || !state.isEditor || !(state.members || []).length) return;
+    if ((state.currentMonth || currentMonthStr()) !== currentMonthStr()) return; // 前の月を見ている時は足さない
+    var key = 'gm_ckNewTr_' + currentUser.uid, now = Date.now(), st = {};
+    try { st = JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch (e0) { st = {}; }
+    if (!force && st.at && now - st.at < 300000) return;
+    if (window._ckNewTrBusy) return; window._ckNewTrBusy = true;
+    var since = Math.max(CK_NEWTR_FROM, now - 14 * 86400000);
+    _ckUnionsList(false).then(function(unions) {
+      var un = _ckPickUnion(unions, '');
+      if (!un) return null;
+      return db.collection('checkinMembers').where('union', '==', un).where('createdAt', '>=', firebase.firestore.Timestamp.fromMillis(since)).get();
+    }).then(function(qs) {
+      window._ckNewTrBusy = false;
+      var seen = st.seen || {}, told = st.told || {};
+      [seen, told].forEach(function(o) { Object.keys(o).forEach(function(no) { if (now - o[no] > 30 * 86400000) delete o[no]; }); }); // 30日たった番号は忘れる（もう読まないため）
+      var save = function() { try { localStorage.setItem(key, JSON.stringify({ at: now, seen: seen, told: told })); } catch (eS) {} };
+      if (!qs) { save(); return; }
+      var rs = [];
+      qs.forEach(function(d) { var r = d.data() || {}; r.no = d.id; if (r.trainee === true && r.active !== false) { r._at = r.createdAt && r.createdAt.toMillis ? r.createdAt.toMillis() : 0; rs.push(r); } });
+      var mark = {}; Object.keys(seen).forEach(function(no) { mark[no] = 1; });
+      var o = _ckNewTrPlace(rs, mark);
+      Object.keys(mark).forEach(function(no) { if (!seen[no]) seen[no] = now; });
+      var newLeft = o.left.filter(function(r) { return !told[r.no]; });
+      newLeft.forEach(function(r) { told[r.no] = now; });
+      save();
+      if (o.add.length) {
+        _memMap = null; recalcAllGSV(); autoSave(); try { renderCurrentView(); } catch (eR) {}
+        toast('🎓 受付で登録された研修生を MAP に入れました：' + o.add.slice(0, 3).map(_ckMapName).join('・') + (o.add.length > 3 ? ' ほか' + (o.add.length - 3) + '人' : '') + '（紹介者の下）');
+      }
+      if (newLeft.length) setTimeout(function() {
+        toast('🎓 受付で登録された研修生 ' + newLeft.length + '人は、紹介者が MAP で1人に決まらないため入れていません（MAP › 受付連携 › 名簿から追加 で置き場所を選べます）');
+      }, o.add.length ? 3500 : 0);
+    }).catch(function() { window._ckNewTrBusy = false; try { localStorage.setItem(key, JSON.stringify({ at: now, seen: st.seen || {}, told: st.told || {} })); } catch (eF) {} });
+  } catch (e) { window._ckNewTrBusy = false; }
 }
 var _ckLink = null;
 function ckLinkOpen(unionId) {
@@ -13174,7 +13252,7 @@ function _olCanWriteTo(uid) {
   if (!currentUser || !uid) return Promise.resolve(false);
   if (_olPermCache[uid] && Date.now() - _olPermCache[uid].t < 300000) return Promise.resolve(_olPermCache[uid].ok);
   return fsGet('maps/' + uid + '/shared/' + currentUser.uid).then(function(d) {
-    var ok = !!(d && d.perm === 'edit' && !d.derived);
+    var ok = !!(d && d.perm === 'edit' && !(d.derived && d.ownerLock)); // v930: 経由の共有でも編集可なら（条件はルールが確かめる）
     _olPermCache[uid] = { ok: ok, t: Date.now() };
     return ok;
   }).catch(function() { return false; });
@@ -20798,6 +20876,17 @@ function ckPgRender() {
 function ckAddTgl(k) { var a = _ckLink.adds[k]; if (!a) return; if (!a.pid) { toast('先に置き場所を選んでください'); return; } a.on = !a.on; ckPgRender(); }
 function ckAddPid(k, v) { var a = _ckLink.adds[k]; if (!a) return; a.pid = v; a.on = !!v; a.auto = false; ckPgRender(); }
 function ckFixTgl(k) { var f = _ckLink.fixes[k]; if (f) { f.on = !f.on; ckPgRender(); } }
+// 受付の名簿の人（r）を、MAPの pid の人の下に足す（名簿から追加・v929 研修生の自動追加で共通）
+function _ckNewMember(r, pid, cm, area) {
+  var nm = _ckSplit(r.name), id = 'id-' + Date.now() + '-' + Math.floor(Math.random() * 100000);
+  var m = { id: id, lastName: nm.last, firstName: nm.first, gender: r.sex === 'f' ? 'female' : 'male', title: r.grade === 'BR' ? 'BR' : '', activity: '', actRate: '', morale: 1, priority: '',
+    ptCurrent: 0, ptFixed: 0, ptSelf: 0, trainee: !!r.trainee, parentId: pid, mapType: 'both', memo: '', nextDate: '', aSan: '', instaUrl: '', lineId: '',
+    traineeStatus: '', traineeHistory: [], traineeResult: '', traineeResultMonth: '', region: area, birthday: '', age: '', startMonth: cm, rollup: '', outHidden: false, badgeMode: '', month: cm, checkinNo: r.no };
+  if (r._ext) m.checkinUnion = r.union; // v815
+  state.members.push(m);
+  try { _ckTrSync(m, r); } catch (eT) {} // v623: 研修の進み具合（受講済み・タイトル）もいっしょに
+  return m;
+}
 function ckAddApply() {
   var adds = (_ckLink.adds || []).filter(function(a) { return a.on && a.pid; }), made = {}, n = 0, cm = state.currentMonth || currentMonthStr(), guard = 0;
   var area = normalizeRegionValue((currentUser && currentUser.area) || '');
@@ -20807,13 +20896,7 @@ function ckAddApply() {
     left.forEach(function(a) {
       var pid = a.pid;
       if (pid.indexOf('new:') === 0) { pid = made[pid.slice(4)]; if (!pid) { rest.push(a); return; } }
-      var nm = _ckSplit(a.r.name), id = 'id-' + Date.now() + '-' + Math.floor(Math.random() * 100000);
-      state.members.push({ id: id, lastName: nm.last, firstName: nm.first, gender: a.r.sex === 'f' ? 'female' : 'male', title: a.r.grade === 'BR' ? 'BR' : '', activity: '', actRate: '', morale: 1, priority: '',
-        ptCurrent: 0, ptFixed: 0, ptSelf: 0, trainee: !!a.r.trainee, parentId: pid, mapType: 'both', memo: '', nextDate: '', aSan: '', instaUrl: '', lineId: '',
-        traineeStatus: '', traineeHistory: [], traineeResult: '', traineeResultMonth: '', region: area, birthday: '', age: '', startMonth: cm, rollup: '', outHidden: false, badgeMode: '', month: cm, checkinNo: a.r.no });
-      if (a.r._ext) state.members[state.members.length - 1].checkinUnion = a.r.union; // v815
-      try { _ckTrSync(state.members[state.members.length - 1], a.r); } catch (eT) {} // v623: 研修の進み具合（受講済み・タイトル）もいっしょに
-      made[a.r.no] = id; n++;
+      made[a.r.no] = _ckNewMember(a.r, pid, cm, area).id; n++;
     });
     if (rest.length === left.length) break;
     left = rest;
@@ -35435,6 +35518,8 @@ function weekShift(delta) {
   _weekOffset = (delta === 0) ? 0 : _weekOffset + delta;
   renderWeek();
 }
+// v932: 週表示をパソコンの大きさで出すか（字を大きく・1時間60px）。CSS の @media と同じ条件
+function _wkBig() { try { return window.matchMedia('(min-width:768px) and (min-height:501px)').matches; } catch (e) { return false; } }
 function renderWeek() {
   // v304: Lifebear式＝7列×時間軸のタイムライン週ビュー（月/日ビューと統一デザイン）
   var daysRow = document.getElementById('wkvDays');
@@ -35485,7 +35570,8 @@ function renderWeek() {
     adRow.innerHTML = anyBand ? adH : '';
   }
   // タイムライン 6:00〜30:00（=翌6時前まで。29時台の深夜予定も当日列に表示）
-  var HH = 48, startH = 6, endH = 30;
+  var HH = _wkBig() ? 60 : 48, // v932: パソコンは1時間を60px（字を大きくしたため）
+      startH = 6, endH = 30;
   var totalH = (endH - startH) * HH;
   var h = '';
   for (var hh = startH; hh <= endH; hh++) {
@@ -35522,7 +35608,7 @@ function renderWeek() {
       var hgt = Math.max(20, (eMin - sMin) / 60 * HH - 2);
       var _c9 = evColorOf(e);
       var st = _c9 ? ('background:' + _c9 + ';color:' + catTextColor(_c9)) : 'background:var(--purple);color:#fff';
-      col += '<div class="dayv-ev" style="top:' + top + 'px;height:' + hgt + 'px;left:' + (lane * 30) + '%;right:1px;' + st + (e.done ? ';opacity:.45' : '') + '" data-eid="' + e.id + '" onclick="evTapPC(\'' + e.id + '\',event)">'
+      col += '<div class="dayv-ev' + (hgt < 44 ? ' one' : '') + '" style="top:' + top + 'px;height:' + hgt + 'px;left:' + (lane * 30) + '%;right:1px;' + st + (e.done ? ';opacity:.45' : '') + '" data-eid="' + e.id + '" onclick="evTapPC(\'' + e.id + '\',event)">'
         + '<span class="t">' + evEsc(e.time) + '</span>' + (e.done ? '✓' : '') + _evMarkIc(e) + evEsc(e.title || '') + '</div>';
     });
     // 現在時刻ライン（今日の列のみ）
@@ -40903,6 +40989,7 @@ function loginSuccess(user) {
   applyTabPrefs();
   switchView(isPCMode() ? 'home' : 'events');
   setTimeout(function() { ckTrAuto(); }, 8000); // v623: 受付の研修記録を1日1回取り込む
+  setTimeout(function() { try { ckNewTrAuto(); } catch (eNt) {} }, 9000); // v929: 受付で新しく登録された研修生をMAPに入れる
 }
 
 function _resetAuthErrMsg(code) {
@@ -41060,7 +41147,15 @@ function loadShareUserList() {
       emailEl.textContent = d.email || '';
       var permEl = document.createElement('div');
       permEl.style.cssText = 'font-size:11px;color:var(--text-dim);font-family:Inter,IBM Plex Mono,monospace';
-      permEl.textContent = d.derived ? ('👁 🔗' + (d.viaName ? d.viaName + '経由' : '結合経由') + '・予定なし') : (d.perm === 'edit' ? '編集可' : '閲覧のみ');
+      permEl.textContent = d.derived ? ((d.perm === 'edit' && !d.ownerLock ? '✏️ 🔗' : '👁 🔗') + (d.viaName ? d.viaName + '経由' : '結合経由') + (d.perm === 'edit' && !d.ownerLock ? '・編集可' : '') + (d.ownerLock ? '・編集は止めています' : '') + '・予定なし') : (d.perm === 'edit' ? '編集可' : '閲覧のみ');
+      // v930: 経由の共有で編集できる人は、持ち主が「編集を止める」ことができる（止めたら、経由した人が配り直しても閲覧のみのまま）
+      var lkEl = null;
+      if (d.derived && (d.ownerLock || d.perm === 'edit')) {
+        lkEl = document.createElement('div');
+        lkEl.style.cssText = 'font-size:11px;padding:3px 8px;border-radius:8px;cursor:pointer;white-space:nowrap;border:1px solid var(--border2);color:var(--text-dim)';
+        lkEl.textContent = d.ownerLock ? '編集を許す' : '編集を止める';
+        (function(id, lk){ lkEl.onclick = function(){ shareDerivedLock(id, !lk); }; })(d.id, !!d.ownerLock);
+      }
       // v533: 予定・タスクを見せるかどうか（タップで切替）
       var scEl = null;
       if (!d.derived) {
@@ -41079,6 +41174,7 @@ function loadShareUserList() {
       row.appendChild(emailEl);
       row.appendChild(permEl);
       if (scEl) row.appendChild(scEl);
+      if (lkEl) row.appendChild(lkEl);
       if (!d.derived) row.appendChild(delEl); // v355: 連鎖共有(自動配布)は経由元の解除で消えるため手動削除なし
       listEl.appendChild(row);
     });
@@ -42034,7 +42130,18 @@ function mgNodeClick(mid) {
   // 権限はオーナー側の正データ（maps/{owner}/shared/{自分}）で確認
   fsGet('maps/' + r.uid + '/shared/' + currentUser.uid).then(function(d) {
     var perm = (d && d.perm) || (_own ? _own.perm : 'view');
-    if (perm !== 'edit') { _hideSwitching(); toast('👁 閲覧のみで共有されています（編集するには相手に「編集」で共有してもらってください）'); return; }
+    if (d && d.derived && d.ownerLock) perm = 'view'; // v930: 持ち主が経由の編集を止めている
+    if (perm !== 'edit') {
+      _hideSwitching();
+      toast(d && d.derived ? '👁 ' + (d.viaName || '経由した人') + 'さん経由の共有は閲覧のみです（' + (d.viaName || '経由した人') + 'さんが持ち主から「編集可」で共有されていて、あなたに「編集可」で共有している時だけ編集できます）'
+        : '👁 閲覧のみで共有されています（編集するには相手に「編集」で共有してもらってください）');
+      return;
+    }
+    // v930: 経由（○○経由）の共有で編集する時は、共有のカードが無いので、ここで足す（予定・タスクは見せない共有）
+    if (d && d.derived && !_own) {
+      var _pc = _mgParse(mid) || {};
+      sharedOwners.push({ uid: r.uid, perm: 'edit', name: _pc.name || '', org: _pc.name || '', area: '', union: '', email: '', scope: 'map', derived: true, viaName: d.viaName || '' });
+    }
     _pendingSharedEditId = r.srcId;
     switchToOwner(r.uid, 'edit');
   }).catch(function(){ _hideSwitching(); toast('権限を確認できませんでした'); });
@@ -42148,21 +42255,36 @@ function propagateDerivedShares() {
   if (!db || !currentUser) return;
   var mm = state.mergedMaps || [];
   if (!mm.length) return;
-  fsGetCol('maps/' + currentUser.uid + '/shared').then(function(docs) {
+  // v930: 結合した MAP を自分が直接「編集可」で共有されていて、相手に自分の MAP を「編集可」で共有している時は「編集可」で配る
+  var mine = {};
+  Promise.all([fsGetCol('maps/' + currentUser.uid + '/shared')].concat(mm.map(function(cfg) {
+    return fsGet('maps/' + cfg.uid + '/shared/' + currentUser.uid).then(function(d) { mine[cfg.uid] = !!(d && d.perm === 'edit' && !d.derived); }, function() { mine[cfg.uid] = false; });
+  }))).then(function(R) {
+    var docs = R[0] || [];
     docs.forEach(function(r) {
       var rid = r.recipientUid || r.id;
       if (!rid || rid === currentUser.uid) return; // v370: 自分自身への配布は不要
       mm.forEach(function(cfg) {
         if (rid === cfg.uid) return; // 結合元本人は自分のMAPなので不要
-        fsSet('maps/' + cfg.uid + '/shared/' + rid, {
-          derived: true, via: currentUser.uid,
-          viaName: currentUser.org || currentUser.name || '',
-          perm: 'view', email: r.email || '', recipientUid: rid,
-          addedAt: new Date().toISOString()
-        }).catch(function(){}); // 相手が直接共有済みの場合等はルールが拒否（既存の権限を守る）
+        var path = 'maps/' + cfg.uid + '/shared/' + rid;
+        var doc = function(perm) { return { derived: true, via: currentUser.uid, viaName: currentUser.org || currentUser.name || '', perm: perm, email: r.email || '', recipientUid: rid, addedAt: new Date().toISOString() }; };
+        var perm = (!r.derived && r.perm === 'edit' && mine[cfg.uid]) ? 'edit' : 'view'; // 経由で届いた相手（r.derived）には閲覧のみ
+        fsSet(path, doc(perm)).catch(function() { // 相手が直接共有済みの場合・持ち主が編集を止めた場合はルールが拒否（既存の権限を守る）
+          if (perm === 'edit') fsSet(path, doc('view')).catch(function() {});
+        });
       });
     });
   }).catch(function(){});
+}
+// v930: 経由の共有の編集を、MAP の持ち主が止める・許す（止める＝閲覧のみにして ownerLock。許す＝ownerLock を外して編集可に戻す。
+//   編集できるかは、経由した人が編集可で共有されているか・経由した人が相手に編集可で共有しているかを、ルールが毎回確かめる）
+function shareDerivedLock(id, lock) {
+  if (!db || !currentUser || !id) return;
+  if (lock && !confirm('この人の「経由での編集」を止めますか？\n（あなたの MAP は見られますが、編集はできなくなります）')) return;
+  fsSet('maps/' + currentUser.uid + '/shared/' + id, lock ? { perm: 'view', ownerLock: true } : { perm: 'edit', ownerLock: false }).then(function() {
+    toast(lock ? '経由での編集を止めました（見ることはできます）' : '経由での編集を許しました');
+    loadShareUserList();
+  }).catch(function(e) { toast('⚠️ 変えられませんでした: ' + ((e && e.message) || '')); });
 }
 // 共有MAP閲覧中：閲覧先の結合構成(meta/merged)を読み、結合先ツリーのデータも取得して合成する
 var _viewMerged = { owner: null, maps: [], data: {} };

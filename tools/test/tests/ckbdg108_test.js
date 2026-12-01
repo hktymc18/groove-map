@@ -42,7 +42,7 @@ const slice = (a, b) => { const i = H.indexOf(a), j = H.indexOf(b, i); if (i < 0
     slice('// 👑 タイトル（宝石）: 1人1つ', '// 🃏 レアカード風の技の属性'),
     pick(/function ckBadge\(k\)\{[\s\S]*?\n\}/), pick(/function ckBadgeHtml\(k\)\{[\s\S]*?\n\}/),
     slice('function olDesign(m){', 'function olSpecial('),
-    slice('function refreshCardDoc(token, m){', 'function copyText('),
+    slice('function refreshCardDoc(token, m0){', 'function copyText('),
     slice('function issueCard(m, cb){', 'function issueCardNow('),
     slice('function cardModal(m){', 'function cardQrModal(')].join('\n'));
   const $ = id => W.document.getElementById(id);
