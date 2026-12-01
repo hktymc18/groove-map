@@ -3143,6 +3143,7 @@ var CHANGELOG = [
   { v: 'v182', d: '2026/11/26', items: ['新しい機能の準備をしました（今は画面の変化はありません）'] },
   { v: 'v181', d: '2026/11/26', items: ['新しい機能の準備をしました（今は画面の変化はありません）'] },
   { v: 'v180', d: '2026/11/26', items: ['新しい機能の準備をしました（今は画面の変化はありません）'] },
+  { v: 'v181', d: '2026/12/01', items: ['⚙ 設定の体制チェックに「OL 受付中」の行を追加：受け付けている人の会員証に「OLチェックアウトQRを出す」が出るかを確かめて、出ない人は自動で直し、結果をここに出します'] },
   { v: 'v180', d: '2026/12/01', items: ['🐛 OL を受け付けているのに、会員証に「OLチェックアウトQRを出す」が出ないことがあったのを直しました（名簿で編集・発行し直しをした人）。「⚙ 設定」タブを開くと自動で直ります', '🐛 名簿で編集して保存した時に、会員証のタイトル・バッジ・特別カードが消えることがあったのも直しました'] },
   { v: 'v179', d: '2026/11/24', items: ['🖥 PC の「⚙ 設定 › 人と役割」を1行1名の表にしました（役割ごとの列に ✓。縦に見ると、だれが OL を受け付けているかなどがひと目で分かります）'] },
   { v: 'v178', d: '2026/11/24', items: ['🖥 「⚙ 設定」タブを PC の広い画面に合わせました（体制チェックとメニューを横に並べ、人と役割の一覧も2〜3列に）'] },
@@ -11172,6 +11173,7 @@ function stOpen(){
 }
 $('setUnionSel').onchange = function(){ gSetUnion = this.value; gSet.view = 'top'; stLoad(); };
 function stLoad(){
+  var olChk = null;
   var un = gSetUnion;
   $('setBody').innerHTML = '<p style="color:var(--sub);font-size:13px;">読み込み中…</p>';
   Promise.all([
@@ -11206,16 +11208,21 @@ function stLoad(){
       return Promise.all(ols.map(function(p){ return db.collection('olHosts').doc(p.m.olKey).get().then(function(s){ p.ol = s.exists && !!s.data().on; p.olCount = s.exists ? (s.data().count || 0) : 0; }).catch(function(){}); }));
     }).then(function(){
       // 🐛 v180: OL を受け付けているのに会員証に鍵が無い人（名簿の編集・発行し直しで消えていた）を直す
-      if(!canEditUnion(un)) return;
-      var fix = persons.filter(function(p){ return p.ol && p.m.cardToken; }), n = 0;
-      return Promise.all(fix.map(function(p){
+      //   v181: 結果は体制チェックに残す（olChk: on＝受付中・ok＝QRが出る・fixed＝今直した・nocard＝会員証なし・err＝直せなかった）
+      var on = persons.filter(function(p){ return p.ol; });
+      olChk = { on: on.length, ok: 0, fixed: 0, nocard: 0, err: 0, checked: canEditUnion(un) };
+      if(!olChk.checked) return;
+      return Promise.all(on.map(function(p){
+        if(!p.m.cardToken){ olChk.nocard++; p.olCard = 'nocard'; return; }
         return db.collection('cards').doc(p.m.cardToken).get().then(function(s){
-          if(s.exists && s.data().olKey !== p.m.olKey){ n++; return s.ref.set({ olKey: p.m.olKey }, { merge: true }); }
-        }).catch(function(){});
-      })).then(function(){ if(n) toast('OLチェックアウトQRが出なくなっていた ' + n + '人の会員証を直しました'); });
+          if(!s.exists){ olChk.nocard++; p.olCard = 'nocard'; return; }
+          if(s.data().olKey === p.m.olKey){ olChk.ok++; p.olCard = 'ok'; return; }
+          return s.ref.set({ olKey: p.m.olKey }, { merge: true }).then(function(){ olChk.fixed++; p.olCard = 'fixed'; });
+        }).catch(function(){ olChk.err++; p.olCard = 'err'; });
+      })).then(function(){ if(olChk.fixed) toast('OLチェックアウトQRが出なくなっていた ' + olChk.fixed + '人の会員証を直しました'); });
     }).then(function(){
       if(un !== gSetUnion) return;
-      gSetData = { un: un, ud: ud, persons: persons, members: members, inv: r[3] && r[3].exists ? r[3].data() : null };
+      gSetData = { un: un, ud: ud, persons: persons, members: members, inv: r[3] && r[3].exists ? r[3].data() : null, olChk: olChk };
       stRender();
     });
   }).catch(function(e){ $('setBody').innerHTML = '<p class="mc-err">' + esc(permMsg(e, '読み込めませんでした')) + '</p>'; });
@@ -11246,6 +11253,11 @@ function stTop(){
     + ck(!!(ud.area && ud.noPrefix), '地域 ' + esc(ud.area || '未設定') + '・番号 ' + esc(ud.noPrefix ? ud.noPrefix + '0001〜' : '未設定'), (ud.area && ud.noPrefix) ? '' : '設定する', 'base')
     + ck(!!ud.issuer, '電子領収書の発行者 ' + esc(ud.issuer || '未設定（領収書は出ません）'), ud.issuer ? '' : '設定する', 'base')
     + ck(!unlinked, 'NAVIGATOR と紐付いていない人 ' + unlinked + '人' + hq('名簿の人と NAVIGATOR のアカウントがつながっていない人です（同じ名前のアカウントも無い人）。アカウントが無いと、受付管理者・研修担当などの役割は付けられません。紐付けは NAVIGATOR の「アカウント管理」で、ユニオン管理者・オーナーが行います。'), unlinked ? '見る' : '', 'f-na')
+    + (D.olChk && D.olChk.on ? ck(!(D.olChk.nocard || D.olChk.err), 'OL 受付中 ' + D.olChk.on + '人'
+        + (!D.olChk.checked ? '' : (D.olChk.nocard || D.olChk.err)
+          ? '・会員証に QR が出ない人 ' + (D.olChk.nocard + D.olChk.err) + '人' + (D.olChk.nocard ? '（会員証が未発行 ' + D.olChk.nocard + '人）' : '')
+          : '・全員の会員証に QR が出ます' + (D.olChk.fixed ? '（今 ' + D.olChk.fixed + '人を直しました）' : '')),
+        '見る', 'f-ol') : '')
     + (D.inv ? ck(!inv, '🧹 棚卸し ' + (inv || 0) + '人', inv ? '見る' : '', 'inv') : '')
     + '</div><div class="st-menus">'
     + '<button class="st-menu" data-st="people"><span class="e">👥</span><span><b>人と役割</b><small>役割がある人 ' + withRole + '人・受付管理者・リーダー・研修担当・徴収なし・OL 受付。グレード・タイトル・バッジもここから</small></span></button>'
