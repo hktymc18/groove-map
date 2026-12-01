@@ -1,5 +1,5 @@
 // v512: アプリ本体（index.htmlから分離。ブラウザがコンパイル結果を保存でき、2回目以降の起動が速くなる）
-var APP_JS_VERSION = 'v933';
+var APP_JS_VERSION = 'v934';
 // index.htmlとapp.jsの版ズレ検知：アップロード途中や古いキャッシュで組み合わせが食い違ったら
 // app.jsのキャッシュを捨てて1回だけ読み直す。それでも合わなければ案内を出して起動を止める（壊れた組み合わせで保存させない）
 (function() {
@@ -5373,7 +5373,7 @@ function _evMarkIc(e) {
 
 // ── INIT ──
 function init() {
-  var DATA_VERSION = 'v933';
+  var DATA_VERSION = 'v934';
   populateUnionSelects(); // 登録フォームのユニオン選択肢を流し込む
   _unionCfgLoad(); // v838: オーナーが設定したユニオンとUPBD
   // localStorageを完全クリア（旧キャッシュ対策）
@@ -7554,6 +7554,7 @@ function gameRankPaint() {
 }
 // ── お知らせ（リリースノート）：新バージョンを出したらここに追記 ──
 var RELEASE_NOTES = [
+  { v:'v934', d:'2026-12-01', items:['ユニオン管理者を兼務している人は、どのユニオンの予定をカレンダーに出すか選べるようになりました（予定 → ユニオン予定 →「表示するユニオン」）','出さないにしたユニオンの予定は、読み込みもしません'] },
   { v:'v933', d:'2026-12-01', items:['予定・ToDoの件名に絵文字を入れられるようにしました（前は入れても表示で消えて空白になっていました）','カレンダー（月・週・日）・予定の詳細・ホームの今日の予定・ToDoの一覧などで、入れた絵文字がそのまま出ます'] },
   { v:'v932', d:'2026-12-01', items:['パソコンの予定の週表示で、字を大きくしました（予定の名前・時刻・日付・終日の予定・左の時刻）','パソコンの週表示は1時間の高さを少し高くして、1時間の予定にも時刻と名前が2行で入るようにしました。30分の短い予定は「14:00 名前」のように1行で出ます','スマホの週表示は今まで通りです'] },
   { v:'v931', d:'2026-11-30', items:['サークルMAP（パソコン）で「すべて・研修生・フレッシュ」などのタブを押すと、タブが消えて解除できなかったのを直しました','「フレッシュ」のタブで、審査中（LOI・Q2・Q3）の人も出ていたのを直しました。MAPでフレッシュの色になっている人（登録6ヶ月以内）だけが出ます'] },
@@ -32535,7 +32536,7 @@ function _fitMuscleCard(big) {
 //  書き込みはユニオン管理者のみ（ルール側で担保）。個人ドキュメントへのコピーはしない。
 // ============================================================
 var _evUnionOn = false, _evUnionAreaMine = false, _evUnionTo = ''; // v831: _evUnionTo＝配信先（''＝所属ユニオン）
-var _unionRaw = [], _unionPrefs = { off: false, hidden: [] };
+var _unionRaw = [], _unionPrefs = { off: false, hidden: [], uns: null };
 function evUnionScope(on, un) {
   _evUnionOn = !!on; _evUnionTo = (on && typeof un === 'string') ? un : '';
   var b0 = document.getElementById('evUnScope0'), b1 = document.getElementById('evUnScope1'), ar = document.getElementById('evUnionAreaRow');
@@ -32575,12 +32576,15 @@ function loadUnionEvents() {
   var cut0 = evYmd(new Date(Date.now() - 120 * 86400000)), base = 'unions/' + un + '/events';
   // v866: ユニオンの予定は、サーバーから読んで30分のあいだは端末の控えから（管理者が足した予定は最大30分おくれて出る）
   var rd = function(u0) { var rk = 'un_' + u0, c = _rdFresh(rk, 30 * 60000); return _rdGet(db.collection('unions/' + u0 + '/events').where('date', '>=', cut0), c).then(function(qs) { if (!c) _rdMark(rk); var L = []; qs.forEach(function(d) { L.push(Object.assign({ id: d.id, union: u0 }, d.data())); }); return L; }); };
-  Promise.all([
-    un ? rd(un) : Promise.resolve([]),
-    fsGet('maps/' + currentUser.uid + '/meta/unionPrefs'),
+  // v934: 兼務の人は「表示するユニオン」を選べる（unionPrefs.uns・無い時は全部）。選んでいないユニオンの予定は読まない
+  fsGet('maps/' + currentUser.uid + '/meta/unionPrefs').catch(function() { return null; }).then(function(pf) {
+  var uns = pf && Array.isArray(pf.uns) ? pf.uns : null, on = function(x) { return !uns || uns.indexOf(x) >= 0; };
+  return Promise.all([
+    un && on(un) ? rd(un) : Promise.resolve([]),
+    Promise.resolve(pf),
     un ? fsGet(base + '/plan_meta').catch(function() { return null; }) : Promise.resolve(null),
-    Promise.all(extra.map(function(x) { return rd(x).catch(function() { return []; }); }))
-  ]).then(function(rs) {
+    Promise.all(extra.filter(on).map(function(x) { return rd(x).catch(function() { return []; }); }))
+  ]); }).then(function(rs) {
     _unionRaw = (rs[0] || []).concat(rs[2] ? [Object.assign({ id: 'plan_meta' }, rs[2])] : []);
     (rs[3] || []).forEach(function(L) { _unionRaw = _unionRaw.concat((L || []).filter(function(d) { return d && d.id !== 'plan_meta' && !d.pm2; })); });
     // v469: PLAN用メタ（ユニオン係数・マイルストーン）はカレンダー合成から分離
@@ -32588,7 +32592,7 @@ function loadUnionEvents() {
       window._unPlanMeta = null;
       _unionRaw = _unionRaw.filter(function(d){ if (d && d.pm2) { window._unPlanMeta = d; return false; } return true; });
     } catch(ePm) {}
-    _unionPrefs = rs[1] ? { off: !!rs[1].off, hidden: rs[1].hidden || [] } : { off: false, hidden: [] };
+    _unionPrefs = rs[1] ? { off: !!rs[1].off, hidden: rs[1].hidden || [], uns: Array.isArray(rs[1].uns) ? rs[1].uns : null } : { off: false, hidden: [], uns: null };
     if (typeof _p2BannerSync === 'function') setTimeout(_p2BannerSync, 100);
     _unionApplyToState();
   }).catch(function(e) { console.log('union load:', e && e.message); });
@@ -32606,6 +32610,7 @@ function _unionApplyToState() {
       if (!u || !u.date) return;
       if ((u.endDate || u.date) < cut) return;
       if (_unionPrefs.hidden.indexOf(u.id) >= 0) return;
+      if (u.union && !_unShown(u.union)) return; // v934: 表示しないユニオン
       // 地域&条件：地域指定ありの予定は同じ活動地域の人だけ（管理者と作成者は管理のため全地域見える）
       if (u.area && !_unAreaSame(u.area, myArea) && !(admin || _admOf(u.union)) && u.createdBy !== currentUser.uid) return; // v916: 愛知＝名古屋 など地域の言い方の違いは同じ地域とみなす
       var c = {};
@@ -32626,9 +32631,27 @@ function _unionApplyToState() {
 }
 function _unionPrefsSave() {
   if (!db || !currentUser) return;
-  fsSet('maps/' + currentUser.uid + '/meta/unionPrefs', { off: !!_unionPrefs.off, hidden: _unionPrefs.hidden || [], updatedAt: new Date().toISOString() });
+  fsSet('maps/' + currentUser.uid + '/meta/unionPrefs', { off: !!_unionPrefs.off, hidden: _unionPrefs.hidden || [], uns: Array.isArray(_unionPrefs.uns) ? _unionPrefs.uns : null, updatedAt: new Date().toISOString() });
 }
 function unionSetOff(off) { _unionPrefs.off = !!off; _unionPrefsSave(); _unionApplyToState(); }
+// v934: 兼務の人が選べるユニオン（自分のユニオン＋兼務のユニオン）。1つだけの人は選ばない
+function _unChoices() {
+  var un = (currentUser && currentUser.union) || '', out = [];
+  if (un && un.indexOf('/') < 0) out.push(un);
+  _admCoreList().forEach(function(x) { if (x && x.indexOf('/') < 0 && out.indexOf(x) < 0) out.push(x); });
+  return out;
+}
+function _unShown(x) { var u = _unionPrefs.uns; return !Array.isArray(u) || u.indexOf(x) >= 0; }
+function unionToggleShow(x) {
+  var all = _unChoices(), cur = all.filter(_unShown);
+  var i = cur.indexOf(x); if (i >= 0) cur.splice(i, 1); else cur.push(x);
+  _unionPrefs.uns = cur.length === all.length ? null : cur; // 全部オンの時は「全部」（あとで兼務が増えても出る）
+  _unionPrefsSave();
+  _unionRaw = _unionRaw.filter(function(u) { return u && (u.id === 'plan_meta' || !u.union || _unShown(u.union)); }); // オフにした分はすぐ消す
+  _unionApplyToState();
+  if (cur.indexOf(x) >= 0) setTimeout(loadUnionEvents, 300); // オンにした分は読み直す（保存が届いてから）
+  openUnionListSheet();
+}
 function unionHide(rawId) {
   if (_unionPrefs.hidden.indexOf(rawId) < 0) _unionPrefs.hidden.push(rawId);
   _unionPrefsSave(); _unionApplyToState(); closeUnionSheet();
@@ -32743,6 +32766,7 @@ function openUnionListSheet() {
   var t = evTodayYmd();
   var myArea = (currentUser && currentUser.area) || '';
   var admin = _efUnionList().length > 0; // v831
+  var chs = _unChoices(); // v934: 兼務の人は表示するユニオンを選べる
   var list = _unionRaw.slice().filter(function(u) { return (u.endDate || u.date || '') >= t; })
     .sort(function(a, b) { return (a.date || '') < (b.date || '') ? -1 : 1; });
   var rows2 = '';
@@ -32750,7 +32774,7 @@ function openUnionListSheet() {
     var mine2 = !u.area || _unAreaSame(u.area, myArea);
     rows2 += '<div class="fol-log" style="cursor:pointer' + (mine2 ? '' : ';opacity:.5') + '" onclick="openUnionEventSheet(\'UN_' + u.id + '\')">'
       + '<span class="fol-log-main"><span class="fol-log-ttl">' + evEsc(u.title || '') + '</span>'
-      + '<span class="fol-log-sub">' + evEsc(u.date || '') + (u.allDay ? ' 終日' : (u.time ? ' ' + u.time : '')) + '・' + (u.area ? evEsc(u.area) : '全地域') + '</span></span></div>';
+      + '<span class="fol-log-sub">' + evEsc(u.date || '') + (u.allDay ? ' 終日' : (u.time ? ' ' + u.time : '')) + '・' + (chs.length > 1 && u.union ? evEsc(u.union) + '・' : '') + (u.area ? evEsc(u.area) : '全地域') + '</span></span></div>';
   });
   if (!rows2) rows2 = '<div style="padding:14px 4px;font-size:12.5px;color:var(--text-dim)">今後のユニオン予定はありません</div>';
   var ov = document.createElement('div'); ov.className = 'ms-overlay'; ov.id = 'unSheetOv';
@@ -32764,6 +32788,8 @@ function openUnionListSheet() {
     + '<div class="rb' + (!_unionPrefs.off ? ' sel' : '') + '" onclick="unionSetOff(false);openUnionListSheet()">カレンダーに表示</div>'
     + '<div class="rb' + (_unionPrefs.off ? ' sel' : '') + '" onclick="unionSetOff(true);openUnionListSheet()">表示しない</div>'
     + '</div>'
+    + (chs.length > 1 ? '<div style="font-size:12px;font-weight:800;color:var(--text-dim);margin:2px 0 6px">表示するユニオン<span style="font-weight:600;margin-left:6px">兼務しているユニオンから選べます</span></div>'
+      + '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">' + chs.map(function(x) { var o = _unShown(x); return '<span class="un-ch' + (o ? ' on' : '') + '" onclick="unionToggleShow(\'' + evEsc(x).replace(/'/g, "\\'") + '\')" style="padding:7px 14px;border-radius:9999px;font-size:13px;font-weight:800;cursor:pointer;border:1.5px solid ' + (o ? 'var(--nv-ink,var(--text))' : 'var(--border2)') + ';background:' + (o ? 'var(--nv-ink,var(--text))' : 'transparent') + ';color:' + (o ? 'var(--nv-sel-ink,var(--bg))' : 'var(--text-dim)') + '">' + (o ? '✓ ' : '') + evEsc(x) + '</span>'; }).join('') + '</div>' : '')
     + rows2
     + (admin ? '<button class="fol-add" onclick="closeUnionSheet();openEventAddUnion()">＋ ユニオン予定を追加</button>' : '')
     + '</div></div>';
