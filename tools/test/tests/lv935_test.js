@@ -1,0 +1,35 @@
+// v935 #54：パソコンのツリーにも「何段まで出すか」のタブ（架空のデータだけ）
+const T = require('../lib/head.js')();
+const { w, c, sleep } = T;
+T.run(async () => {
+  T.login();
+  const M = (i, l, t, p) => ({ id: i, lastName: l, firstName: '見本', title: t, parentId: p, mapType: 'both', ptCurrent: 100 });
+  const ms = [M('r', '親', 'ゴールド', ''), M('a', '一段A', 'B3', 'r'), M('b', '一段B', 'B2', 'r'), M('a1', '二段A', 'B1', 'a'), M('a11', '三段A', '', 'a1'), M('b1', '二段C', 'B1', 'b')];
+  const depth = {}; const dep = (m) => (m.parentId ? dep(ms.find((x) => x.id === m.parentId)) + 1 : 0); ms.forEach((m) => { depth[m.id] = dep(m); });
+  w.window._pcCollapsed = {};
+  const html = () => w._pcLevelHtml(3, ms, depth);
+  const sel = () => { const d = w.document.createElement('div'); d.innerHTML = html(); const s = d.querySelector('select'); return s ? [...s.options].map((o) => (o.selected ? '●' : '') + o.textContent).join('|') : ''; };
+  console.log('=== タブの中身 ===');
+  c('全部ひらいている時は「段：全段」', sel() === '段：1段まで|段：2段まで|●段：全段', sel());
+  w.window._pcCollapsed = { a: true, b: true };
+  c('1段目の人をたたんでいる時は「1段まで」', sel() === '●段：1段まで|段：2段まで|段：全段', sel());
+  w.window._pcCollapsed = { a1: true };
+  c('2段目で下がいる人を全部たたんでいる時は「2段まで」', /●段：2段まで/.test(sel()), sel());
+  w.window._pcCollapsed = { a: true };
+  c('1段目の1人だけたたんだ時は「手でひらいた形」', /^●段：手でひらいた形/.test(sel()), sel());
+  c('1段しかない MAP ではタブを出さない', w._pcLevelHtml(1, ms.slice(0, 3), depth) === '');
+  console.log('=== 選んだ時 ===');
+  w.state.members = ms; w._memMap = null;
+  let drawn = 0; w.renderPCMap = () => { drawn++; };
+  w._treeVisibleMembers = (x) => x; w.composeMergedInto = (x) => x;
+  w.pcLevel('1');
+  const C = w.window._pcCollapsed;
+  c('「1段まで」＝1段目の人の下をたたむ（親はひらく）', C.a === true && C.b === true && !C.r && w.window._pcCollapsed.a1 === true, JSON.stringify(C));
+  c('選ぶとMAPを描き直す', drawn === 1);
+  w.pcLevel('2');
+  c('「2段まで」＝2段目の人の下をたたむ・1段目はひらく', !w.window._pcCollapsed.a && w.window._pcCollapsed.a1 === true && w.window._pcCollapsed.b1 === true, JSON.stringify(w.window._pcCollapsed));
+  w.pcLevel('all');
+  c('「全段」＝全部ひらく', Object.keys(w.window._pcCollapsed).filter((k) => w.window._pcCollapsed[k]).length === 0, JSON.stringify(w.window._pcCollapsed));
+  const n0 = drawn; w.pcLevel('');
+  c('「手でひらいた形」を選んでも何もしない', drawn === n0);
+});
