@@ -1,5 +1,5 @@
 // v512: アプリ本体（index.htmlから分離。ブラウザがコンパイル結果を保存でき、2回目以降の起動が速くなる）
-var APP_JS_VERSION = 'v932';
+var APP_JS_VERSION = 'v934';
 // index.htmlとapp.jsの版ズレ検知：アップロード途中や古いキャッシュで組み合わせが食い違ったら
 // app.jsのキャッシュを捨てて1回だけ読み直す。それでも合わなければ案内を出して起動を止める（壊れた組み合わせで保存させない）
 (function() {
@@ -5307,6 +5307,8 @@ function _emoRest(t) { return t.replace(EMO_REST, function(m) { var b = m.replac
 function emoHtml(str) {
   return _emoRest(String(str).replace(EMO_RE, function(all, ch) { var d = EMO_ICON[ch]; return d ? icn(d[0], d[1]) : all; }));
 }
+// v933: 予定の件名など、本人が入れた文字の絵文字は線画に変えず・消さずにそのまま出す（.uem の中は emoWatch が触らない）
+function uemT(str) { return '<span class="uem">' + evEsc(str) + '</span>'; }
 function emoStrip(str) {
   return _emoRest(String(str == null ? '' : str).replace(new RegExp(EMO_RE.source + ' ?', 'g'), ''));
 }
@@ -5316,6 +5318,7 @@ function _emoTextNode(t) {
   if (!par || !t.data) return;
   EMO_RE.lastIndex = 0;
   if (!EMO_RE.test(t.data) && !_emoHasRest(t.data)) return; // v778: 対応表にない絵文字も
+  if (par.closest && par.closest('.uem')) return; // v933: 本人が入れた件名の絵文字はそのまま
   var tag = par.nodeName;
   if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEXTAREA' || par.isContentEditable) return;
   if (tag === 'OPTION' || tag === 'TITLE' || par.namespaceURI === 'http://www.w3.org/2000/svg') { t.data = emoStrip(t.data); return; }
@@ -5370,7 +5373,7 @@ function _evMarkIc(e) {
 
 // ── INIT ──
 function init() {
-  var DATA_VERSION = 'v932';
+  var DATA_VERSION = 'v934';
   populateUnionSelects(); // 登録フォームのユニオン選択肢を流し込む
   _unionCfgLoad(); // v838: オーナーが設定したユニオンとUPBD
   // localStorageを完全クリア（旧キャッシュ対策）
@@ -7551,6 +7554,8 @@ function gameRankPaint() {
 }
 // ── お知らせ（リリースノート）：新バージョンを出したらここに追記 ──
 var RELEASE_NOTES = [
+  { v:'v934', d:'2026-12-01', items:['ユニオン管理者を兼務している人は、どのユニオンの予定をカレンダーに出すか選べるようになりました（予定 → ユニオン予定 →「表示するユニオン」）','出さないにしたユニオンの予定は、読み込みもしません'] },
+  { v:'v933', d:'2026-12-01', items:['予定・ToDoの件名に絵文字を入れられるようにしました（前は入れても表示で消えて空白になっていました）','カレンダー（月・週・日）・予定の詳細・ホームの今日の予定・ToDoの一覧などで、入れた絵文字がそのまま出ます'] },
   { v:'v932', d:'2026-12-01', items:['パソコンの予定の週表示で、字を大きくしました（予定の名前・時刻・日付・終日の予定・左の時刻）','パソコンの週表示は1時間の高さを少し高くして、1時間の予定にも時刻と名前が2行で入るようにしました。30分の短い予定は「14:00 名前」のように1行で出ます','スマホの週表示は今まで通りです'] },
   { v:'v931', d:'2026-11-30', items:['サークルMAP（パソコン）で「すべて・研修生・フレッシュ」などのタブを押すと、タブが消えて解除できなかったのを直しました','「フレッシュ」のタブで、審査中（LOI・Q2・Q3）の人も出ていたのを直しました。MAPでフレッシュの色になっている人（登録6ヶ月以内）だけが出ます'] },
   { v:'v930', d:'2026-11-30', items:['結合したMAPを「〇〇さん経由」で共有された人も、その部分を編集できるようになりました（経由した人が持ち主から「編集可」で共有されていて、あなたにも「編集可」で共有している時だけ）','持ち主の共有の一覧に「〇〇経由・編集可」と出ます。「編集を止める」で、その人の編集だけ止められます（見ることはできます）','経由で編集できるのはMAPの中身とメンバーの写真だけです。予定・タスク・結合の設定は今まで通り見せません'] },
@@ -8918,7 +8923,7 @@ function homeTasksHtml() {
     return '<div class="ht-item' + (overdue ? ' overdue' : '') + '">'
       + '<div class="ht-check" onclick="homeTaskDone(\'' + e.id + '\')">✓</div>'
       + '<div class="ht-body" onclick="openEventModal(\'' + e.id + '\')">'
-      +   '<div class="ht-title">' + evEsc(e.title || '(無題)') + '</div>'
+      +   '<div class="ht-title">' + uemT(e.title || '(無題)') + '</div>'
       +   '<div class="ht-meta">' + (overdue ? '<span class="ht-over">⏰期限切れ</span> ' : '') + d + (mname ? ' ・ ' + evEsc(mname) : '') + '</div>'
       + '</div></div>';
   }).join('');
@@ -9877,9 +9882,9 @@ function _phHtml(o) { // o: { li, pct, streak, thisW, dwTxt, deltaCls, ftue, com
   var evs = (state.events || []).filter(function(e) { return e && e.type !== 'task' && !e.deleted && evShowMine(e) && (e.date === t || (e.endDate && e.date <= t && t <= e.endDate)); }).sort(evSortFn);
   var L = (state.events || []).filter(function(e) { return e && e.type === 'task' && !e.deleted && e.date === t && evShowMine(e); }).sort(function(a, b) { return (a.done ? 1 : 0) - (b.done ? 1 : 0); });
   var c1 = '<div class="ph-c"><div class="ph-h" onclick="tdyGo(\'cal\')">📅 今日の予定<em>' + evs.length + '件</em><span>カレンダー ›</span></div>'
-    + (evs.length ? evs.slice(0, 6).map(function(e) { return '<div class="ph-ev" style="--c:' + (evColorOf(e) || '#8B7CFF') + '" onclick="openEventModal(\'' + e.id + '\')"><b>' + evEsc(e.time && e.date === t ? e.time : '終日') + '</b><i></i><span>' + evEsc(e.title || '') + '</span></div>'; }).join('') + (evs.length > 6 ? '<div class="ph-mr">ほか ' + (evs.length - 6) + '件</div>' : '') : '<div class="ph-em">予定はありません</div>')
+    + (evs.length ? evs.slice(0, 6).map(function(e) { return '<div class="ph-ev" style="--c:' + (evColorOf(e) || '#8B7CFF') + '" onclick="openEventModal(\'' + e.id + '\')"><b>' + evEsc(e.time && e.date === t ? e.time : '終日') + '</b><i></i><span>' + uemT(e.title || '') + '</span></div>'; }).join('') + (evs.length > 6 ? '<div class="ph-mr">ほか ' + (evs.length - 6) + '件</div>' : '') : '<div class="ph-em">予定はありません</div>')
     + '<div class="ph-h" style="margin-top:14px" onclick="tdyGo(\'dp\')">✅ 今日のToDo<em>' + L.filter(function(e) { return e.done; }).length + '/' + L.length + '</em><span>ToDo ›</span></div>'
-    + L.slice(0, 8).map(function(e) { return '<div class="ph-td' + (e.done ? ' dn' : '') + '"><span class="ck" onclick="phDone(\'' + e.id + '\')">' + (e.done ? '✓' : '') + '</span><span class="tx" onclick="openEventModal(\'' + e.id + '\')">' + evEsc(e.title || '') + '</span></div>'; }).join('')
+    + L.slice(0, 8).map(function(e) { return '<div class="ph-td' + (e.done ? ' dn' : '') + '"><span class="ck" onclick="phDone(\'' + e.id + '\')">' + (e.done ? '✓' : '') + '</span><span class="tx" onclick="openEventModal(\'' + e.id + '\')">' + uemT(e.title || '') + '</span></div>'; }).join('')
     + (L.length > 8 ? '<div class="ph-mr">ほか ' + (L.length - 8) + '件</div>' : '') + (!L.length ? '<div class="ph-em">今日のToDoはまだありません</div>' : '')
     + '<div class="ph-add"><input id="phAdd" placeholder="＋ 今日のToDoを足す" maxlength="120" onkeydown="if(event.key===\'Enter\'&&!event.isComposing){phAddTodo()}"></div></div>';
   // ② 今週やること・今月の行動（計画シート）
@@ -9889,7 +9894,7 @@ function _phHtml(o) { // o: { li, pct, streak, thisW, dwTxt, deltaCls, ftue, com
   var cat = function(k) { return (P2_SH_CAT || []).filter(function(c) { return c.k === k; })[0] || null; };
   var c2 = '<div class="ph-c"><div class="ph-h" onclick="p2Go(\'do\')">🎯 今週やること<span>今週やること ›</span></div>' + (wk || '<div class="ph-em">PLANで今月の目標を決めると出ます</div>')
     + '<div class="ph-h" style="margin-top:14px" onclick="p2Go(\'sheet\')">📝 今月の行動<em>のこり ' + A.length + '</em>' + (od ? '<em class="ng">期限切れ ' + od + '</em>' : '') + '<span>計画シート ›</span></div>'
-    + (A.length ? A.slice(0, 7).map(function(e) { var c = cat(e.planCat), o2 = _p2ShD(e) && _p2ShD(e) < t; return '<div class="ph-td"><span class="ck" onclick="phDone(\'' + e.id + '\')"></span><span class="tx" onclick="p2Go(\'sheet\')">' + (c ? '<i class="tg" style="--c:' + c.c + '">' + evEsc(c.s) + '</i>' : '') + evEsc(e.title || '') + '</span><span class="dt' + (o2 ? ' ng' : '') + '">' + (_p2ShD(e) ? parseInt(_p2ShD(e).slice(5, 7), 10) + '/' + parseInt(_p2ShD(e).slice(8), 10) : '') + '</span></div>'; }).join('') + (A.length > 7 ? '<div class="ph-mr">ほか ' + (A.length - 7) + '件</div>' : '') : '<div class="ph-em">計画シートに書いた行動がここに出ます</div>') + '</div>';
+    + (A.length ? A.slice(0, 7).map(function(e) { var c = cat(e.planCat), o2 = _p2ShD(e) && _p2ShD(e) < t; return '<div class="ph-td"><span class="ck" onclick="phDone(\'' + e.id + '\')"></span><span class="tx" onclick="p2Go(\'sheet\')">' + (c ? '<i class="tg" style="--c:' + c.c + '">' + evEsc(c.s) + '</i>' : '') + uemT(e.title || '') + '</span><span class="dt' + (o2 ? ' ng' : '') + '">' + (_p2ShD(e) ? parseInt(_p2ShD(e).slice(5, 7), 10) + '/' + parseInt(_p2ShD(e).slice(8), 10) : '') + '</span></div>'; }).join('') + (A.length > 7 ? '<div class="ph-mr">ほか ' + (A.length - 7) + '件</div>' : '') : '<div class="ph-em">計画シートに書いた行動がここに出ます</div>') + '</div>';
   // ③ 人（気になる人・再アプローチ・誕生日）
   var ck = { trainee: [], fresh: [], exam: [], leader: [] }; try { ck = ckCollect(); } catch (eC) {}
   var seen = {}, ppl = [];
@@ -18788,7 +18793,7 @@ function renderGoals(){
         +_glMetricHtml(mo);
       _glGoalTasks(mo.id).forEach(function(e){
         h+='<div class="gl-task"><span class="gl-tcheck'+(e.done?' on':'')+'" onclick="glToggleTask(\''+e.id+'\')">'+(e.done?'✓':'')+'</span>'
-          +'<span class="gl-ttitle'+(e.done?' done':'')+'">'+evEsc(e.title||'(無題)')+'</span></div>';
+          +'<span class="gl-ttitle'+(e.done?' done':'')+'">'+uemT(e.title||'(無題)')+'</span></div>';
       });
     });
     h+='<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><span class="gl-add" onclick="glAddMonthly(null)">＋今月の目標</span>'
@@ -20029,7 +20034,7 @@ function _p2YkRow(e, td) {
   } else {
     h += '<div class="yk-lw"' + (ro9 ? '' : ' data-ykk="t" data-ykid="' + e.id + '"') + '>' + (ro9 ? '' : '<span class="yk-dl" onclick="p2YkDelNow(\'t\',\'' + e.id + '\')">' + icn('trash') + '<small>消す</small></span>')
       + '<div class="ln"><span class="ck" onclick="p2YkDone(\'' + e.id + '\')">' + (e.done ? '✓' : '') + '</span>'
-      + '<span class="t" onclick="p2YkOpen(\'' + e.id + '\')">' + (c ? '<i class="tg" style="--c:' + c.c + '">' + evEsc(c.s) + '</i>' : '') + evEsc(e.title || '') + (subs.length ? '<small class="sb">' + sd + '/' + subs.length + '</small>' : '') + '</span>'
+      + '<span class="t" onclick="p2YkOpen(\'' + e.id + '\')">' + (c ? '<i class="tg" style="--c:' + c.c + '">' + evEsc(c.s) + '</i>' : '') + uemT(e.title || '') + (subs.length ? '<small class="sb">' + sd + '/' + subs.length + '</small>' : '') + '</span>'
       + _p2YkWhoChip(e) + _p2YkDtChip(e, td, ro9) + ((e.ykCal || []).length ? _p2YkCalChip(e.ykCal, 't', e.id) : '')
       + (ro9 ? '' : '<span class="yk-hx" onclick="p2YkDelNow(\'t\',\'' + e.id + '\')" title="消す">' + icn('trash') + '</span>') + '</div></div>';
   }
@@ -21892,7 +21897,7 @@ function _cvRow(e, ds) {
   if (isT) sub.unshift(e.time ? 'タスク ' + e.time : 'タスク');
   if (e.union) sub.push('ユニオン予定');
   return '<div class="cvr' + (e.done ? ' dn' : '') + '" style="--c:' + col + '" onclick="openEventActions(\'' + e.id + '\')">' + tm + '<i class="bar"></i>'
-    + '<div class="bd"><b>' + evEsc(e.title || '（無題）') + '</b>' + (sub.length ? '<small>' + evEsc(sub.join('　')) + '</small>' : '') + '</div><span class="ch">›</span></div>';
+    + '<div class="bd"><b>' + uemT(e.title || '（無題）') + '</b>' + (sub.length ? '<small>' + evEsc(sub.join('　')) + '</small>' : '') + '</div><span class="ch">›</span></div>';
 }
 function _cvDayHtml(ds) {
   var evs = (state.events || []).filter(function(e) {
@@ -22523,7 +22528,7 @@ function _dpHtml(ds) {
     var k = i + 1, pr = _dpPri(e), nm = (e.memberIds && e.memberIds.length ? e.memberIds : (e.memberId ? [e.memberId] : [])).map(_evMemNm).filter(Boolean);
     h += '<div class="dpr0' + (e.done ? ' dn' : '') + '" data-eid="' + e.id + '"><span class="n' + (k > DP_GOAL ? ' au' : '') + '">' + k + '</span>'
       + '<span class="ck" onclick="dpDone(\'' + e.id + '\')">' + (e.done ? '✓' : '') + '</span><span class="p ' + pr + '" onclick="dpPrio(\'' + e.id + '\')">' + pr + '</span>'
-      + '<span class="tx" onclick="tkOpen(\'' + e.id + '\')">' + (e.time ? '<small>' + evEsc(e.time) + '</small>' : '') + evEsc(e.title || '') + '</span>'
+      + '<span class="tx" onclick="tkOpen(\'' + e.id + '\')">' + (e.time ? '<small>' + evEsc(e.time) + '</small>' : '') + uemT(e.title || '') + '</span>'
       + (e.dpDaily ? '<span class="tg c">毎日</span>' : '') + (nm.length ? '<span class="tg">👤' + evEsc(nm[0].split(' ')[0]) + (nm.length > 1 ? '+' + (nm.length - 1) : '') + '</span>' : '') + '</div>';
     if (k === DP_GOAL) h += '<div class="dpten ok">' + DP_GOAL + '件 ✓　ここからは＋α</div>';
   });
@@ -22550,7 +22555,7 @@ function _dpHtml(ds) {
     var tm = ds < t ? t : _evYmdAdd(t, 1), tl = ds < t ? '今日' : '明日'; // 過ぎた日の残りは「今日へ」、今日の夜は「明日へ」
     h += '<div class="dpcard"><b>🌙 ' + (ds === t ? '今日' : _evDayLbl(ds)) + 'のふりかえり</b><p>やっていない ' + undone.length + '件。やる日を決めて移せます</p>'
       + '<div class="dpbt"><span class="g" onclick="dpMoveAll(\'day\',\'' + tm + '\')">↪ ' + undone.length + '件とも' + tl + 'へ</span><label>📅 日を選ぶ<input type="date" onchange="if(this.value)dpMoveAll(\'day\',this.value)"></label></div>'
-      + undone.map(function(e) { return '<div class="dpmv"><span class="tt">' + evEsc(e.title || '') + '</span><span onclick="dpMove(\'' + e.id + '\',\'' + tm + '\')">' + tl + '</span><label>📅<input type="date" onchange="if(this.value)dpMove(\'' + e.id + '\',this.value)"></label></div>'; }).join('')
+      + undone.map(function(e) { return '<div class="dpmv"><span class="tt">' + uemT(e.title || '') + '</span><span onclick="dpMove(\'' + e.id + '\',\'' + tm + '\')">' + tl + '</span><label>📅<input type="date" onchange="if(this.value)dpMove(\'' + e.id + '\',this.value)"></label></div>'; }).join('')
       + '</div>';
   }
   // 1週間の書いた数・連続
@@ -22973,7 +22978,7 @@ function _tdyRender() {
     + (un.length ? '<span class="s">' + evEsc(un.slice(0, 3).map(function(e) { return e.title || ''; }).join('・')) + (un.length > 3 ? ' ほか' + (un.length - 3) + '件' : '') + '</span>' : '') + '</div>';
   // 今日の予定
   var evs = (state.events || []).filter(function(e) { return e && e.type !== 'task' && !e.deleted && evShowMine(e) && (e.date === t || (e.endDate && e.date <= t && t <= e.endDate)); }).sort(evSortFn);
-  h += '<div class="tdy-t" style="--c:var(--green)" onclick="tdyGo(\'cal\')"><b>📅 今日の予定</b><div>' + (evs.length ? evs.slice(0, 3).map(function(e) { var c = evColorOf(e) || '#8B7CFF'; return '<div class="tdy-ev" style="--c:' + c + '"><b>' + evEsc(e.time && e.date === t ? e.time : '終日') + '</b><i></i><span>' + evEsc(e.title || '') + '</span></div>'; }).join('') + (evs.length > 3 ? '<span class="s">ほか ' + (evs.length - 3) + '件</span>' : '') : '<span class="s">予定はありません</span>') + '</div></div>';
+  h += '<div class="tdy-t" style="--c:var(--green)" onclick="tdyGo(\'cal\')"><b>📅 今日の予定</b><div>' + (evs.length ? evs.slice(0, 3).map(function(e) { var c = evColorOf(e) || '#8B7CFF'; return '<div class="tdy-ev" style="--c:' + c + '"><b>' + evEsc(e.time && e.date === t ? e.time : '終日') + '</b><i></i><span>' + uemT(e.title || '') + '</span></div>'; }).join('') + (evs.length > 3 ? '<span class="s">ほか ' + (evs.length - 3) + '件</span>' : '') : '<span class="s">予定はありません</span>') + '</div></div>';
   // 今週やること
   var wk = '';
   try { var rows = _p2DoRows(_p2Ym(0)).filter(function(r) { return r.wT > 0; }); wk = rows.slice(0, 3).map(function(r) { var pc = Math.min(100, Math.round(r.wHave / Math.max(1, r.wT) * 100)); return '<div class="tdy-wk" style="--c:' + (pc >= 100 ? 'var(--accent)' : (r.short > 0 ? 'var(--gold)' : 'var(--accent)')) + '"><span>' + evEsc(r.lb) + '</span><em><i style="width:' + pc + '%"></i></em><span>' + r.wHave + '/' + r.wT + '</span></div>'; }).join(''); } catch (eW) {}
@@ -26668,7 +26673,7 @@ function p2TodayHtml() {
   var t = evTodayYmd(), items = [];
   (state.events || []).filter(function(e) { return e && !e.deleted && e.date === t && e.date <= _p2EvCountEnd() && !/^UN_/.test(String(e.id || '')) && _p2EvKey(e) && !(e.type === 'task' && e.done) && (e.type === 'task' ? evTdMine(e) : evShowMine(e)); }) // v567: 自分に出さない予定は除く
     .sort(function(a, b) { return (a.time || '99').localeCompare(b.time || '99'); }).slice(0, 3).forEach(function(e) {
-      items.push('<div class="p2td-it" onclick="openEventActions(\'' + e.id + '\')"><span class="tm">' + (e.time || '今日') + '</span><span class="kd">' + evEsc(evGuessKind(e.title)) + '</span><span class="tt">' + evEsc(e.title || '') + '</span></div>');
+      items.push('<div class="p2td-it" onclick="openEventActions(\'' + e.id + '\')"><span class="tm">' + (e.time || '今日') + '</span><span class="kd">' + evEsc(evGuessKind(e.title)) + '</span><span class="tt">' + uemT(e.title || '') + '</span></div>');
     });
   if (items.length < 3 && state.goals.plan.title) {
     _p2WeekItems().items.filter(function(x) { return x.short > 0 || (x.block && !x.fut); }).slice(0, 3 - items.length).forEach(function(x) {
@@ -28312,7 +28317,7 @@ function _p2DoRender() {
   var lis = [];
   r.evsW.slice().sort(function(a, b) { return (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')); }).forEach(function(e) {
     var dn = _p2EvDoneAt(e, t);
-    lis.push('<div class="p2do-li' + (dn ? ' dn' : '') + '" onclick="p2DoEv(\'' + e.id + '\')"><span>' + _p2DoFmtD(e.date) + (e.time ? ' ' + e.time : '') + '</span>' + evEsc(e.title || '') + '<span class="tg">' + (dn ? '✓' : '予定') + '</span></div>');
+    lis.push('<div class="p2do-li' + (dn ? ' dn' : '') + '" onclick="p2DoEv(\'' + e.id + '\')"><span>' + _p2DoFmtD(e.date) + (e.time ? ' ' + e.time : '') + '</span>' + uemT(e.title || '') + '<span class="tg">' + (dn ? '✓' : '予定') + '</span></div>');
   });
   r.tsW.forEach(function(y) {
     var pl = y.h.result === 'planned', wt = pl && y.h.date < t;
@@ -30494,7 +30499,7 @@ function renderMonth(){
     mTasks.slice(0,30).forEach(function(e){
       var d=e.date?(+e.date.slice(5,7))+'/'+(+e.date.slice(8,10)):'';
       h+='<div class="mc-task"><span class="gl-tcheck'+(e.done?' on':'')+'" onclick="toggleEventDone(\''+e.id+'\');renderMonth()">'+(e.done?'✓':'')+'</span>'
-        +'<span class="gl-ttitle'+(e.done?' done':'')+'" onclick="openEventModal(\''+e.id+'\')">'+evEsc(e.title||'(無題)')+'</span>'
+        +'<span class="gl-ttitle'+(e.done?' done':'')+'" onclick="openEventModal(\''+e.id+'\')">'+uemT(e.title||'(無題)')+'</span>'
         +'<span class="go-tnum" style="font-size:11px;color:var(--text-dim)">'+d+'</span></div>';
     });
     if(mTasks.length>30) h+='<div class="gl-empty" style="padding:8px">ほか'+(mTasks.length-30)+'件</div>';
@@ -32531,7 +32536,7 @@ function _fitMuscleCard(big) {
 //  書き込みはユニオン管理者のみ（ルール側で担保）。個人ドキュメントへのコピーはしない。
 // ============================================================
 var _evUnionOn = false, _evUnionAreaMine = false, _evUnionTo = ''; // v831: _evUnionTo＝配信先（''＝所属ユニオン）
-var _unionRaw = [], _unionPrefs = { off: false, hidden: [] };
+var _unionRaw = [], _unionPrefs = { off: false, hidden: [], uns: null };
 function evUnionScope(on, un) {
   _evUnionOn = !!on; _evUnionTo = (on && typeof un === 'string') ? un : '';
   var b0 = document.getElementById('evUnScope0'), b1 = document.getElementById('evUnScope1'), ar = document.getElementById('evUnionAreaRow');
@@ -32571,12 +32576,15 @@ function loadUnionEvents() {
   var cut0 = evYmd(new Date(Date.now() - 120 * 86400000)), base = 'unions/' + un + '/events';
   // v866: ユニオンの予定は、サーバーから読んで30分のあいだは端末の控えから（管理者が足した予定は最大30分おくれて出る）
   var rd = function(u0) { var rk = 'un_' + u0, c = _rdFresh(rk, 30 * 60000); return _rdGet(db.collection('unions/' + u0 + '/events').where('date', '>=', cut0), c).then(function(qs) { if (!c) _rdMark(rk); var L = []; qs.forEach(function(d) { L.push(Object.assign({ id: d.id, union: u0 }, d.data())); }); return L; }); };
-  Promise.all([
-    un ? rd(un) : Promise.resolve([]),
-    fsGet('maps/' + currentUser.uid + '/meta/unionPrefs'),
+  // v934: 兼務の人は「表示するユニオン」を選べる（unionPrefs.uns・無い時は全部）。選んでいないユニオンの予定は読まない
+  fsGet('maps/' + currentUser.uid + '/meta/unionPrefs').catch(function() { return null; }).then(function(pf) {
+  var uns = pf && Array.isArray(pf.uns) ? pf.uns : null, on = function(x) { return !uns || uns.indexOf(x) >= 0; };
+  return Promise.all([
+    un && on(un) ? rd(un) : Promise.resolve([]),
+    Promise.resolve(pf),
     un ? fsGet(base + '/plan_meta').catch(function() { return null; }) : Promise.resolve(null),
-    Promise.all(extra.map(function(x) { return rd(x).catch(function() { return []; }); }))
-  ]).then(function(rs) {
+    Promise.all(extra.filter(on).map(function(x) { return rd(x).catch(function() { return []; }); }))
+  ]); }).then(function(rs) {
     _unionRaw = (rs[0] || []).concat(rs[2] ? [Object.assign({ id: 'plan_meta' }, rs[2])] : []);
     (rs[3] || []).forEach(function(L) { _unionRaw = _unionRaw.concat((L || []).filter(function(d) { return d && d.id !== 'plan_meta' && !d.pm2; })); });
     // v469: PLAN用メタ（ユニオン係数・マイルストーン）はカレンダー合成から分離
@@ -32584,7 +32592,7 @@ function loadUnionEvents() {
       window._unPlanMeta = null;
       _unionRaw = _unionRaw.filter(function(d){ if (d && d.pm2) { window._unPlanMeta = d; return false; } return true; });
     } catch(ePm) {}
-    _unionPrefs = rs[1] ? { off: !!rs[1].off, hidden: rs[1].hidden || [] } : { off: false, hidden: [] };
+    _unionPrefs = rs[1] ? { off: !!rs[1].off, hidden: rs[1].hidden || [], uns: Array.isArray(rs[1].uns) ? rs[1].uns : null } : { off: false, hidden: [], uns: null };
     if (typeof _p2BannerSync === 'function') setTimeout(_p2BannerSync, 100);
     _unionApplyToState();
   }).catch(function(e) { console.log('union load:', e && e.message); });
@@ -32602,6 +32610,7 @@ function _unionApplyToState() {
       if (!u || !u.date) return;
       if ((u.endDate || u.date) < cut) return;
       if (_unionPrefs.hidden.indexOf(u.id) >= 0) return;
+      if (u.union && !_unShown(u.union)) return; // v934: 表示しないユニオン
       // 地域&条件：地域指定ありの予定は同じ活動地域の人だけ（管理者と作成者は管理のため全地域見える）
       if (u.area && !_unAreaSame(u.area, myArea) && !(admin || _admOf(u.union)) && u.createdBy !== currentUser.uid) return; // v916: 愛知＝名古屋 など地域の言い方の違いは同じ地域とみなす
       var c = {};
@@ -32622,9 +32631,27 @@ function _unionApplyToState() {
 }
 function _unionPrefsSave() {
   if (!db || !currentUser) return;
-  fsSet('maps/' + currentUser.uid + '/meta/unionPrefs', { off: !!_unionPrefs.off, hidden: _unionPrefs.hidden || [], updatedAt: new Date().toISOString() });
+  fsSet('maps/' + currentUser.uid + '/meta/unionPrefs', { off: !!_unionPrefs.off, hidden: _unionPrefs.hidden || [], uns: Array.isArray(_unionPrefs.uns) ? _unionPrefs.uns : null, updatedAt: new Date().toISOString() });
 }
 function unionSetOff(off) { _unionPrefs.off = !!off; _unionPrefsSave(); _unionApplyToState(); }
+// v934: 兼務の人が選べるユニオン（自分のユニオン＋兼務のユニオン）。1つだけの人は選ばない
+function _unChoices() {
+  var un = (currentUser && currentUser.union) || '', out = [];
+  if (un && un.indexOf('/') < 0) out.push(un);
+  _admCoreList().forEach(function(x) { if (x && x.indexOf('/') < 0 && out.indexOf(x) < 0) out.push(x); });
+  return out;
+}
+function _unShown(x) { var u = _unionPrefs.uns; return !Array.isArray(u) || u.indexOf(x) >= 0; }
+function unionToggleShow(x) {
+  var all = _unChoices(), cur = all.filter(_unShown);
+  var i = cur.indexOf(x); if (i >= 0) cur.splice(i, 1); else cur.push(x);
+  _unionPrefs.uns = cur.length === all.length ? null : cur; // 全部オンの時は「全部」（あとで兼務が増えても出る）
+  _unionPrefsSave();
+  _unionRaw = _unionRaw.filter(function(u) { return u && (u.id === 'plan_meta' || !u.union || _unShown(u.union)); }); // オフにした分はすぐ消す
+  _unionApplyToState();
+  if (cur.indexOf(x) >= 0) setTimeout(loadUnionEvents, 300); // オンにした分は読み直す（保存が届いてから）
+  openUnionListSheet();
+}
 function unionHide(rawId) {
   if (_unionPrefs.hidden.indexOf(rawId) < 0) _unionPrefs.hidden.push(rawId);
   _unionPrefsSave(); _unionApplyToState(); closeUnionSheet();
@@ -32739,6 +32766,7 @@ function openUnionListSheet() {
   var t = evTodayYmd();
   var myArea = (currentUser && currentUser.area) || '';
   var admin = _efUnionList().length > 0; // v831
+  var chs = _unChoices(); // v934: 兼務の人は表示するユニオンを選べる
   var list = _unionRaw.slice().filter(function(u) { return (u.endDate || u.date || '') >= t; })
     .sort(function(a, b) { return (a.date || '') < (b.date || '') ? -1 : 1; });
   var rows2 = '';
@@ -32746,7 +32774,7 @@ function openUnionListSheet() {
     var mine2 = !u.area || _unAreaSame(u.area, myArea);
     rows2 += '<div class="fol-log" style="cursor:pointer' + (mine2 ? '' : ';opacity:.5') + '" onclick="openUnionEventSheet(\'UN_' + u.id + '\')">'
       + '<span class="fol-log-main"><span class="fol-log-ttl">' + evEsc(u.title || '') + '</span>'
-      + '<span class="fol-log-sub">' + evEsc(u.date || '') + (u.allDay ? ' 終日' : (u.time ? ' ' + u.time : '')) + '・' + (u.area ? evEsc(u.area) : '全地域') + '</span></span></div>';
+      + '<span class="fol-log-sub">' + evEsc(u.date || '') + (u.allDay ? ' 終日' : (u.time ? ' ' + u.time : '')) + '・' + (chs.length > 1 && u.union ? evEsc(u.union) + '・' : '') + (u.area ? evEsc(u.area) : '全地域') + '</span></span></div>';
   });
   if (!rows2) rows2 = '<div style="padding:14px 4px;font-size:12.5px;color:var(--text-dim)">今後のユニオン予定はありません</div>';
   var ov = document.createElement('div'); ov.className = 'ms-overlay'; ov.id = 'unSheetOv';
@@ -32760,6 +32788,8 @@ function openUnionListSheet() {
     + '<div class="rb' + (!_unionPrefs.off ? ' sel' : '') + '" onclick="unionSetOff(false);openUnionListSheet()">カレンダーに表示</div>'
     + '<div class="rb' + (_unionPrefs.off ? ' sel' : '') + '" onclick="unionSetOff(true);openUnionListSheet()">表示しない</div>'
     + '</div>'
+    + (chs.length > 1 ? '<div style="font-size:12px;font-weight:800;color:var(--text-dim);margin:2px 0 6px">表示するユニオン<span style="font-weight:600;margin-left:6px">兼務しているユニオンから選べます</span></div>'
+      + '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px">' + chs.map(function(x) { var o = _unShown(x); return '<span class="un-ch' + (o ? ' on' : '') + '" onclick="unionToggleShow(\'' + evEsc(x).replace(/'/g, "\\'") + '\')" style="padding:7px 14px;border-radius:9999px;font-size:13px;font-weight:800;cursor:pointer;border:1.5px solid ' + (o ? 'var(--nv-ink,var(--text))' : 'var(--border2)') + ';background:' + (o ? 'var(--nv-ink,var(--text))' : 'transparent') + ';color:' + (o ? 'var(--nv-sel-ink,var(--bg))' : 'var(--text-dim)') + '">' + (o ? '✓ ' : '') + evEsc(x) + '</span>'; }).join('') + '</div>' : '')
     + rows2
     + (admin ? '<button class="fol-add" onclick="closeUnionSheet();openEventAddUnion()">＋ ユニオン予定を追加</button>' : '')
     + '</div></div>';
@@ -33612,8 +33642,8 @@ function evBarHtml(e, span, contTitle, tall) {
   }
   // v322: 連日帯の中日/最終日は通常無地だが、週の先頭マスではタイトルを再表示（Lifebearと同じ）
   var body = (span === 'm' || span === 'e')
-    ? (contTitle ? evEsc(e.title || '') : '&nbsp;')
-    : (tm + evEsc(mark) + _evMarkIc(e) + evEsc(e.title || ''));
+    ? (contTitle ? uemT(e.title || '') : '&nbsp;')
+    : (tm + evEsc(mark) + _evMarkIc(e) + uemT(e.title || ''));
   return '<div class="' + cls + '" data-eid="' + e.id + '"' + style + ' title="' + evEsc((e.time ? e.time + (e.endTime ? '〜' + e.endTime : '') + ' ' : '') + (e.title || '')) + '">' + body + '</div>'; // v312: 長押しドラッグ用ID / v354: ホバーで全文表示
 }
 
@@ -35435,7 +35465,7 @@ function renderDayV() {
       alldayEl.innerHTML = bands.map(function(e){
         var _c9 = evColorOf(e);
         var st = _c9 ? ('background:' + _c9 + ';color:' + catTextColor(_c9)) : 'background:var(--purple);color:#fff';
-        return '<div class="ev-bar" data-eid="' + e.id + '" style="' + st + '" onclick="evTapPC(\'' + e.id + '\',event)">' + (e.done ? '✓ ' : '') + _evMarkIc(e) + evEsc(e.title || '') + (e.endDate ? '（〜' + parseInt(e.endDate.slice(5,7),10) + '/' + parseInt(e.endDate.slice(8,10),10) + '）' : '') + '</div>';
+        return '<div class="ev-bar" data-eid="' + e.id + '" style="' + st + '" onclick="evTapPC(\'' + e.id + '\',event)">' + (e.done ? '✓ ' : '') + _evMarkIc(e) + uemT(e.title || '') + (e.endDate ? '（〜' + parseInt(e.endDate.slice(5,7),10) + '/' + parseInt(e.endDate.slice(8,10),10) + '）' : '') + '</div>';
       }).join('');
     } else { alldayEl.style.display = 'none'; alldayEl.innerHTML = ''; }
   }
@@ -35477,7 +35507,7 @@ function renderDayV() {
     var st = _c9 ? ('background:' + _c9 + ';color:' + catTextColor(_c9)) : 'background:var(--purple);color:#fff';
     var left = lane * 26;
     h += '<div class="dayv-ev" style="top:' + top + 'px;height:' + hgt + 'px;left:' + left + '%;right:2px;' + st + (e.done ? ';opacity:.45' : '') + '" data-eid="' + e.id + '" onclick="evTapPC(\'' + e.id + '\',event)">'
-      + '<span class="t">' + evEsc(e.time) + (e.endTime ? '-' + evEsc(e.endTime) : '') + '</span> ' + (e.done ? '✓ ' : '') + _evMarkIc(e) + evEsc(e.title || '')
+      + '<span class="t">' + evEsc(e.time) + (e.endTime ? '-' + evEsc(e.endTime) : '') + '</span> ' + (e.done ? '✓ ' : '') + _evMarkIc(e) + uemT(e.title || '')
       + '</div>';
   });
   // 現在時刻ライン（今日のみ。深夜0〜5時は前日夜側として下部に表示）
@@ -35562,7 +35592,7 @@ function renderWeek() {
     adH += '<div class="wa-cell">' + bands.slice(0, 3).map(function(e){
       var _c9 = evColorOf(e);
       var st = _c9 ? ('background:' + _c9 + ';color:' + catTextColor(_c9)) : 'background:var(--purple);color:#fff';
-      return '<div class="ev-bar" data-eid="' + e.id + '" style="' + st + '" onclick="evTapPC(\'' + e.id + '\',event)">' + _evMarkIc(e) + evEsc(e.title || '') + '</div>';
+      return '<div class="ev-bar" data-eid="' + e.id + '" style="' + st + '" onclick="evTapPC(\'' + e.id + '\',event)">' + _evMarkIc(e) + uemT(e.title || '') + '</div>';
     }).join('') + (bands.length > 3 ? '<div style="font-size:8px;color:var(--text-dim)">+' + (bands.length - 3) + '</div>' : '') + '</div>';
   });
   if (adRow) {
@@ -35609,7 +35639,7 @@ function renderWeek() {
       var _c9 = evColorOf(e);
       var st = _c9 ? ('background:' + _c9 + ';color:' + catTextColor(_c9)) : 'background:var(--purple);color:#fff';
       col += '<div class="dayv-ev' + (hgt < 44 ? ' one' : '') + '" style="top:' + top + 'px;height:' + hgt + 'px;left:' + (lane * 30) + '%;right:1px;' + st + (e.done ? ';opacity:.45' : '') + '" data-eid="' + e.id + '" onclick="evTapPC(\'' + e.id + '\',event)">'
-        + '<span class="t">' + evEsc(e.time) + '</span>' + (e.done ? '✓' : '') + _evMarkIc(e) + evEsc(e.title || '') + '</div>';
+        + '<span class="t">' + evEsc(e.time) + '</span>' + (e.done ? '✓' : '') + _evMarkIc(e) + uemT(e.title || '') + '</div>';
     });
     // 現在時刻ライン（今日の列のみ）
     if (ymd === t) {
@@ -35967,7 +35997,7 @@ function openEventActions(id) {
   var subs = e.subtasks || [];
   if (e.seriesId) metaParts.push(icn('repeat') + '繰り返し');
   ov.innerHTML = '<div class="ms-sheet"><div class="ms-grip"></div>'
-    + '<div class="ms-hd"><div class="ms-hinfo"><div class="ms-name">' + (e.type === 'task' ? icn('checksq') + ' ' : icn('calendar') + ' ') + evEsc(e.title || '(無題)') + '</div>'
+    + '<div class="ms-hd"><div class="ms-hinfo"><div class="ms-name">' + (e.type === 'task' ? icn('checksq') + ' ' : icn('calendar') + ' ') + uemT(e.title || '(無題)') + '</div>'
     + '<div class="ev-act-meta" style="font-size:11.5px;color:var(--text-dim);margin-top:2px">' + metaParts.join('　') + '</div></div>'
     + '<span class="ms-x" onclick="closeEventActions()">✕</span></div>'
     + '<div style="padding:0 16px 20px">'
@@ -36238,7 +36268,7 @@ function evItemHtml(e) {
   else h += '<div class="ev-i-dot" style="background:' + (_ic || 'var(--purple)') + '"></div>';
   // A4: 本文タップは操作ミニシート（完了/スター/編集/削除に大きなボタンで到達）
   h += '<div class="ev-i-body" onclick="openEventActions(\'' + e.id + '\')">';
-  h += '<div class="ev-i-title">' + _evMarkIc(e) + evEsc(e.title || '(無題)') + '</div>';
+  h += '<div class="ev-i-title">' + _evMarkIc(e) + uemT(e.title || '(無題)') + '</div>';
   h += '<div class="ev-i-meta">';
   if (dateLabel) h += '<span class="' + dueCls + '">' + (isTask && e.date && e.date <= t && !e.done ? icn('clock') + ' ' : '') + evEsc(dateLabel) + '</span>';
   if (cat) h += '<span class="ev-i-cat" style="background:' + (_ic || cat.color) + ';color:' + catTextColor(_ic || cat.color) + '">' + evEsc(cat.name) + '</span>';
@@ -36379,7 +36409,7 @@ function todoRowHtml(e) {
     + '<div class="td-row' + (e.done ? ' done' : '') + (overdue ? ' od-row' : '') + '" data-eid="' + e.id + '" draggable="true">'
     + '<div class="td-chk' + (e.done ? ' on' : '') + '" onclick="toggleEventDone(\'' + e.id + '\')">' + (e.done ? '✓' : '') + '</div>'
     + '<div class="td-body" onclick="openEventActions(\'' + e.id + '\')">'
-    + '<div class="td-ttl">' + (e.priority === 'high' ? '<span style="color:var(--red);font-weight:800">' + icn('flag') + ' </span>' : '') + evEsc(e.title || '(無題)') + '</div>'
+    + '<div class="td-ttl">' + (e.priority === 'high' ? '<span style="color:var(--red);font-weight:800">' + icn('flag') + ' </span>' : '') + uemT(e.title || '(無題)') + '</div>'
     + ((due || subTx || lb || ls || e.seriesId) ? ('<div class="td-due' + (overdue ? ' od' : '') + '">' + (overdue ? '<span class="td-odpill">' + _tdOverdueDays(e.date) + '日超過</span>' : '') + evEsc(due) + _tdSeriesMark(e) + (subTx ? ' ' + subTx : '') + (ls ? ' <span style="color:' + ls.color + '">●' + evEsc(ls.name) + '</span>' : '') + (lb ? ' <span style="color:' + lb.color + '">◎' + evEsc(lb.name) + '</span>' : '') + '</div>') : '')
     + '</div>'
     // v357: PCはホバーで ⚑重要/🗑削除（スワイプの代替。CSSでPC+hover時のみ表示）
@@ -36525,7 +36555,7 @@ function _renderAgendaCore() {
       var dd = e.deletedAt ? (parseInt(e.deletedAt.slice(5,7),10) + '/' + parseInt(e.deletedAt.slice(8,10),10)) : '';
       return '<div class="td-row" style="cursor:default">'
         + '<span style="flex:none;font-size:15px;display:flex;align-items:center">' + (e.type === 'task' ? icn('checksq') : icn('calendar')) + '</span>'
-        + '<div class="td-body"><div class="td-ttl" style="color:var(--text-mid)">' + evEsc(e.title || '(無題)') + '</div>'
+        + '<div class="td-body"><div class="td-ttl" style="color:var(--text-mid)">' + uemT(e.title || '(無題)') + '</div>'
         + '<div class="td-due">' + (e.date ? evEsc(e.date) + '　' : '') + '削除: ' + dd + '</div></div>'
         + '<span onclick="tdTrashRestore(\'' + e.id + '\')" style="flex:none;padding:8px 6px;color:var(--accent);font-weight:800;cursor:pointer;font-size:12.5px">↩ 復元</span>'
         + '<span onclick="tdTrashPurge(\'' + e.id + '\')" style="flex:none;padding:8px 6px;color:var(--red);cursor:pointer" title="完全削除">✕</span>'
@@ -38816,7 +38846,7 @@ function evTplRenderRow() {
     h += '<div class="tplp-row" onclick="evHistApply(\'' + evEsc(e.id) + '\')">'
       + '<span class="tplp-time">' + _tplpTimeHtml(e.time || '', e.endTime || '', !!e.allDay || !e.time) + '</span>'
       + '<span class="tplp-dot" style="background:' + tc + '"></span>'
-      + '<span class="tplp-ttl">' + evEsc(e.title || '') + '</span>'
+      + '<span class="tplp-ttl">' + uemT(e.title || '') + '</span>'
       + (e.remindBefore !== '' && e.remindBefore !== undefined && e.remindBefore !== null ? '<span class="tplp-bell">' + icn('bell') + '</span>' : '')
       + '<span class="tplp-x" onclick="event.stopPropagation();evHistHide(\'' + evEsc(e.id) + '\')">✕</span>'
       + '</div>';
@@ -43275,7 +43305,7 @@ function _p2ShDtRender(keep) {
   var S = _p2ShDtS, e = S && (S.ck || S.kp ? { title: S.title, date: S.d } : findEvent(S.id)); if (!e) return; // v746: チェックの項目は ck（v776: サマリーの数字は kp）
   var d = keep ? (S.d || '') : (e.date || e.shD || ''), t = keep ? (S.t || '') : (e.time || ''), te = keep ? (S.te || '') : (e.endTime || ''), ev = S.kind === 'ev', only = S.kind === 'only', three = !!S.id; // v787: 行動は3択（ToDo／予定／日付だけ）
   var o = document.getElementById('p2ShDtOv'); if (!o) { o = document.createElement('div'); o.id = 'p2ShDtOv'; o.className = 'shdt-ov'; o.onclick = function(x) { if (x.target === o) p2ShDtX(); }; document.body.appendChild(o); }
-  o.innerHTML = '<div class="shdt"><div class="hd">実行期日<span onclick="p2ShDtX()">✕</span></div><div class="tt">' + evEsc(e.title || '') + '</div>'
+  o.innerHTML = '<div class="shdt"><div class="hd">実行期日<span onclick="p2ShDtX()">✕</span></div><div class="tt">' + uemT(e.title || '') + '</div>'
     + '<div class="seg' + (three ? ' s3' : '') + '"><span class="' + (ev || only ? '' : 'on') + '" onclick="p2ShDtKind(\'todo\')">✅ ToDo' + (three ? '' : 'に入れる') + '</span><span class="' + (ev ? 'on' : '') + '" onclick="p2ShDtKind(\'ev\')">📅 予定' + (three ? '' : 'に入れる') + '</span>' + (three ? '<span class="' + (only ? 'on' : '') + '" onclick="p2ShDtKind(\'only\')">📝 日付だけ</span>' : '') + '</div>'
     + '<div class="nt">' + (only ? 'この計画シートにだけ出ます（ToDo・カレンダーには入りません）' : (ev ? 'カレンダーの予定に入ります。やったら左の□に自分でチェック' : 'ToDoに入ります。ToDoでチェックすると、ここにもチェックが入ります')) + '</div>'
     + '<label>日にち<input type="date" id="p2ShDtD" value="' + d + '"></label>' + (only ? '' : ev ? '<div class="shtm"><em>時間</em><input id="p2ShDtT" type="text" readonly placeholder="開始" value="' + evEsc(t) + '" onclick="openTimePad(\'p2ShDtT\')"><b>〜</b><input id="p2ShDtTE" type="text" readonly placeholder="終了" value="' + evEsc(te) + '" onclick="openTimePad(\'p2ShDtTE\')"></div>'
