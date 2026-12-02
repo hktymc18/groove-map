@@ -1,5 +1,5 @@
 // v512: アプリ本体（index.htmlから分離。ブラウザがコンパイル結果を保存でき、2回目以降の起動が速くなる）
-var APP_JS_VERSION = 'v934';
+var APP_JS_VERSION = 'v935';
 // index.htmlとapp.jsの版ズレ検知：アップロード途中や古いキャッシュで組み合わせが食い違ったら
 // app.jsのキャッシュを捨てて1回だけ読み直す。それでも合わなければ案内を出して起動を止める（壊れた組み合わせで保存させない）
 (function() {
@@ -849,6 +849,38 @@ function _nvActCol(a, light) {
   if (a === 'C') return { bg: 'none', ink: light ? '#6E696B' : '#A8A3A4', line: light ? '#6E696B' : '#A8A3A4' };
   return { bg: light ? '#F6F6F1' : '#312E2F', ink: light ? '#6E696B' : '#A8A3A4' };
 }
+// v935 #54: パソコンのツリーの段のタブ。今たたんでいる形が「N段まで」と同じならそのNを選んだ状態で出す
+function _pcLevelCur(members, nodeDepth) {
+  var C = window._pcCollapsed || {}, hasKid = {}, lv = null, ok = true;
+  members.forEach(function(m) { if (m.parentId) hasKid[m.parentId] = 1; });
+  var ds = {}; members.forEach(function(m) { if (hasKid[m.id]) ds[nodeDepth[m.id] || 0] = 1; });
+  // N段まで＝ N 段目より浅い人は開いていて、N 段目の人はたたんでいる
+  var maxP = -1; Object.keys(ds).forEach(function(d) { d = +d; if (d > maxP) maxP = d; });
+  for (var n = 1; n <= maxP + 1 && lv === null; n++) {
+    ok = members.every(function(m) { if (!hasKid[m.id]) return true; var d = nodeDepth[m.id] || 0; return d < n ? !C[m.id] : (d === n ? !!C[m.id] : true); });
+    if (ok && n <= maxP) lv = String(n);
+  }
+  if (lv === null && members.every(function(m) { return !hasKid[m.id] || !C[m.id]; })) lv = 'all';
+  return lv;
+}
+function _pcLevelHtml(maxD, members, nodeDepth) {
+  if (maxD < 2) return ''; // 1段だけの時は選ぶものが無い
+  var cur = _pcLevelCur(members, nodeDepth), opts = '';
+  if (cur === null) opts += '<option value="" selected>段：手でひらいた形</option>';
+  for (var n = 1; n < maxD; n++) opts += '<option value="' + n + '"' + (cur === String(n) ? ' selected' : '') + '>段：' + n + '段まで</option>';
+  opts += '<option value="all"' + (cur === 'all' ? ' selected' : '') + '>段：全段</option>';
+  var on = cur !== 'all';
+  return '<select class="mc-chip pc-lv-sel" onchange="pcLevel(this.value)" title="何段目まで出すか"'
+    + ' style="-webkit-appearance:none;appearance:none;outline:none;border-color:' + (on ? 'var(--nv-ink,var(--text))' : 'var(--border)') + ';background:' + (on ? 'var(--nv-ink,var(--text))' : 'transparent') + ';color:' + (on ? 'var(--nv-sel-ink,var(--bg))' : 'var(--text-dim)') + '">' + opts + '</select>';
+}
+function pcLevel(v) {
+  if (!v) return;
+  var mapType = (currentView === 'ideal') ? 'ideal' : 'current';
+  var members = _treeVisibleMembers(composeMergedInto(membersForMap(mapType), mapType), mapType);
+  if (!window._pcCollapsed) window._pcCollapsed = {};
+  members.forEach(function(m) { var d = calcMemberDepth(m, members); if (v === 'all') delete window._pcCollapsed[m.id]; else window._pcCollapsed[m.id] = d >= parseInt(v, 10); });
+  renderPCMap(mapType);
+}
 function renderPCMap(mapType) {
   var containerId = mapType === 'current' ? 'pcMapCurrent' : 'pcMapIdeal';
   var wrap = document.getElementById(containerId);
@@ -996,9 +1028,11 @@ function renderPCMap(mapType) {
   regionBar.style.cssText = 'display:flex;gap:5px;flex-wrap:wrap;align-items:center;padding:7px 14px;border-bottom:1px solid var(--border);background:var(--bg)';
   // v526: 並び順の選択は常に表示（地域チップはその右に）
   var _tsBox = document.createElement('span'); _tsBox.innerHTML = treeSortSelectHtml(); _tsBox.style.marginRight = '6px';
+  // v935 #54: パソコンのツリーにも「何段まで出すか」を選ぶタブ（スマホの「全段・2段 ▾」と同じ意味。N段まで＝N段目の人の下をたたむ）
+  var _lvBox = document.createElement('span'); _lvBox.style.marginRight = '6px'; _lvBox.innerHTML = _pcLevelHtml(maxD, members, nodeDepth);
   var _rgBox = document.createElement('span'); _rgBox.style.cssText = 'display:flex;gap:5px;flex-wrap:wrap;align-items:center';
   buildRegionFilter(members, _rgBox);
-  regionBar.appendChild(_tsBox); regionBar.appendChild(_rgBox);
+  regionBar.appendChild(_tsBox); regionBar.appendChild(_lvBox); regionBar.appendChild(_rgBox);
   wrap.appendChild(regionBar);
 
   // 段ルーラー（固定）
@@ -5373,7 +5407,7 @@ function _evMarkIc(e) {
 
 // ── INIT ──
 function init() {
-  var DATA_VERSION = 'v934';
+  var DATA_VERSION = 'v935';
   populateUnionSelects(); // 登録フォームのユニオン選択肢を流し込む
   _unionCfgLoad(); // v838: オーナーが設定したユニオンとUPBD
   // localStorageを完全クリア（旧キャッシュ対策）
@@ -7554,6 +7588,7 @@ function gameRankPaint() {
 }
 // ── お知らせ（リリースノート）：新バージョンを出したらここに追記 ──
 var RELEASE_NOTES = [
+  { v:'v935', d:'2026-12-02', items:['パソコンのMAP（ツリー）に「段：1段まで・2段まで…・全段」のタブを付けました。何段目まで出すかを選べます（スマホの「全段・2段 ▾」と同じ）'] },
   { v:'v934', d:'2026-12-01', items:['ユニオン管理者を兼務している人は、どのユニオンの予定をカレンダーに出すか選べるようになりました（予定 → ユニオン予定 →「表示するユニオン」）','出さないにしたユニオンの予定は、読み込みもしません'] },
   { v:'v933', d:'2026-12-01', items:['予定・ToDoの件名に絵文字を入れられるようにしました（前は入れても表示で消えて空白になっていました）','カレンダー（月・週・日）・予定の詳細・ホームの今日の予定・ToDoの一覧などで、入れた絵文字がそのまま出ます'] },
   { v:'v932', d:'2026-12-01', items:['パソコンの予定の週表示で、字を大きくしました（予定の名前・時刻・日付・終日の予定・左の時刻）','パソコンの週表示は1時間の高さを少し高くして、1時間の予定にも時刻と名前が2行で入るようにしました。30分の短い予定は「14:00 名前」のように1行で出ます','スマホの週表示は今まで通りです'] },
