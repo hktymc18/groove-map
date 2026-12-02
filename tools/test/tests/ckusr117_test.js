@@ -111,7 +111,7 @@ const pick = re => { const m = H.match(re); if (!m) throw new Error('not found '
     c('ユーザーの名簿ではビジネスのボタン（メンバー追加など）をしまう・横にはみ出さない', ro.add === 'none' && ro.sw === 390 && /稼働率に入りません/.test(ro.cnt));
     await shot('roster');
     await ev(`document.querySelector('#rosterBody button[data-ua="edit"]').click()`); await wt();
-    await ev(`document.getElementById('ueName').value='見本 はな'; document.getElementById('ueGo').click()`); await wt(400);
+    await ev(`document.getElementById('ueSei').value='見本'; document.getElementById('ueMei').value='はな'; document.getElementById('ueGo').click()`); await wt(400);
     const ed = JSON.parse(await ev(`window.__ck.db().collection('cards').doc(${JSON.stringify(r1.a.cardToken)}).get().then(function(s){ return JSON.stringify(s.data()); })`));
     c('編集: カードの名前も直る', ed.name === '見本 はな' && /見本 はな/.test(await ev(`document.getElementById('rosterBody').innerText`)));
     await ev(`document.querySelector('#rosterBody button[data-ua="tog"]').click()`); await wt(400);

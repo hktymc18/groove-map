@@ -19,7 +19,7 @@ const join = { ['ckJoin/' + RK]: { kind: 'ref', union: 'ANTARES', refNo: 'P004',
     const o = await P.open(b, { hash: '#uj=' + RK, data: Object.assign({ 'checkinConfig/beauty': { instant: true },
       ['cards/' + tok]: { kind: 'user', no: uid, name: '見本 みどり', union: 'ANTARES', referrer: 'ジェッ子 ちゃん', referrerNo: 'P004', active: true, visits: 0 }, ['cardClaims/' + uid]: { t: tok } }, join), wait: 1800 });
     c('登録ページ：「すぐにあなたのカードが使えます」', /登録すると、すぐにあなたのカードが使えます/.test(await o.ev(`document.getElementById('jnHow').textContent`)));
-    await o.ev(`(function(){ document.getElementById('jnName').value='見本 みどり'; document.getElementById('jnOk').checked=true; document.getElementById('jnGo').click(); })()`); await o.wt(900);
+    await o.ev(`(function(){ document.getElementById('jnSei').value='見本 みどり'; document.getElementById('jnOk').checked=true; document.getElementById('jnGo').click(); })()`); await o.wt(900);
     const id = await o.ev(`(location.hash.match(/ua=([a-z0-9]{24})/)||[])[1]||''`);
     const t1 = await o.ev(`document.getElementById('joinBox').innerText`);
     c('登録すると「カードを作っています」（受付票の QR は、変わらない時のために残す）', /あなたのカードを作っています/.test(t1) && /変わらない時は、受付でこの画面を見せて/.test(t1) && !!(await o.ev(`!!document.getElementById('jnQr')`)), t1);

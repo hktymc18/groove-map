@@ -18,7 +18,7 @@ const OUT = path.join(__dirname, '../out');
   await ev(`document.querySelector('#rosterKind button[data-k="user"]').click()`); await wt(500);
   c('ユーザーの名簿に「研修生にする」', !!(await ev(`!!document.querySelector('#rosterBody button[data-ua="tr"]')`)));
   await ev(`document.querySelector('#rosterBody button[data-ua="tr"]').click()`); await wt(300);
-  const m0 = JSON.parse(await ev(`JSON.stringify({name:document.getElementById('utName').value, ref:document.getElementById('utRef').value, up:document.getElementById('utUp').value})`));
+  const m0 = JSON.parse(await ev(`JSON.stringify({name:(document.getElementById('utSei').value + ' ' + document.getElementById('utMei').value).trim(), ref:document.getElementById('utRef').value, up:document.getElementById('utUp').value})`));
   c('氏名・紹介者・UPルビー（紹介者 P004 の系列）が初めから入っている', m0.name === '見本 はなこ' && m0.ref === 'ジェッ子 ちゃん' && m0.up === 'ひよこBD', JSON.stringify(m0));
   await page.screenshot({ path: OUT + '/ckut120_modal.png' });
   await ev(`document.getElementById('utGo').click()`); await wt(300);

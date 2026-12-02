@@ -39,7 +39,7 @@ const OUT = path.join(__dirname, '../out');
     const t = await ev(`document.getElementById('joinBox').innerText`);
     c('招待リンクの申し込みページ：「見本 はなこ さんからの招待」・紹介者が出て、紹介者の欄はない', /見本 はなこ さんからの招待/.test(t) && /紹介：ジェッ子 ちゃん さん/.test(t) && !(await ev(`!!document.getElementById('jnRef')`)), t);
     await page.screenshot({ path: OUT + '/ckfi127_form.png', fullPage: true });
-    await ev(`(function(){ document.getElementById('jnName').value='見本 さくら'; document.getElementById('jnOk').checked=true; document.getElementById('jnGo').click(); })()`); await wt(500);
+    await ev(`(function(){ document.getElementById('jnSei').value='見本 さくら'; document.getElementById('jnOk').checked=true; document.getElementById('jnGo').click(); })()`); await wt(500);
     appId = await ev(`(location.hash.match(/ua=([a-z0-9]{24})/)||[])[1]||''`);
     app = JSON.parse(await ev(`JSON.stringify(window.__FBDATA['ckApply/${appId}']||null)`));
     c('申し込みに紹介者と招待した人が入る', app && app.refNo === 'P004' && app.refName === 'ジェッ子 ちゃん' && app.invUid === uid && app.invName === '見本 はなこ' && app.join === k, JSON.stringify(app));

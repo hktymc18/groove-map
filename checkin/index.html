@@ -353,6 +353,9 @@ body.easy-rec .tile.tap:hover{border-color:var(--line);}
 .trtabs{display:flex;gap:8px;margin:10px 0 14px;}
 .trtabs button{flex:1;padding:11px;font-size:14px;}
 .trsex{display:flex;gap:8px;margin:4px 0 10px;}
+/* 👤 v190: 姓・名（ふりがなも）を横に2つ・分ける一覧 */
+.nf-row{display:grid;grid-template-columns:62px 1fr;gap:2px 8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);} .nf-row small{color:var(--sub);font-size:11.5px;} .nf-row input{margin:0;} .nf-pv{grid-column:2;font-size:11.5px;color:var(--green);min-height:0;}
+.nm2{display:flex;gap:10px;} .nm2 > div{flex:1;min-width:0;} .nm2 input, .nm2 textarea{width:100%;box-sizing:border-box;} .nm2 label small{font-weight:400;color:var(--sub);}
 .trsex button{flex:1;padding:11px;font-size:14px;}
 .sugitem .su{color:var(--sub);font-size:12px;margin-left:6px;}
 .side{display:flex;flex-direction:column;gap:12px;min-width:0;}
@@ -2236,8 +2239,7 @@ body.practice .topbar{top:var(--pxh,36px);}
       </div>
       <div id="trPaneReg">
         <div id="trDlrTop"></div>
-        <label>氏名</label><textarea id="trName" rows="1" autocomplete="off" autocorrect="off" enterkeyhint="next"></textarea>
-        <label>ふりがな（任意）</label><textarea id="trKana" rows="1" autocomplete="off" autocorrect="off" enterkeyhint="next"></textarea>
+        <div id="trNameBox"></div>
         <label>紹介者</label><textarea id="trRef" rows="1" autocomplete="off" autocorrect="off" enterkeyhint="next"></textarea>
         <label>UPルビー</label>
         <select id="trUp"></select>
@@ -2679,6 +2681,54 @@ function ckEmoStart(){
       for(var j = 0; j < r.addedNodes.length; j++) ckEmoScan(r.addedNodes[j]);
     }
   }).observe(document.body, { childList: true, subtree: true, characterData: true });
+}
+// 👤 v190: 氏名は「姓」「名」の2つの入力欄（ふりがなも「せい」「めい」）。保存は今まで通り「姓 名」（半角の空白）の1つの文字列。
+//   MAP（NAVIGATOR）は姓と名を別々に持ち、受付から取り込む時に空白で分けるため（空白が無いと全部が姓になる）
+function ckNameSplit(full){
+  var t = String(full || '').replace(/[\r\n]/g, '').trim(), m = t.match(/^(\S+)[\s　]+([\s\S]+)$/);
+  return m ? { sei: m[1], mei: m[2].replace(/[\s　]+/g, ' ').trim() } : { sei: t, mei: '' };
+}
+function ckNameJoin(sei, mei){
+  var a = String(sei || '').replace(/[\r\n\s　]+/g, '').trim(), b = String(mei || '').replace(/[\r\n]/g, '').replace(/[\s　]+/g, ' ').trim();
+  return a && b ? a + ' ' + b : (a || b);
+}
+// p＝id の頭（p+'Sei' p+'Mei' p+'KSei' p+'KMei'）。o.kana: ふりがなも出す・o.ta: textarea（研修生登録）・o.req: 「必須」の印
+function ckNameFields(p, name, kana, o){
+  o = o || {};
+  var n = ckNameSplit(name), k = ckNameSplit(kana);
+  var box = function(id, v, ph, ac){
+    return o.ta ? '<textarea id="' + id + '" rows="1" autocomplete="off" autocorrect="off" enterkeyhint="next" placeholder="' + ph + '">' + esc(v) + '</textarea>'
+      : '<input type="text" id="' + id + '" maxlength="30" autocomplete="' + (ac || 'off') + '" placeholder="' + ph + '" value="' + esc(v) + '">';
+  };
+  return '<div class="nm2"><div><label for="' + p + 'Sei">姓</label>' + box(p + 'Sei', n.sei, '例: 山田', 'family-name') + '</div>'
+    + '<div><label for="' + p + 'Mei">名</label>' + box(p + 'Mei', n.mei, '例: 花子', 'given-name') + '</div></div>'
+    + (o.kana ? '<div class="nm2"><div><label for="' + p + 'KSei">せい' + (o.kanaOpt ? '<small>（任意）</small>' : '') + '</label>' + box(p + 'KSei', k.sei, 'やまだ') + '</div>'
+      + '<div><label for="' + p + 'KMei">めい' + (o.kanaOpt ? '<small>（任意）</small>' : '') + '</label>' + box(p + 'KMei', k.mei, 'はなこ') + '</div></div>' : '');
+}
+// 姓の欄に「山田 花子」と続けて入れた時は、空白のあとを名へ移す（名が空の時だけ）。Enter で改行させない（textarea）
+function ckNameBind(p){
+  [['Sei', 'Mei'], ['KSei', 'KMei']].forEach(function(x){
+    var a = $(p + x[0]), b = $(p + x[1]);
+    if(!a || !b) return;
+    var mv = function(){
+      var v = a.value, m = v.match(/^\s*(\S+)[\s　]+(\S[\s\S]*)$/);
+      if(m && !b.value.trim()){ a.value = m[1]; b.value = m[2].replace(/[\r\n]/g, '').trim(); }
+    };
+    a.addEventListener('blur', mv);
+    a.addEventListener('paste', function(){ setTimeout(mv, 0); });
+    [a, b].forEach(function(el){ if(el.tagName === 'TEXTAREA') el.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); el.blur(); } }); });
+  });
+}
+function ckNameVal(p){ var a = $(p + 'Sei'), b = $(p + 'Mei'); if(a && b && /[\s　]/.test(a.value.trim()) && !b.value.trim()){ var n = ckNameSplit(a.value); return ckNameJoin(n.sei, n.mei); } return ckNameJoin(a ? a.value : '', b ? b.value : ''); }
+function ckKanaVal(p){ var a = $(p + 'KSei'), b = $(p + 'KMei'); if(a && b && /[\s　]/.test(a.value.trim()) && !b.value.trim()){ var n = ckNameSplit(a.value); return ckNameJoin(n.sei, n.mei); } return ckNameJoin(a ? a.value : '', b ? b.value : ''); }
+// 保存の前の確かめ。姓が空＝止める。名が空＝確かめる（外国の方など1語の名前もあるため）。OK なら true
+function ckNameOk(p, say, empty){
+  var a = $(p + 'Sei'), b = $(p + 'Mei');
+  if(!a || !a.value.trim()){ say(empty || '姓を入れてください'); if(a) a.focus(); return false; }
+  if(!b.value.trim() && !/[\s　]/.test(a.value.trim())){
+    if(!window.confirm('「名」が空です。\nNAVIGATOR（MAP）では姓と名を分けて表示するので、分けて入れるのがおすすめです。\n\nこのまま「' + a.value.trim() + '」で登録しますか？')){ b.focus(); return false; }
+  }
+  return true;
 }
 function toast(msg){
   var t = $('toast'); t.textContent = msg; t.className = 'show';
@@ -3307,10 +3357,11 @@ if(gTrainerMode) document.documentElement.classList.add('trm');   // 🎓 研修
    checkin/index.html を変更したら APP_VER を上げ、CHANGELOG の先頭に
    ユーザー向けの変更点を追記する（CLAUDE.md の規約参照）。
    未読の更新があると📣の横に赤丸が付き、開くと既読になる */
-var APP_VER = 'v189';
+var APP_VER = 'v190';
 // 🙈 お知らせ（更新履歴）の表示を一時停止中（ネタバレ防止・オーナーの指示）。再開するときは false に
 var CHANGELOG_OFF = true;
 var CHANGELOG = [
+  { v: 'v190', d: '2026/12/02', items: ['👤 名前を「姓」と「名」に分けて入れるようにしました（研修生登録・名簿のメンバー追加・編集・ユーザーの編集・研修生にする・はじめての方の登録）。NAVIGATOR の MAP でも姓と名がきれいに分かれます', '⚙ 設定の体制チェックに「姓と名が分かれていない人」を追加：間に空白を入れて、まとめて直せます'] },
   { v: 'v189', d: '2026/12/01', items: ['💜 名簿の「ユーザー」の編集に、会員番号（コピーできる）を出しました', '💜 確認メンバーにチェックした人の会員証に、自動で「INVITATION」が出るようにしました（出るまで、開き直して10分ほど）'] },
   { v: 'v188', d: '2026/12/01', items: ['🎨 画面の絵文字を、すべて専用のアイコン（SVG）にしました。スマホの機種で絵柄が変わらず、文字の色に合わせてすっきり見えます。💜 Beauty のハートは、つやのある紫のハートで描き直しました'] },
   { v: 'v187', d: '2026/12/01', items: ['⚙ 設定の体制チェックに「OL 受付中」の行を追加：受け付けている人の会員証に「OLチェックアウトQRを出す」が出るかを確かめて、出ない人は自動で直し、結果をここに出します'] },
@@ -3736,7 +3787,7 @@ var GX_ROLES = [
   { k: 'tr', e: '🎓', name: '研修担当', view: 'vTrainer', master: '研修マスター', missions: [
     { id: 'tr1', t: '研修生を登録する', sub: '1分・その場でQRを渡す', steps: [
       { sel: '#trTabReg', click: true, t: '「＋登録」タブ', x: '<b>「＋登録」</b>を押してみて！新しい研修生を登録する画面だよ。' },
-      { sel: '#trName', pre: gxTrTab('trTabReg'), t: '名前を入れる', x: '研修生の<b>名前</b>を入れてね。ふりがなは分かれば入れておくと検索しやすいよ。' },
+      { sel: '#trNameBox', pre: gxTrTab('trTabReg'), t: '名前を入れる', x: '研修生の名前を<b>「姓」と「名」に分けて</b>入れてね（NAVIGATOR の MAP でもきれいに分かれるよ）。ふりがなは分かれば入れておくと検索しやすいよ。' },
       { sel: '#trRef', pre: gxTrTab('trTabReg'), t: '紹介者を入れる（必須）', x: '<b>紹介者</b>は必ず入れてね。あとで紹介者から研修生をさがせるよ。' },
       { sel: '#trUp', pre: gxTrTab('trTabReg'), t: 'UPルビーを選ぶ', x: 'UPルビーは<b>一覧から選ぶだけ</b>。打ち間違いの心配なし！' },
       { sel: '#trGo', pre: gxTrTab('trTabReg'), t: '登録してQRを渡す', x: '押すと番号が決まって<b>会員証のQRが出る</b>よ。本人のスマホで読み取ってもらえば完了！' }
@@ -9732,7 +9783,7 @@ function memberForm(m){
     '<h2>' + (isNew ? 'メンバー追加' : 'メンバー編集') + '</h2>'
     + '<label>番号（QRコード）' + (isNew && autoNo ? '<span style="font-weight:400;color:var(--sub);">　自動発番（変更可）</span>' : '') + '</label>'
     + '<input type="text" id="mfNo" ' + (isNew ? '' : 'disabled ') + 'value="' + esc(isNew ? (m.no || autoNo) : (m.no || '')) + '">'
-    + '<label>氏名</label><input type="text" id="mfName" value="' + esc(m.name || '') + '">'
+    + ckNameFields('mf', m.name || '', m.kana || '', { kana: true, kanaOpt: true })
     + '<label>系列</label><input type="text" id="mfGroup" list="dlGroups" value="' + esc(m.group || '') + '" placeholder="タップで既存の系列から選択・新規入力も可">'
     + '<datalist id="dlGroups">' + groupDatalist(gMembers) + '</datalist>'
     + '<label>性別</label><select id="mfSex">'
@@ -9758,7 +9809,6 @@ function memberForm(m){
       + ((m.grade || '') && GRADES.indexOf(m.grade) < 0
           ? '<option value="' + esc(m.grade) + '" selected>' + esc(m.grade) + '</option>' : '')
       + '</select>'
-    + '<label>かな（任意）</label><input type="text" id="mfKana" value="' + esc(m.kana || '') + '">'
     + '<label>紹介者（任意）</label><input type="text" id="mfRef" value="' + esc(m.referrer || '') + '">'
     + '<div class="chkrow" style="margin-top:10px;"><input type="checkbox" id="mfTrainee"' + (m.trainee ? ' checked' : '')
       + (!isNew && m.trainee && !trPromoteReady(m) ? ' disabled' : '') + '>'
@@ -9788,18 +9838,20 @@ function memberForm(m){
       $('dlGroups').innerHTML = groupDatalist(list);
     }).catch(function(){});
   };
+  ckNameBind('mf');
   $('mfSave').onclick = function(){
     var no = (isNew ? $('mfNo').value : m.no)
       .replace(/[Ａ-Ｚａ-ｚ０-９]/g, function(ch){ return String.fromCharCode(ch.charCodeAt(0) - 0xFEE0); })
       .toUpperCase().replace(/\s/g, '').trim();
-    var name = $('mfName').value.trim(), group = $('mfGroup').value.trim();
+    if(!ckNameOk('mf', toast)) return;
+    var name = ckNameVal('mf'), group = $('mfGroup').value.trim();
     if(!no || !name){ toast('番号と氏名は必須です'); return; }
     var targetUnion = isOwner() ? $('mfUnion').value : curUnion;
     var data = {
       no: no, union: targetUnion, name: name, group: group,
       sex: $('mfSex').value,
       grade: $('mfGrade').value,
-      kana: $('mfKana').value.trim(),
+      kana: ckKanaVal('mf'),
       referrer: $('mfRef').value.trim(),
       trainee: $('mfTrainee').checked,
       active: (m.active !== false), updatedAt: FV.serverTimestamp()
@@ -9979,8 +10031,7 @@ function ckUserToTrainee(u){
   modal('<h2>🎓 研修生にする</h2>'
     + '<p style="font-size:13.5px;margin:0 0 6px;">' + esc(u.name || '') + ' さんを、<b>' + esc(un) + '</b> の研修生として名簿に入れます。'
     + 'ユーザーの記録（来場 ' + (u.visits || 0) + '回・測定・お買い上げ）はそのまま残ります。</p>'
-    + '<label>氏名</label><input type="text" id="utName" value="' + esc(u.name || '') + '">'
-    + '<label>ふりがな <small style="font-weight:400;color:var(--sub);">（なくても可）</small></label><input type="text" id="utKana">'
+    + ckNameFields('ut', u.name || '', u.kana || '', { kana: true, kanaOpt: true })
     + '<label>紹介者</label><input type="text" id="utRef" value="' + esc(u.referrer || '') + '">'
     + '<label>UPルビー（系列）</label><select id="utUp">' + (def ? '' : '<option value="">選んでください</option>')
     + gs.map(function(g){ return '<option value="' + esc(g) + '"' + (g === def ? ' selected' : '') + '>' + esc(g) + '</option>'; }).join('') + '</select>'
@@ -9988,8 +10039,10 @@ function ckUserToTrainee(u){
     + '<input type="checkbox" id="utOk" style="width:auto;margin:3px 0 0;">本人に、研修生（ビジネスメンバー）になることの同意をもらいました</label>'
     + '<div class="btns"><button id="utCancel">キャンセル</button><button class="primary" id="utGo">研修生にする</button></div>');
   $('utCancel').onclick = closeModal;
+  ckNameBind('ut');
   $('utGo').onclick = function(){
-    var name = $('utName').value.trim(), refName = $('utRef').value.trim(), up = $('utUp').value;
+    if(!ckNameOk('ut', toast)) return;
+    var name = ckNameVal('ut'), refName = $('utRef').value.trim(), up = $('utUp').value;
     if(!$('utOk').checked){ toast('本人の同意を確かめてから、チェックを入れてください'); return; }
     if(!name){ toast('氏名を入れてください'); return; }
     if(!refName){ toast('紹介者を入れてください'); return; }
@@ -9998,7 +10051,7 @@ function ckUserToTrainee(u){
     fetchMembers(un, true).then(function(list){
       var no = nextMemberNo(list, un);
       if(!no) throw { code: 'nopre' };
-      var data = { no: no, union: un, name: name, group: up, kana: $('utKana').value.trim(), sex: '', referrer: refName,
+      var data = { no: no, union: un, name: name, group: up, kana: ckKanaVal('ut'), sex: '', referrer: refName,
         grade: '', active: true, trainee: true, trainings: {}, fromUser: u.uid,
         regBy: gUser.uid, regByName: (gProf && gProf.name) || '', createdAt: FV.serverTimestamp(), updatedAt: FV.serverTimestamp() };
       return db.collection('checkinMembers').doc(no).get().then(function(sn){
@@ -10046,7 +10099,7 @@ function ckUserBackToUser(u){
 }
 function ckUserEditModal(u){
   modal('<h2>ユーザーの編集</h2>'
-    + '<label>氏名</label><input type="text" id="ueName" value="' + esc(u.name || '') + '">'
+    + ckNameFields('ue', u.name || '', '', {})
     + '<label>紹介者</label><input type="text" id="ueRef" list="ueRefList" autocomplete="off" value="' + esc(u.referrer || '') + '">'
     + '<datalist id="ueRefList">' + gMembers.filter(function(m){ return !ckMemberOff(m) && m.name; })
         .map(function(m){ return '<option value="' + esc(m.name) + '"></option>'; }).join('') + '</datalist>'
@@ -10056,9 +10109,11 @@ function ckUserEditModal(u){
     + '<p style="font-size:12.5px;color:var(--sub);display:flex;gap:8px;align-items:center;flex-wrap:wrap;">会員番号 <b class="mono" id="ueNo" style="user-select:all;">' + esc(u.uid || '') + '</b><button type="button" id="ueNoCp" style="padding:4px 10px;">コピー</button></p>'
     + '<div class="btns"><button id="ueCancel">キャンセル</button><button class="primary" id="ueGo">保存</button></div>');
   $('ueCancel').onclick = closeModal;
+  ckNameBind('ue');
   $('ueNoCp').onclick = function(){ var t = u.uid || ''; try{ navigator.clipboard.writeText(t).then(function(){ toast('会員番号をコピーしました'); }, function(){ toast(t); }); }catch(e){ toast(t); } };
   $('ueGo').onclick = function(){
-    var nm = $('ueName').value.trim(), rf = $('ueRef').value.trim(), rno = '';
+    if(!ckNameOk('ue', toast)) return;
+    var nm = ckNameVal('ue'), rf = $('ueRef').value.trim(), rno = '';
     if(!nm){ toast('氏名を入れてください'); return; }
     gMembers.forEach(function(m){ if(!rno && m.name && m.name.replace(/[ 　]/g, '') === rf.replace(/[ 　]/g, '')) rno = m.no; });
     closeModal();
@@ -11428,6 +11483,7 @@ function stTop(){
   var inv = D.inv && (D.inv.list || []).length;
   var ck = function(ok, tx, go, act){ return '<div class="st-ck"><span class="ic ' + (ok ? 'ok">✓' : 'ng">!') + '</span><span>' + tx + '</span>' + (go ? '<button class="go" data-st="' + act + '">' + go + ' ›</button>' : '') + '</div>'; };
   var withRole = D.persons.filter(function(p){ return ST_ROLES.some(function(r){ return stHas(p, r.k); }); }).length;
+  var nosp = stNoSpace(D).length;   // 👤 v190
   $('setBody').innerHTML = '<h2 class="st-h">⚙ ユニオンの設定</h2><p class="st-lead">' + esc(un) + ' の体制と設定を、ここにまとめました。</p>'
     + '<div class="st-top"><div class="st-card"><h3>✅ 体制チェック</h3>'
     + ck(cnt('unionAdmins') > 0, 'ユニオン管理者 ' + cnt('unionAdmins') + '人', cnt('unionAdmins') ? '' : (isOwner() ? '指定する' : ''), 'f-ua')
@@ -11443,6 +11499,7 @@ function stTop(){
           ? '・会員証に QR が出ない人 ' + (D.olChk.nocard + D.olChk.err) + '人' + (D.olChk.nocard ? '（会員証が未発行 ' + D.olChk.nocard + '人）' : '')
           : '・全員の会員証に QR が出ます' + (D.olChk.fixed ? '（今 ' + D.olChk.fixed + '人を直しました）' : '')),
         '見る', 'f-ol') : '')
+    + (nosp ? ck(false, '姓と名が分かれていない人 ' + nosp + '人' + hq('氏名に空白が無い人です（例：山田花子）。NAVIGATOR の MAP に取り込むと、全部が「姓」になります。姓と名の間に空白を入れて直せます。'), canEditUnion(un) ? '直す' : '', 'namefix') : '')
     + (D.inv ? ck(!inv, '🧹 棚卸し ' + (inv || 0) + '人', inv ? '見る' : '', 'inv') : '')
     + '</div><div class="st-menus">'
     + '<button class="st-menu" data-st="people"><span class="e">👥</span><span><b>人と役割</b><small>役割がある人 ' + withRole + '人・受付管理者・リーダー・研修担当・徴収なし・OL 受付。グレード・タイトル・バッジもここから</small></span></button>'
@@ -11468,6 +11525,7 @@ function stAct(a){
   if(L1[a]){ asRoster(function(){ $(L1[a]).onclick(); }); return; }
   if(a === 'inv'){ asRoster(function(){ loadMembers(function(){ ckInvOpen(); }); }); return; }
   if(a === 'link'){ stLinkModal(); return; }
+  if(a === 'namefix'){ stNameFix(); return; }
   if(a === 'event'){
     modal('<h2>📜 イベントの決まり — ' + esc(un) + '</h2>'
       + '<button class="st-menu" id="stPl"><span class="e">📜</span><span><b>誓約書</b><small>オンライン受講の誓約書の記録（イベントの「📜 誓約書」と同じ）</small></span></button>'
@@ -11543,6 +11601,52 @@ function stTable(L){
         + ST_ROLES.map(function(r){ return '<td class="c">' + (stHas(p, r.k) ? '<span class="st-ok ' + r.k + '" title="' + esc(r.n) + '">✓</span>' : '<span class="st-no">－</span>') + '</td>'; }).join('')
         + '<td class="op"><button data-sp="' + D.persons.indexOf(p) + '">変える</button></td></tr>';
     }).join('') + '</tbody></table>';
+}
+// 👤 v190: 姓と名が分かれていない人（氏名に空白が無い・有効な人）。間に空白を入れて直す
+function stNoSpace(D){ return (D.members || []).filter(function(m){ return !ckMemberOff(m) && m.name && !/[\s　]/.test(String(m.name).trim()); }); }
+function stNameFix(){
+  var D = gSetData, L = stNoSpace(D);
+  if(!L.length){ toast('全員、姓と名が分かれています'); return; }
+  modal('<h2>姓と名を分ける — ' + esc(D.un) + '</h2>'
+    + '<p style="font-size:13px;margin:0 0 8px;">姓と名の<b>間に空白</b>を入れてください（例：山田花子 → 山田 花子）。空白を入れた人だけ保存します。'
+    + '<br><small style="color:var(--sub);">すでに NAVIGATOR の MAP にいる人は、MAP 側の姓・名は MAP で直してください。</small></p>'
+    + '<div id="nfList">' + L.map(function(m, i){
+        return '<div class="nf-row"><small>' + esc(m.no) + '</small><input type="text" data-nf="' + i + '" value="' + esc(m.name) + '" autocomplete="off"><span class="nf-pv" id="nfPv' + i + '"></span></div>';
+      }).join('') + '</div>'
+    + '<div class="btns"><button id="nfCancel">閉じる</button><button class="primary" id="nfGo">保存（<span id="nfN">0</span>人）</button></div>', true);
+  $('nfCancel').onclick = closeModal;
+  var ins = Array.prototype.slice.call(document.querySelectorAll('#nfList [data-nf]'));
+  var upd = function(){
+    var n = 0;
+    ins.forEach(function(el){
+      var i = +el.getAttribute('data-nf'), v = el.value, sp = ckNameSplit(v), ok = /[\s　]/.test(v.trim()) && sp.mei;
+      if(ok) n++;
+      $('nfPv' + i).textContent = ok ? '姓：' + sp.sei + '　名：' + sp.mei : '';
+    });
+    $('nfN').textContent = n;
+  };
+  ins.forEach(function(el){ el.oninput = upd; });
+  upd();
+  $('nfGo').onclick = function(){
+    var ch = [];
+    ins.forEach(function(el){ var m = L[+el.getAttribute('data-nf')], sp = ckNameSplit(el.value); if(/[\s　]/.test(el.value.trim()) && sp.mei) ch.push({ m: m, name: ckNameJoin(sp.sei, sp.mei) }); });
+    if(!ch.length){ toast('空白を入れた人がいません'); return; }
+    $('nfGo').disabled = true;
+    var ps = [];
+    for(var k = 0; k < ch.length; k += 200){
+      var b = db.batch();
+      ch.slice(k, k + 200).forEach(function(x){
+        b.set(db.collection('checkinMembers').doc(x.m.no), { name: x.name, updatedAt: FV.serverTimestamp() }, { merge: true });
+        if(x.m.cardToken) b.set(db.collection('cards').doc(x.m.cardToken), { name: x.name }, { merge: true });
+      });
+      ps.push(b.commit());
+    }
+    Promise.all(ps).then(function(){
+      ch.forEach(function(x){ x.m.name = x.name; (gMembers || []).forEach(function(g){ if(g.no === x.m.no) g.name = x.name; }); });
+      if(gMemCache[D.un]) delete gMemCache[D.un];
+      closeModal(); toast(ch.length + '人の名前を「姓 名」に直しました'); stRender();
+    }).catch(function(e){ $('nfGo').disabled = false; toast(permMsg(e, '保存できませんでした（ユニオン管理者・受付管理者のみ）')); });
+  };
 }
 function stMatch(p, f){
   if(f === 'all') return true;
@@ -12760,13 +12864,16 @@ function trTab(reg){
 $('trTabReg').onclick = function(){ trTab(true); };
 $('trTabList').onclick = function(){ trTab(false); trRenderList(); };
 // 氏名等はtextarea化しているため、Enterでの改行を抑止（値に改行が入らないように）
-['trName', 'trKana', 'trRef'].forEach(function(id){
+// 👤 v190: 姓・名・せい・めい
+$('trNameBox').innerHTML = ckNameFields('tr', '', '', { kana: true, ta: true, kanaOpt: true });
+ckNameBind('tr');
+['trRef'].forEach(function(id){
   var el = $(id);
   if(el) el.addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); el.blur(); } });
 });
 $('trGo').onclick = function(){
-  var name = $('trName').value.replace(/[\r\n]/g, '').trim();
-  if(!name){ toast('氏名を入力してください'); return; }
+  if(!ckNameOk('tr', toast)) return;
+  var name = ckNameVal('tr');
   if(!$('trRef').value.replace(/[\r\n]/g, '').trim()){ toast('紹介者を入力してください'); $('trRef').focus(); return; }
   var up = $('trUp').value;
   if(!up){ toast('UPルビーを選択してください'); return; }
@@ -12775,7 +12882,7 @@ $('trGo').onclick = function(){
   $('trGo').disabled = true;
   var data = {
     no: no, union: gUnion, name: name, group: up,
-    kana: $('trKana').value.trim(), sex: gTrSex,
+    kana: ckKanaVal('tr'), sex: gTrSex,
     referrer: $('trRef').value.replace(/[\r\n]/g, '').trim(),
     grade: '', active: true, trainee: true, trainings: {},
     regBy: gUser.uid, regByName: gProf.name || '',
@@ -12792,7 +12899,7 @@ $('trGo').onclick = function(){
       gTrMembers.push(data);
       gTrToday.unshift(data);
       gTrLast = data;
-      $('trName').value = ''; $('trKana').value = ''; $('trRef').value = '';
+      ['trSei', 'trMei', 'trKSei', 'trKMei', 'trRef'].forEach(function(id){ $(id).value = ''; });
       $('trNoPrev').textContent = nextMemberNo(gTrMembers, gUnion) || '—';
       trRenderToday();
       trShowQr(data);
@@ -12814,7 +12921,7 @@ function trShowQr(m){
 $('tqDone').onclick = function(){
   $('trQrView').classList.add('hide');
   $('trMain').classList.remove('hide');
-  var n = $('trName'); if(n) try{ n.focus(); }catch(e){}
+  var n = $('trSei'); if(n) try{ n.focus(); }catch(e){}
 };
 $('tqShare').onclick = function(){
   var m = gTrLast;
@@ -16342,8 +16449,7 @@ function ckJoinForm(box, j, ev){
     + '<h1>' + (isFr ? esc(j.invName || '') + ' さんからの招待' : 'はじめての方の登録') + '</h1>'
     + '<p class="s">' + esc(j.union || '') + (ev ? ' ・ ' + ckEvDayLabel(ev) : '') + (isRef ? '<br>紹介：<b>' + esc(j.refName || '') + '</b> さん' : '') + '</p>'
     + (isFr ? '<p class="jn-note" style="margin-top:-8px;">次のDAYの日時と場所は、招待してくれた人に聞いてください。</p>' : '')
-    + '<label for="jnName">お名前</label><input type="text" id="jnName" maxlength="40" autocomplete="name" placeholder="例: 山田 花子">'
-    + '<label for="jnKana">ふりがな（なくてもOK）</label><input type="text" id="jnKana" maxlength="40" autocomplete="off" placeholder="例: やまだ はなこ">'
+    + ckNameFields('jn', '', '', { kana: true, kanaOpt: true })
     + (isRef ? '' : '<label for="jnRef">紹介者（あなたを誘ってくれた人）</label><input type="text" id="jnRef" maxlength="40" autocomplete="off" placeholder="例: 山田 太郎">'
         + '<p class="jn-note" style="margin-top:4px;">分からない時は、空けたままで大丈夫です。受付で伝えてください。</p>')
     + '<label class="jn-ok" for="jnOk"><input type="checkbox" id="jnOk"><span><a href="../privacy/" target="_blank" rel="noopener">プライバシーポリシー</a>に同意する</span></label>'
@@ -16352,8 +16458,10 @@ function ckJoinForm(box, j, ev){
     + '<p class="jn-note" id="jnHow">お名前は、受付でスタッフが確かめます。電話番号やメールアドレスは聞きません。登録すると「受付票」が出るので、受付で見せてください。</p>'
     + '</div>';
   ckInstantOn().then(function(on){ if(on && $('jnHow')) $('jnHow').textContent = '電話番号やメールアドレスは聞きません。登録すると、すぐにあなたのカードが使えます。'; });
+  ckNameBind('jn');
   $('jnGo').onclick = function(){
-    var name = $('jnName').value.replace(/\s+/g, ' ').trim(), kana = $('jnKana').value.replace(/\s+/g, ' ').trim();
+    if(!ckNameOk('jn', function(t){ $('jnErr').textContent = t; }, 'お名前を入れてください（姓）')) return;
+    var name = ckNameVal('jn'), kana = ckKanaVal('jn');
     var ref = isRef ? (j.refName || '') : $('jnRef').value.replace(/\s+/g, ' ').trim();
     $('jnErr').textContent = '';
     if(!name){ $('jnErr').textContent = 'お名前を入れてください'; return; }

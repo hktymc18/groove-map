@@ -22,9 +22,9 @@ const TODAY = ymd(new Date());
     if (!dark) {
       await ev(`document.getElementById('jnGo').click()`); await wt(200);
       c('名前がないと申し込めない', /お名前を入れて/.test(await ev(`document.getElementById('jnErr').textContent`)));
-      await ev(`(function(){ document.getElementById('jnName').value='見本  みどり'; document.getElementById('jnGo').click(); })()`); await wt(200);
+      await ev(`(function(){ document.getElementById('jnSei').value='見本  みどり'; document.getElementById('jnGo').click(); })()`); await wt(200);
       c('同意がないと申し込めない', /同意/.test(await ev(`document.getElementById('jnErr').textContent`)));
-      await ev(`(function(){ document.getElementById('jnKana').value='みほん みどり'; document.getElementById('jnOk').checked=true; document.getElementById('jnGo').click(); })()`); await wt(500);
+      await ev(`(function(){ document.getElementById('jnKSei').value='みほん みどり'; document.getElementById('jnOk').checked=true; document.getElementById('jnGo').click(); })()`); await wt(500);
       appId = await ev(`(location.hash.match(/ua=([a-z0-9]{24})/)||[])[1]||''`);
       app = JSON.parse(await ev(`JSON.stringify(window.__FBDATA['ckApply/${appId}']||null)`) || 'null');
       c('申し込むと受付票のページになる（キー24文字）', /^[a-z0-9]{24}$/.test(appId), await ev('location.hash'));
@@ -41,9 +41,9 @@ const TODAY = ymd(new Date());
       await page.goto('https://hktymc18.github.io/groove-map/checkin/index.html#uj=' + RK); await page.reload(); await wt(1500);
       c('入口を開き直すと同じ受付票', (await ev(`document.getElementById('jnQr') && document.getElementById('jnQr').getAttribute('data-qr')`)) === 'ua:' + appId);
       await ev(`document.getElementById('jnOther').click()`); await wt(500);
-      c('「別の人が、このスマホで登録する」で申し込みページに戻る', !!(await ev(`!!document.getElementById('jnName')`)) && /uj=r_a/.test(await ev('location.hash')));
+      c('「別の人が、このスマホで登録する」で申し込みページに戻る', !!(await ev(`!!document.getElementById('jnSei')`)) && /uj=r_a/.test(await ev('location.hash')));
     } else {
-      await ev(`(function(){ document.getElementById('jnName').value='見本 みどり'; document.getElementById('jnOk').checked=true; document.getElementById('jnGo').click(); })()`); await wt(500);
+      await ev(`(function(){ document.getElementById('jnSei').value='見本 みどり'; document.getElementById('jnOk').checked=true; document.getElementById('jnGo').click(); })()`); await wt(500);
       await page.screenshot({ path: OUT + '/ckap126_ticket_d.png', fullPage: true });
     }
     c('エラーなし（申し込み）' + (dark ? '（ダーク）' : ''), !errs.length, errs.join('/'));
@@ -53,7 +53,7 @@ const TODAY = ymd(new Date());
   {
     const o = await P.open(b, { hash: '#uj=v_evA', data: { 'ckJoin/v_evA': { kind: 'venue', union: 'ANTARES', evId: 'evA' }, 'checkinEvents/evA': { date: TODAY, name: '12月のDAY', unions: ['ANTARES'] } } });
     const tv = await o.ev(`document.getElementById('joinBox').innerText`);
-    c('（v185）会場のQRは、今日のイベントでも使えない（紹介者にもらう案内）', /このQRは使えなくなりました/.test(tv) && /紹介してくれた人に/.test(tv) && !(await o.ev(`!!document.getElementById('jnName')`)), tv);
+    c('（v185）会場のQRは、今日のイベントでも使えない（紹介者にもらう案内）', /このQRは使えなくなりました/.test(tv) && /紹介してくれた人に/.test(tv) && !(await o.ev(`!!document.getElementById('jnSei')`)), tv);
     await o.ctx.close();
     const o2 = await P.open(b, { hash: '#uj=v_nope', data: {} });
     c('ない入口は「このQRは使えません」', /このQRは使えません/.test(await o2.ev(`document.getElementById('joinBox').innerText`)));
@@ -136,7 +136,7 @@ const TODAY = ymd(new Date());
     const o = await P.open(b, { hash: '#uj=' + k, data: { ['ckJoin/' + k]: j } });
     const t = await o.ev(`document.getElementById('joinBox').innerText`);
     c('紹介者のQRの申し込みページ：紹介者が出て、紹介者の欄はない', /紹介：架空 太郎 さん/.test(t) && !(await o.ev(`!!document.getElementById('jnRef')`)), t);
-    await o.ev(`(function(){ document.getElementById('jnName').value='見本 さくら'; document.getElementById('jnOk').checked=true; document.getElementById('jnGo').click(); })()`); await o.wt(500);
+    await o.ev(`(function(){ document.getElementById('jnSei').value='見本 さくら'; document.getElementById('jnOk').checked=true; document.getElementById('jnGo').click(); })()`); await o.wt(500);
     const id2 = await o.ev(`(location.hash.match(/ua=([a-z0-9]{24})/)||[])[1]||''`);
     const a2 = JSON.parse(await o.ev(`JSON.stringify(window.__FBDATA['ckApply/${id2}']||null)`));
     c('紹介者のQRからの申し込み：紹介者の番号と名前が入る・イベントなし', a2 && a2.refNo === 'ZZ0001' && a2.refName === '架空 太郎' && a2.evId === '' && a2.join === k, JSON.stringify(a2));
