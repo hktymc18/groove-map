@@ -3374,10 +3374,11 @@ if(gTrainerMode) document.documentElement.classList.add('trm');   // 🎓 研修
    checkin/index.html を変更したら APP_VER を上げ、CHANGELOG の先頭に
    ユーザー向けの変更点を追記する（CLAUDE.md の規約参照）。
    未読の更新があると📣の横に赤丸が付き、開くと既読になる */
-var APP_VER = 'v191';
+var APP_VER = 'v192';
 // 🙈 お知らせ（更新履歴）の表示を一時停止中（ネタバレ防止・オーナーの指示）。再開するときは false に
 var CHANGELOG_OFF = true;
 var CHANGELOG = [
+  { v: 'v192', d: '2026/12/03', items: ['🔗「⚙ 設定 › 連携」の NAVIGATOR のアカウントを「紐付いている」「名前だけ同じ（まだ紐付いていない）」「アカウントがない」の3つに分けました。今までは、名前が同じアカウントがあるだけの人も「つながっている」に数えていました', '名前だけ同じ人は、この画面でチェックして、まとめて紐付けられます（ユニオン管理者・受付管理者）'] },
   { v: 'v191', d: '2026/12/03', items: ['📊 稼働のお知らせ：「⚙ 設定」で、送る人（ユニオン管理者・リーダー・受付管理者）と系列を選ぶと、その日のイベントの受付を全部終了した時に、その人のスマホ（NAVIGATOR の通知）へ「来た人・来ていない人」が届きます。通知を押すと、その日の稼働が見られます', '「⚙ 設定 › 📊 稼働のお知らせ › 今日の稼働を見る」で、受付中でも今の状況が見られます'] },
   { v: 'v190', d: '2026/12/02', items: ['👤 名前を「姓」と「名」に分けて入れるようにしました（研修生登録・名簿のメンバー追加・編集・ユーザーの編集・研修生にする・はじめての方の登録）。NAVIGATOR の MAP でも姓と名がきれいに分かれます', '⚙ 設定の体制チェックに「姓と名が分かれていない人」を追加：間に空白を入れて、まとめて直せます'] },
   { v: 'v189', d: '2026/12/01', items: ['💜 名簿の「ユーザー」の編集に、会員番号（コピーできる）を出しました', '💜 確認メンバーにチェックした人の会員証に、自動で「INVITATION」が出るようにしました（出るまで、開き直して10分ほど）'] },
@@ -11449,10 +11450,10 @@ function stLoad(){
     var persons = [];
     members.forEach(function(m){
       if(ckMemberOff(m)) return;
-      var u = byNo[m.no] || null;
-      if(!u){ var c = (byName[groupKey(m.name)] || []).filter(function(x){ return !x.ckNo && !used[x.uid]; }); if(c.length === 1) u = c[0]; }
+      var u = byNo[m.no] || null, nameOnly = false;
+      if(!u){ var c = (byName[groupKey(m.name)] || []).filter(function(x){ return !x.ckNo && !used[x.uid]; }); if(c.length === 1){ u = c[0]; nameOnly = true; } }
       if(u) used[u.uid] = 1;
-      persons.push({ m: m, u: u });
+      persons.push({ m: m, u: u, nameOnly: nameOnly });   // 🔗 v192: nameOnly＝名前が同じだけで、まだ番号で紐付いていない
     });
     users.forEach(function(u){ if(!used[u.uid]) persons.push({ m: null, u: u }); });
     // ほかのユニオンから任命されている人（兼務）もアカウントだけの行に
@@ -11499,6 +11500,7 @@ function stTop(){
   var cnt = function(k){ return (ud[k] || []).length; };
   var active = D.members.filter(function(m){ return !ckMemberOff(m); });
   var unlinked = D.persons.filter(function(p){ return p.m && !p.u; }).length;
+  var nameOnly = D.persons.filter(function(p){ return p.m && p.nameOnly; }).length;   // 🔗 v192
   var inv = D.inv && (D.inv.list || []).length;
   var ck = function(ok, tx, go, act){ return '<div class="st-ck"><span class="ic ' + (ok ? 'ok">✓' : 'ng">!') + '</span><span>' + tx + '</span>' + (go ? '<button class="go" data-st="' + act + '">' + go + ' ›</button>' : '') + '</div>'; };
   var withRole = D.persons.filter(function(p){ return ST_ROLES.some(function(r){ return stHas(p, r.k); }); }).length;
@@ -11513,7 +11515,9 @@ function stTop(){
     + ck(!!ud.payLink, 'PayPay の受け取りリンク ' + (ud.payLink ? '設定済み' : '未設定'), ud.payLink ? '' : '設定する', 'base')
     + ck(!!(ud.area && ud.noPrefix), '地域 ' + esc(ud.area || '未設定') + '・番号 ' + esc(ud.noPrefix ? ud.noPrefix + '0001〜' : '未設定'), (ud.area && ud.noPrefix) ? '' : '設定する', 'base')
     + ck(!!ud.issuer, '電子領収書の発行者 ' + esc(ud.issuer || '未設定（領収書は出ません）'), ud.issuer ? '' : '設定する', 'base')
-    + ck(!unlinked, 'NAVIGATOR と紐付いていない人 ' + unlinked + '人' + hq('名簿の人と NAVIGATOR のアカウントがつながっていない人です（同じ名前のアカウントも無い人）。アカウントが無いと、受付管理者・研修担当などの役割は付けられません。紐付けは NAVIGATOR の「アカウント管理」で、ユニオン管理者・オーナーが行います。'), unlinked ? '見る' : '', 'f-na')
+    + ck(!(unlinked + nameOnly), 'NAVIGATOR と紐付いていない人 ' + (unlinked + nameOnly) + '人' + (nameOnly ? '（名前だけ同じ ' + nameOnly + '人・アカウントなし ' + unlinked + '人）' : '')
+        + hq('名簿の人と NAVIGATOR のアカウントが、名簿の番号でつながっていない人です。「名前だけ同じ」の人は、アカウントはあるけれどまだ紐付いていません（カードコレクション・受付で無効にした時の停止が効きません）。「⚙ 設定 › 🔗 連携」から、まとめて紐付けられます。'),
+        (unlinked + nameOnly) ? '見る' : '', nameOnly ? 'link' : 'f-na')
     + (D.olChk && D.olChk.on ? ck(!(D.olChk.nocard || D.olChk.err), 'OL 受付中 ' + D.olChk.on + '人'
         + (!D.olChk.checked ? '' : (D.olChk.nocard || D.olChk.err)
           ? '・会員証に QR が出ない人 ' + (D.olChk.nocard + D.olChk.err) + '人' + (D.olChk.nocard ? '（会員証が未発行 ' + D.olChk.nocard + '人）' : '')
@@ -11572,16 +11576,41 @@ function stAct(a){
 function stBind(el){ Array.prototype.forEach.call(el.querySelectorAll('[data-st]'), function(b){ b.onclick = function(){ stAct(b.getAttribute('data-st')); }; }); }
 function stLinkModal(){
   var D = gSetData, un = D.un;
-  var linked = D.persons.filter(function(p){ return p.m && p.u; }).length, un2 = D.persons.filter(function(p){ return p.m && !p.u; });
+  // 🔗 v192: 「紐付いている（番号）」「名前だけ同じ（まだ紐付いていない）」「アカウントなし」の3つに分ける。名前だけ同じ人は、ここでまとめて紐付けられる
+  var linked = D.persons.filter(function(p){ return p.m && p.u && !p.nameOnly; }).length, un2 = D.persons.filter(function(p){ return p.m && !p.u; });
+  var nm = D.persons.filter(function(p){ return p.m && p.u && p.nameOnly; });
+  var can = canEditUnion(un);
   var also = D.members.filter(function(m){ return !ckMemberOff(m) && (m.alsoUnions || []).length; });
   modal('<h2>🔗 連携 — ' + esc(un) + '</h2>'
-    + '<div class="st-card"><h3>NAVIGATOR のアカウント</h3><p style="margin:0;font-size:14px;">つながっている人 <b>' + linked + '人</b>・つながっていない人 <b>' + un2.length + '人</b></p>'
-    + '<p style="font-size:12.5px;color:var(--sub);margin:6px 0 0;">紐付けは NAVIGATOR の「アカウント管理」で、名簿の番号を選びます（ユニオン管理者・オーナー）。紐付けると、受付で「無効」にした時に NAVIGATOR も止まり、研修の受講記録が MAP に入ります。</p>'
-    + (un2.length ? '<details style="margin-top:6px;"><summary style="font-size:13px;cursor:pointer;">つながっていない人を見る</summary><p style="font-size:13px;margin:6px 0 0;">' + un2.map(function(p){ return esc(p.m.name || p.m.no); }).join('・') + '</p></details>' : '') + '</div>'
+    + '<div class="st-card"><h3>NAVIGATOR のアカウント</h3><p style="margin:0;font-size:14px;line-height:1.8;">✅ 紐付いている人 <b>' + linked + '人</b><br>⚠️ 名前だけ同じ（まだ紐付いていない）<b>' + nm.length + '人</b><br>❌ アカウントがない人 <b>' + un2.length + '人</b></p>'
+    + '<p style="font-size:12.5px;color:var(--sub);margin:6px 0 0;">紐付けると、カードコレクションが使え、受付で「無効」にした時に NAVIGATOR も止まり、研修の受講記録が MAP に入ります。名前が少しちがう人や、同じ名前が2人以上いる人は、NAVIGATOR の「アカウント管理」で1人ずつ選びます。</p>'
+    + (nm.length ? '<div id="stNm" style="margin-top:10px;border-top:1px solid var(--line,#ddd);padding-top:8px;"><p style="font-size:13px;margin:0 0 6px;"><b>⚠️ 名前だけ同じ人</b>' + (can ? '（チェックした人を、名簿の番号と紐付けます）' : '') + '</p>'
+        + nm.map(function(p, i){ return '<label style="display:flex;align-items:center;gap:8px;font-size:13px;padding:4px 0;">' + (can ? '<input type="checkbox" class="stNmC" data-i="' + i + '" checked>' : '') + '<span style="flex:1;">' + esc(p.m.name || '') + ' <small style="color:var(--sub);">' + esc(p.m.no) + '</small></span><small style="color:var(--sub);">アカウント：' + esc(p.u.name || '') + '</small></label>'; }).join('')
+        + (can ? '<button id="stNmGo" class="primary" style="width:100%;margin-top:8px;">チェックした ' + nm.length + '人を紐付ける</button>' : '<p style="font-size:12.5px;color:var(--sub);margin:6px 0 0;">紐付けられるのは、ユニオン管理者・受付管理者です。</p>') + '</div>' : '')
+    + (un2.length ? '<details style="margin-top:6px;"><summary style="font-size:13px;cursor:pointer;">アカウントがない人を見る</summary><p style="font-size:13px;margin:6px 0 0;">' + un2.map(function(p){ return esc(p.m.name || p.m.no); }).join('・') + '</p></details>' : '') + '</div>'
     + '<div class="st-card"><h3>MAP で連携するユニオン</h3><p style="margin:0;font-size:14px;">設定している人 <b>' + also.length + '人</b></p><p style="font-size:12.5px;color:var(--sub);margin:6px 0 0;">ほかの地域のユニオンのチームで活動している人は、名簿の「編集」で設定します。</p></div>'
     + '<div class="st-card"><h3>ATTACK LIST</h3><p style="font-size:12.5px;color:var(--sub);margin:0;">アカウント・ユニオンは NAVIGATOR と同じです。ATTACK LIST の「リーダーの指定」「シートのフォーマット」は ATTACK LIST の設定から（ユニオン管理者）。</p></div>'
     + '<div class="btns"><button id="stLkClose">閉じる</button></div>');
   $('stLkClose').onclick = closeModal;
+  if(!nm.length || !can) return;
+  var picked = function(){ return Array.prototype.filter.call(document.querySelectorAll('.stNmC'), function(x){ return x.checked; }).map(function(x){ return nm[+x.getAttribute('data-i')]; }); };
+  Array.prototype.forEach.call(document.querySelectorAll('.stNmC'), function(x){ x.onchange = function(){ var n = picked().length; $('stNmGo').textContent = 'チェックした ' + n + '人を紐付ける'; $('stNmGo').disabled = !n; }; });
+  $('stNmGo').onclick = function(){ stLinkBulk(picked()); };
+}
+// 🔗 v192: 名前だけ同じ人を、まとめて名簿の番号と紐付ける（ルール ckLinkByCk：まだ紐付いていないアカウント・同じユニオン・受付の管理者）
+function stLinkBulk(L){
+  if(!L.length) return;
+  if(!confirm(L.length + '人の NAVIGATOR のアカウントを、受付の名簿と紐付けますか？\n（紐付けた人を受付で「無効」にすると、NAVIGATOR も使えなくなります）')) return;
+  var btn = $('stNmGo'); if(btn){ btn.disabled = true; btn.textContent = '紐付けています…'; }
+  var at = new Date().toISOString(), ok = 0, ng = [];
+  Promise.all(L.map(function(p){
+    return db.collection('users').doc(p.u.uid).update({ ckNo: String(p.m.no), ckSetBy: gUser.uid, ckSetAt: at })
+      .then(function(){ ok++; p.u.ckNo = String(p.m.no); p.nameOnly = false; })
+      .catch(function(){ ng.push(p.m.name || p.m.no); });
+  })).then(function(){
+    toast(ok + '人を紐付けました' + (ng.length ? '（できなかった人 ' + ng.length + '人：' + ng.join('・') + '。NAVIGATOR のアカウント管理で紐付けてください）' : ''));
+    closeModal(); stRender();
+  });
 }
 // 👥 人と役割
 function stPeople(){
