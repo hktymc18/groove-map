@@ -1,5 +1,5 @@
 // v512: アプリ本体（index.htmlから分離。ブラウザがコンパイル結果を保存でき、2回目以降の起動が速くなる）
-var APP_JS_VERSION = 'v935';
+var APP_JS_VERSION = 'v936';
 // index.htmlとapp.jsの版ズレ検知：アップロード途中や古いキャッシュで組み合わせが食い違ったら
 // app.jsのキャッシュを捨てて1回だけ読み直す。それでも合わなければ案内を出して起動を止める（壊れた組み合わせで保存させない）
 (function() {
@@ -5407,7 +5407,7 @@ function _evMarkIc(e) {
 
 // ── INIT ──
 function init() {
-  var DATA_VERSION = 'v935';
+  var DATA_VERSION = 'v936';
   populateUnionSelects(); // 登録フォームのユニオン選択肢を流し込む
   _unionCfgLoad(); // v838: オーナーが設定したユニオンとUPBD
   // localStorageを完全クリア（旧キャッシュ対策）
@@ -7588,6 +7588,7 @@ function gameRankPaint() {
 }
 // ── お知らせ（リリースノート）：新バージョンを出したらここに追記 ──
 var RELEASE_NOTES = [
+  { v:'v936', d:'2026-12-03', items:['月のカレンダーで、祝日をはさむ2日以上の予定（帯）が、祝日の日だけ1段下がって段差になっていたのを直しました。同じ週の中では帯がまっすぐつながります'] },
   { v:'v935', d:'2026-12-02', items:['パソコンのMAP（ツリー）に「段：1段まで・2段まで…・全段」のタブを付けました。何段目まで出すかを選べます（スマホの「全段・2段 ▾」と同じ）'] },
   { v:'v934', d:'2026-12-01', items:['ユニオン管理者を兼務している人は、どのユニオンの予定をカレンダーに出すか選べるようになりました（予定 → ユニオン予定 →「表示するユニオン」）','出さないにしたユニオンの予定は、読み込みもしません'] },
   { v:'v933', d:'2026-12-01', items:['予定・ToDoの件名に絵文字を入れられるようにしました（前は入れても表示で消えて空白になっていました）','カレンダー（月・週・日）・予定の詳細・ホームの今日の予定・ToDoの一覧などで、入れた絵文字がそのまま出ます'] },
@@ -37306,6 +37307,23 @@ function renderCalendar() {
   var cur = new Date(rs.getTime());
   for (var w = 0; w < _calRangeWeeks; w++) {
     html += '<div class="ev-wkrow"' + (_hMode ? ' style="height:' + (100 / _calRangeWeeks) + '%"' : '') + '>';
+    // v936: 連日の帯は、週の中で同じ段に置く（前は日ごとに段を決めていたため、祝日の名前がある日だけ1段下がって段差ができた）。
+    //   帯がかかる日に祝日があれば、その帯は祝日の行の下から。帯どうしは同じ段に重ねない
+    var _wkSpanRow = {};
+    (function(ws) {
+      var used = [], items = {}, order = [];
+      for (var wi = 0; wi < 7; wi++) {
+        used.push({});
+        var dsW = evYmd(ws); if (jpHoliday(dsW)) used[wi][0] = 1;
+        (byDate[dsW] || []).forEach(function(x) { if (!x.span) return; var k = x.ev.id; if (!items[k]) { items[k] = { days: [], key: (x.ev.date || '') + '|' + k }; order.push(k); } items[k].days.push(wi); });
+        ws.setDate(ws.getDate() + 1);
+      }
+      order.sort(function(a, b) { var ka = items[a].key, kb = items[b].key; return ka < kb ? -1 : (ka > kb ? 1 : 0); }); // 下の並べ方と同じ（開始日＋ID）
+      order.forEach(function(k) {
+        var ds9 = items[k].days;
+        for (var r = 0; r < _slotN; r++) { if (ds9.every(function(di) { return !used[di][r]; })) { _wkSpanRow[k] = r; ds9.forEach(function(di) { used[di][r] = 1; }); return; } }
+      });
+    })(new Date(cur.getTime()));
     for (var i = 0; i < 7; i++) {
       var ds = evYmd(cur);
       var d = cur.getDate();
@@ -37338,8 +37356,17 @@ function renderCalendar() {
       var lastTimed = -1; // v396: 直前に置いた時刻付き予定の最下段（時系列の逆転防止）
       var topFill = 0; // 祝日・帯・終日・時刻なしは上から詰める
       if (hol) { slots[0] = '<div class="ev-bar ev-hol">' + evEsc(hol) + '</div>'; topFill = 1; }
+      // v936: 連日の帯は週で決めた段へ先に置く
+      for (var bj = 0; bj < dayList.length; bj++) {
+        var wS = dayList[bj]; if (!wS.span) continue;
+        var rS = _wkSpanRow[wS.ev.id];
+        if (rS === undefined || slots[rS]) { wS._noRow = 1; continue; } // 段が足りない時は今まで通り下の処理で
+        slots[rS] = evBarHtml(wS.ev, wS.span, (wS.span === 'm' || wS.span === 'e') && i === 0, false);
+        wS._placed = 1; if (rS + 1 > topFill) topFill = rS + 1;
+      }
       for (var bi = 0; bi < dayList.length; bi++) {
         var w2 = dayList[bi];
+        if (w2._placed) continue; // v936: 帯は置いた
         var want;
         if (w2.span || !w2.ev.time) {
           want = topFill;
