@@ -1,5 +1,5 @@
 // v512: アプリ本体（index.htmlから分離。ブラウザがコンパイル結果を保存でき、2回目以降の起動が速くなる）
-var APP_JS_VERSION = 'v936';
+var APP_JS_VERSION = 'v937';
 // index.htmlとapp.jsの版ズレ検知：アップロード途中や古いキャッシュで組み合わせが食い違ったら
 // app.jsのキャッシュを捨てて1回だけ読み直す。それでも合わなければ案内を出して起動を止める（壊れた組み合わせで保存させない）
 (function() {
@@ -5407,7 +5407,7 @@ function _evMarkIc(e) {
 
 // ── INIT ──
 function init() {
-  var DATA_VERSION = 'v936';
+  var DATA_VERSION = 'v937';
   populateUnionSelects(); // 登録フォームのユニオン選択肢を流し込む
   _unionCfgLoad(); // v838: オーナーが設定したユニオンとUPBD
   // localStorageを完全クリア（旧キャッシュ対策）
@@ -7588,6 +7588,7 @@ function gameRankPaint() {
 }
 // ── お知らせ（リリースノート）：新バージョンを出したらここに追記 ──
 var RELEASE_NOTES = [
+  { v:'v937', d:'2026-12-03', items:['カードコレクションで「受付の名簿と紐付いていません」と出た時、ユニオン管理者には「アカウント管理を開く」ボタンを出すようにしました（自分の行の「🎫 受付の名簿と紐付ける」から自分で紐付けられます）'] },
   { v:'v936', d:'2026-12-03', items:['月のカレンダーで、祝日をはさむ2日以上の予定（帯）が、祝日の日だけ1段下がって段差になっていたのを直しました。同じ週の中では帯がまっすぐつながります'] },
   { v:'v935', d:'2026-12-02', items:['パソコンのMAP（ツリー）に「段：1段まで・2段まで…・全段」のタブを付けました。何段目まで出すかを選べます（スマホの「全段・2段 ▾」と同じ）'] },
   { v:'v934', d:'2026-12-01', items:['ユニオン管理者を兼務している人は、どのユニオンの予定をカレンダーに出すか選べるようになりました（予定 → ユニオン予定 →「表示するユニオン」）','出さないにしたユニオンの予定は、読み込みもしません'] },
@@ -17079,8 +17080,9 @@ function cardColOpen(get) {
   document.body.appendChild(ov);
 }
 // v877: 紐付いていない人への案内（オーナーは自分でアカウント管理から紐付けられる）
+// v937: ユニオン管理者（兼務も）も自分の行から紐付けられる（ルールも管理者は同じユニオンの人＝自分も可）
 function _cardColGuide() {
-  var own = _ckIsOwner();
+  var own = _ckIsOwner() || (typeof _canAdmPanel === 'function' && _canAdmPanel());
   return '<div id="cardColGuide" style="flex:1;overflow:auto;padding:28px 20px;text-align:center;color:var(--text)">'
     + '<div style="font-size:48px;margin-bottom:8px">🃏</div>'
     + '<p style="font-size:15px;line-height:1.7;margin:0 0 10px">特別なカードのAさんのアウトラインを受けて、<br>OLチェックアウトするとカードが集まります。</p>'
@@ -17089,7 +17091,6 @@ function _cardColGuide() {
     + '<br><small>紐付けると、これまでに受けたOLのカードと履歴も出ます。</small></p>'
     + (own && typeof openAdminPanel === 'function' ? '<button class="adm-btn" style="padding:10px 18px;font-size:14px" onclick="cardColClose();openAdminPanel()">アカウント管理を開く</button>' : '')
     + '</div>';
-  document.body.appendChild(ov);
 }
 function cardColClose() {
   var ov = document.getElementById('cardColOv'); if (ov) ov.remove();
