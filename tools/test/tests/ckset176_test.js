@@ -31,7 +31,7 @@ const st = (ev, p) => ev(`JSON.parse(JSON.stringify(window.__FBDATA[${JSON.strin
     await ev(`(function(){ var s=document.getElementById('setUnionSel'); s.value='GRANT'; s.dispatchEvent(new Event('change')); })()`); await wt(900);
     const t = await ev(`document.getElementById('setBody').innerText`);
     c('体制チェック：人数と未設定', /ユニオン管理者 1人/.test(t) && /受付管理者 1人/.test(t) && /リーダー 1人/.test(t) && /研修生登録の担当 0人/.test(t) && /PayPay の受け取りリンク 未設定/.test(t) && /地域 福岡・番号 GR0001〜/.test(t), t.slice(0, 400));
-    c('アカウントの無い人（紐付いていない人）を数える', /紐付いていない人 1人/.test(t), t);
+    c('紐付いていない人を数える（v192：名前だけ同じ人も・アカウントなしと分けて）', /紐付いていない人 4人（名前だけ同じ 3人・アカウントなし 1人）/.test(t), t);
     c('メニュー：人と役割・ユニオンの基本・受付の金額・連携・イベントの決まり・オーナーだけ', ['人と役割', 'ユニオンの基本', '受付の金額', '連携', 'イベントの決まり', 'オーナーだけ'].every(k => t.indexOf(k) >= 0));
     await page.screenshot({ path: OUT + '/ckset176_top.png', fullPage: true });
     // 人と役割
