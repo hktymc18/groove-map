@@ -707,8 +707,9 @@ service cloud.firestore {
         // 🎓 v25: 研修生登録の担当（trainers）の任命・解除もユニオン管理者（コア管理者）だけ。受付管理者は不可
         // 🙈 v29: 受付の金額を統括だけに見せる設定（hideMoney）もユニオン管理者だけ
         // 💜 受付v139: DAYスタッフ（dayStaff）の任命・解除はオーナーとユニオン管理者だけ。受付管理者は不可
+        // 📊 受付v191: 稼働のお知らせの送り先（kadouNotify）もオーナーとユニオン管理者だけ
         || (isCkAdmin(un)
-            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['admins', 'coreAdmins', 'trainers', 'hideMoney', 'leaders', 'unionAdmins', 'ckMig33', 'dayStaff', 'hostFollow']));
+            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['admins', 'coreAdmins', 'trainers', 'hideMoney', 'leaders', 'unionAdmins', 'ckMig33', 'dayStaff', 'hostFollow', 'kadouNotify']));
       allow delete: if isOwnerAdmin();
     }
 
@@ -718,6 +719,21 @@ service cloud.firestore {
     //   読めるのは そのユニオンの人・名簿を見られる人（管理者・リーダー）。
     //   回答 ans/{会員番号} は、お知らせを受けた人（who に入っている人）かユニオンの管理者だけが、自分の名前で書ける。
     //   中身は a（ok=続けている・wait=様子見・quit=やめた）・by・at だけ。名簿への反映はサーバーが行う
+    // 📊 受付v191: 稼働のお知らせ。「受付を終了」した端末が kadouQueue/{ユニオン}_{YYYYMMDD} を置く（ログインした人なら置ける・中身は3つだけ）。
+    //   サーバー（sendReminders）が3分後に読んで消し、その日のイベントが全部終わっていれば、設定した人に通知を送って kadouSent に印を残す。
+    //   どちらもクライアントからは読めない（kadouSent は書けない）
+    match /kadouQueue/{qid} {
+      allow read, delete: if false;
+      allow create, update: if signedIn() && notDisabled(request.auth.uid)
+        && request.resource.data.keys().hasOnly(['un', 'date', 'at'])
+        && request.resource.data.un is string && request.resource.data.un.size() > 0 && request.resource.data.un.size() <= 40
+        && request.resource.data.date is string && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && request.resource.data.at is int
+        && qid == request.resource.data.un + '_' + request.resource.data.date.replace('-', '');
+    }
+    match /kadouSent/{id} {
+      allow read, write: if false;
+    }
     match /checkinInventory/{un} {
       allow read: if signedIn() && notDisabled(request.auth.uid) && (ckMyUnion() == un || ckCanSee(un));
       allow write: if false;

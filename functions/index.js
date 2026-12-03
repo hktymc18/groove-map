@@ -12,6 +12,8 @@ const usage = require('./usage');
 const purge = require('./purge');
 // 🧹 受付 v168: 棚卸し（回答の反映は overdueReminders の最後・計算とお知らせは v170 から sendReminders の日曜11時台）
 const inventory = require('./inventory');
+// 📊 受付 v191: 稼働のお知らせ（「受付を終了」で置かれた kadouQueue を sendReminders の最初に処理する）
+const kadou = require('./kadou');
 
 admin.initializeApp();
 
@@ -131,6 +133,8 @@ exports.sendReminders = onSchedule(
   async () => {
     // 🧹 受付 v170: 棚卸しの計算とお知らせ（毎週日曜11時台の最初の回だけ。ほかの時間は何も読まない）
     try { await inventory.weeklyTick(admin); } catch (eI) { console.log('inventory weekly error: ' + eI); }
+    // 📊 受付 v191: 稼働のお知らせ（何も無い時は読み取り1回だけ）
+    try { await kadou.tick(admin); } catch (eK) { console.log('kadou error: ' + eK); }
     const db = admin.firestore();
     const nowIso = new Date().toISOString();
     const snap = await db.collection('notifQueue').where('fireAt', '<=', nowIso).limit(300).get();

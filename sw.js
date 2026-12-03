@@ -49,6 +49,17 @@ self.addEventListener('notificationclick', function (e) {
   // v351: 期限まとめ通知→ToDoの今日一覧へ / v358: dataが落ちる環境向けにタグ(gm-due〜)でも判定
   var tg = (e.notification && e.notification.tag) || '';
   var isTodo = !evId && (!!d.todo || tg.indexOf('gm-due') === 0);
+  // 受付 v191: 稼働のお知らせ（tag=gm-kadou-ユニオン）は、受付のその日の稼働（#kadou=ユニオン_YYYYMMDD）を開く
+  if (tg.indexOf('gm-kadou') === 0) {
+    var kdUrl = d.url || (d.FCM_MSG && d.FCM_MSG.data && d.FCM_MSG.data.url) || '';
+    var kdHash = (/#kadou=[^&]+/.exec(kdUrl) || [''])[0];
+    var kdOpen = './checkin/index.html' + kdHash;
+    e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) {
+      for (var k = 0; k < list.length; k++) { if (kdHash && (list[k].url || '').indexOf(kdHash) >= 0 && 'focus' in list[k]) return list[k].focus(); }
+      if (clients.openWindow) return clients.openWindow(kdOpen);
+    }));
+    return;
+  }
   // v895: 受付の棚卸しのお知らせ（tag=gm-inv）は、受付の棚卸しの回答ページを開く
   if (tg.indexOf('gm-inv') === 0) {
     var invUrl = './checkin/index.html#inv';
