@@ -1,5 +1,5 @@
 // v512: アプリ本体（index.htmlから分離。ブラウザがコンパイル結果を保存でき、2回目以降の起動が速くなる）
-var APP_JS_VERSION = 'v938';
+var APP_JS_VERSION = 'v939';
 // index.htmlとapp.jsの版ズレ検知：アップロード途中や古いキャッシュで組み合わせが食い違ったら
 // app.jsのキャッシュを捨てて1回だけ読み直す。それでも合わなければ案内を出して起動を止める（壊れた組み合わせで保存させない）
 (function() {
@@ -5407,7 +5407,7 @@ function _evMarkIc(e) {
 
 // ── INIT ──
 function init() {
-  var DATA_VERSION = 'v938';
+  var DATA_VERSION = 'v939';
   populateUnionSelects(); // 登録フォームのユニオン選択肢を流し込む
   _unionCfgLoad(); // v838: オーナーが設定したユニオンとUPBD
   // localStorageを完全クリア（旧キャッシュ対策）
@@ -7588,6 +7588,7 @@ function gameRankPaint() {
 }
 // ── お知らせ（リリースノート）：新バージョンを出したらここに追記 ──
 var RELEASE_NOTES = [
+  { v:'v939', d:'2026-12-07', items:['スマホの計画シート「行動」に、PCと同じく最初から空いた枠（5つ以上）を並べました。例は枠の中に薄い字で出ます（押しても入りません。ヒントです）','空いた枠にそのまま書くと行動になります。「次へ」で下の枠に移って続けて書けます。足りない時は「＋ 行を追加」','「例を見る」と、下の「＋ 行動を足す」の欄はなくしました'] },
   { v:'v938', d:'2026-12-03', items:['結合（共有）で自分のMAPに見えている人（🔗の人）にも、OLチェックアウトの🎓の印が出るようにしました。持ち主のMAPで受付連携してある人が対象です。中身は、その人を押して持ち主のMAPの「活動」で見られます'] },
   { v:'v937', d:'2026-12-03', items:['カードコレクションで「受付の名簿と紐付いていません」と出た時、ユニオン管理者には「アカウント管理を開く」ボタンを出すようにしました（自分の行の「🎫 受付の名簿と紐付ける」から自分で紐付けられます）'] },
   { v:'v936', d:'2026-12-03', items:['月のカレンダーで、祝日をはさむ2日以上の予定（帯）が、祝日の日だけ1段下がって段差になっていたのを直しました。同じ週の中では帯がまっすぐつながります'] },
@@ -43292,7 +43293,7 @@ function _p2ShPick(el) { try { if (el.showPicker) el.showPicker(); } catch (e) {
 function _p2ShReLater(cat) {
   setTimeout(function() {
     var a = document.activeElement;
-    if (a && a.tagName === 'INPUT' && a.closest && a.closest('#view-plan .sp-at, #view-plan .sp-acts')) { a.addEventListener('blur', function() { setTimeout(function() { if (currentView === 'plan') renderPlan(); }, 0); }, { once: true }); return; } // 別の欄（日付など）を触っている間は描き直さない
+    if (a && a.tagName === 'INPUT' && a.closest && a.closest('#view-plan .sp-at, #view-plan .sp-acts, #view-plan .s3-sc')) { a.addEventListener('blur', function() { setTimeout(function() { if (currentView === 'plan') renderPlan(); }, 0); }, { once: true }); return; } // 別の欄（日付など）を触っている間は描き直さない
     renderPlan();
     var dtOpen = document.getElementById('p2ShDtOv') || (window._p2ShDtTap && Date.now() - window._p2ShDtTap < 1200); // v743: 期日を押した時は次の行に移らない（キーボードで期日の窓が隠れていた）
     if ((!a || a === document.body) && !dtOpen) { var n = document.getElementById('p2ShIn_' + cat + '_0'); if (n) n.focus(); } // Enterで書いた時は続けて書けるように
@@ -44196,6 +44197,8 @@ function _p2S3Css() {
     + '.s3-ar{display:flex;align-items:center;min-height:48px;padding:0 12px 0 14px;border-bottom:1px solid var(--border)}.s3-ar .ck{width:24px;height:24px;border-radius:7px;border:2px solid var(--border2,var(--text-dim));flex:none;margin-right:10px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;font-weight:900;cursor:pointer}.s3-ar .ck.on{background:var(--accent);border-color:var(--accent)}'
     + '.s3-ar input{flex:1;min-width:0;border:0;background:transparent;color:var(--text);font-size:16px;font-weight:800;font-family:inherit;padding:10px 0}.s3-ar.dn input{color:var(--text-dim);text-decoration:line-through}'
     + '.s3-ar .d{flex:none;margin-left:8px;font:900 14px Inter,sans-serif;color:var(--text-mid);white-space:nowrap;cursor:pointer;padding:6px 2px}.s3-ar .d.od{color:var(--ng)}.s3-ar .d.no{font:800 12.5px inherit;color:var(--text-dim)}'
+    + '.s3-ar.nw .ck{border-color:var(--border);cursor:default}.s3-ar.nw input{font-weight:700}.s3-ar.nw input::placeholder{color:var(--text-dim);opacity:.55;font-weight:600;font-size:14.5px}'
+    + '.s3-addr{padding:14px;text-align:center;font-size:14px;font-weight:900;color:var(--accent);cursor:pointer}'
     + '.s3-ar.gone input{color:var(--text-dim)}.s3-ar .gb{flex:none;font-size:12px;font-weight:900;color:var(--accent);margin-left:8px;cursor:pointer}'
     + '.s3-add{display:flex;align-items:center;gap:8px;min-height:52px;padding:0 12px 0 14px;border-top:1px solid var(--border);flex:none;background:color-mix(in srgb,var(--surface) 92%,var(--bg))}.s3-add input{flex:1;min-width:0;border:0;background:transparent;color:var(--text);font-size:16px;font-weight:800;font-family:inherit;padding:12px 0}.s3-add input::placeholder{color:var(--accent);opacity:1}.s3-add span{flex:none;font-size:13.5px;font-weight:900;color:var(--md);cursor:pointer}'
     // 振り返り
@@ -44302,6 +44305,9 @@ function _p2S3After() {
   if (!window._p2S3Rs) { window._p2S3Rs = 1; var tR = 0; window.addEventListener('resize', function() { clearTimeout(tR); tR = setTimeout(function() { if (document.getElementById('p2S3')) _p2S3Fit(); }, 120); }); }
   var p = document.getElementById('p2S3P'); if (p && !_p2S3Sum) _uxSwipe(p, function() { if (_p2S3T > 0) p2S3Tab(_p2S3T - 1); }, function() { if (_p2S3T < P2_S3_T.length - 1) p2S3Tab(_p2S3T + 1); });
   if (_p2S3T === 1) { try { _p2ShMapDraw(); } catch (e) {} }
+  // v939: 行動を書いて描き直した時、一覧のスクロールを元の位置に（空いた枠が増えて長くなったため）
+  var sc = p && p.querySelector('.s3-sc'), sk = _p2S3T + '|' + _p2S3Cat + '|' + _p2ShYmN();
+  if (sc) { if (window._p2S3ScY && window._p2S3ScY.k === sk) sc.scrollTop = window._p2S3ScY.y; sc.addEventListener('scroll', function() { window._p2S3ScY = { k: sk, y: sc.scrollTop }; }, { passive: true }); }
   if (/^kz:/.test(_p2S3Sh)) { var ta = document.getElementById('p2S3Kz'); if (ta && !ta.value) setTimeout(function() { try { ta.focus(); } catch (e) {} }, 60); }
 }
 // 下の帯までの高さに合わせる（ページは下にスクロールしない）
@@ -44363,8 +44369,29 @@ function _p2S3Act(ym, ro) {
     return '<div class="s3-ar gone"><span class="ck">✕</span><input value="' + evEsc(e.title || '') + '" readonly>' + (ro ? '' : '<span class="gb" onclick="p2ShGone(\'' + e.id + '\',1)">戻す</span><span class="gb" style="color:var(--text-dim)" onclick="p2ShGone(\'' + e.id + '\',0)">外す</span>') + '</div>';
   }).join('');
   var c0 = P2_SH_CAT.filter(function(c) { return c.k === cat; })[0];
-  return chips + '<div class="s3-sc">' + (rows || '<div class="s3-em">' + evEsc(c0.lb) + 'の行動はまだありません。' + (ro ? '' : '下の欄に書くと足されます') + '</div>') + '</div>'
-    + (ro ? '' : '<div class="s3-add"><input id="p2ShIn_' + cat + '" placeholder="＋ 行動を足す" maxlength="120" enterkeyhint="done" onkeydown="if(event.key===\'Enter\'&&!event.isComposing){p2ShActAdd(\'' + cat + '\')}" onblur="if(this.value.trim())p2ShActAdd(\'' + cat + '\')"><span onclick="p2S3Sheet(\'ex:' + cat + '\')">例を見る ›</span></div>');
+  // v939: PCと同じく、最初から空いた枠（5つ以上）を出して、例は枠の中に薄い字で（「例を見る」と下の「＋ 行動を足す」は廃止）
+  if (!ro) rows += _p2S3ActBlank(ym, cat, L);
+  return chips + '<div class="s3-sc">' + (rows || '<div class="s3-em">' + evEsc(c0.lb) + 'の行動はまだありません。</div>') + '</div>';
+}
+// v939: 空いた枠。数はPCと同じ（5 − 書いた数・まだ使っていない例の数の多い方＋「行を追加」で足した数）。書いたらそのまま行動になる（p2ShActAddV）
+function _p2S3ActBlank(ym, cat, L) {
+  var used = L.map(function(e) { return e.title; }), exU = (P2_SH_ACT_EXS[cat] || []).filter(function(t) { return used.indexOf(t) < 0; });
+  var xr = +((_p2ShM(ym).xr || {})[cat]) || 0, nE = Math.max(exU.length, 1, 5 - L.length) + xr, h = '';
+  for (var j = 0; j < nE; j++) h += '<div class="s3-ar nw r"><span class="ck"></span><input id="p2ShIn_' + cat + '_' + j + '" placeholder="' + (j < exU.length ? '例：' + evEsc(exU[j]) : '') + '" maxlength="120" enterkeyhint="' + (j < nE - 1 ? 'next' : 'done') + '"'
+    + ' onkeydown="if(event.key===\'Enter\'&&!event.isComposing){event.preventDefault();p2S3ActNext(\'' + cat + '\',' + j + ',this)}" onchange="p2ShActAddV(\'' + cat + '\',this)">'
+    + '<span class="d no" onpointerdown="window._p2ShDtTap=Date.now()" onclick="p2ShDtNew(\'' + cat + '\',' + j + ')">＋期日</span></div>';
+  return h + '<div class="s3-addr" onclick="p2S3ActRow(\'' + cat + '\')">＋ 行を追加</div>';
+}
+// 「次へ」で下の空いた枠へ（同じ押した操作の中で移るので、スマホでもキーボードが閉じない）
+function p2S3ActNext(cat, j, el) {
+  var n = document.getElementById('p2ShIn_' + cat + '_' + (j + 1));
+  if (n) { try { n.focus(); n.scrollIntoView({ block: 'nearest' }); } catch (e) {} } else el.blur();
+}
+function p2S3ActRow(cat) {
+  if (_p2ShRo()) return;
+  p2ShActRow(cat);
+  var L = document.querySelectorAll('#p2S3P .s3-ar.nw input'), el = L.length ? L[L.length - 1] : null;
+  if (el) { try { el.focus(); el.scrollIntoView({ block: 'nearest' }); } catch (e) {} }
 }
 // ── ④ 振り返り（先月の 目標 ▶ 結果 と、今月の改善点）──
 function _p2S3RvList(ym) {
@@ -44400,10 +44427,6 @@ function _p2S3SheetHtml(ym, ro) {
     body = '<h3>' + (m ? evEsc(_uxName(m)) + '<small>' + _p2ShMonLb(ym) + 'の課題</small>' : '課題・メモ<small>' + _p2ShMonLb(ym) + '</small>') + x + '</h3>'
       + '<div class="nt" style="margin-top:4px">' + (m ? '書くと自動で保存。「→ 残す先」で行動・立案・予定にできます' : 'MAPの人を押すと、その人の課題を書けます') + '</div>'
       + _p2ShIssHtml(ym) + (m ? '<div class="s3-go dk" onclick="var i=\'' + sel + '\';p2S3Sheet(\'\');ppOpen(i,\'current\')">メンバー画面を開く ›</div>' : '<div class="s3-go dk" onclick="p2S3Sheet(\'\')">閉じる</div>');
-  } else if (/^ex:/.test(s)) {
-    var cat = s.slice(3), c = P2_SH_CAT.filter(function(q) { return q.k === cat; })[0] || P2_SH_CAT[0], ex = P2_SH_ACT_EXS[c.k] || [];
-    body = '<h3>' + evEsc(c.s) + 'の例' + x + '</h3><div class="nt" style="margin-top:4px">考えるヒントです。自分の言葉で「＋ 行動を足す」に書いてください</div>'
-      + ex.map(function(t) { return '<div class="s3-ex">' + evEsc(t) + '</div>'; }).join('') + '<div class="s3-go dk" onclick="p2S3Sheet(\'\')">閉じる</div>';
   } else if (/^kz:/.test(s)) {
     var id = s.slice(3), r = _p2S3RvList(ym).filter(function(q) { return q.id === id; })[0], k = id === 'front' ? { lb: 'フロント' } : _p2ShK(id), kz = String((_p2ShM(ym).kz || {})[id] || ''), exT = P2_SH_KZ_EX[id];
     body = '<h3>' + evEsc(r ? r.lb : (k ? _p2S3Lb(k) : '')) + 'の改善点' + (r ? '<small>' + _p2ShMonLb(_p2ShPrevYm(ym)) + ' ' + _p2S3Num(r.t) + ' ▶ ' + _p2S3Num(r.v) + '</small>' : '') + x + '</h3>'
