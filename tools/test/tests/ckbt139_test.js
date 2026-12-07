@@ -61,8 +61,15 @@ const dotOn = `!document.querySelector('nav button[data-pane="pBeauty"] .nav-dot
     c('エラーなし' + (dark ? '（ダーク）' : ''), !errs.length, errs.join(' / '));
     await ctx.close();
   }
-  // ② 出ない人：受付管理者だけ・リーダー・ふつうのメンバー・準備中で確認メンバーでない DAYスタッフ
-  for (const [uid, who] of [['adm1', '受付管理者だけの人'], ['ld1', 'リーダー'], ['m1', 'ふつうのメンバー'], ['day2', '確認メンバーでない DAYスタッフ（準備中）']]) {
+  // ② 出ない人：受付管理者だけ・ふつうのメンバー・準備中で確認メンバーでない DAYスタッフ
+  // （v194: リーダーは DAY HOST と同じに使えるようになった → 下で「出る」を確かめる）
+  {
+    const o = await P.open(b, { uid: 'ld1', data: base(), wait: 2400 });
+    c('（v194）リーダー（確認メンバー）：「💜 Beauty」タブが出る', await o.ev(tabOn));
+    c('リーダー：エラーなし', !o.errs.length, o.errs.join(' / '));
+    await o.ctx.close();
+  }
+  for (const [uid, who] of [['adm1', '受付管理者だけの人'], ['m1', 'ふつうのメンバー'], ['day2', '確認メンバーでない DAYスタッフ（準備中）']]) {
     const o = await P.open(b, { uid, data: base(), wait: 2400 });
     c(who + '：「💜 Beauty」タブは出ない', !(await o.ev(tabOn)));
     c(who + '：エラーなし', !o.errs.length, o.errs.join(' / '));

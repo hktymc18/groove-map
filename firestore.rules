@@ -702,8 +702,9 @@ service cloud.firestore {
         && (isOwnerAdmin() || (!('coreAdmins' in request.resource.data) && !('leaders' in request.resource.data) && !('unionAdmins' in request.resource.data)));
       allow update: if (isCkCoreAdmin(un)
             && (isOwnerAdmin() || !request.resource.data.diff(resource.data).affectedKeys().hasAny(['coreAdmins', 'leaders', 'unionAdmins', 'ckMig33'])))
+        // 💜 受付v194: リーダーは DAY HOST（dayStaff）も決められる
         || (isCkLeader(un)
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['trainers']))
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['trainers', 'dayStaff']))
         // 🎓 v25: 研修生登録の担当（trainers）の任命・解除もユニオン管理者（コア管理者）だけ。受付管理者は不可
         // 🙈 v29: 受付の金額を統括だけに見せる設定（hideMoney）もユニオン管理者だけ
         // 💜 受付v139: DAYスタッフ（dayStaff）の任命・解除はオーナーとユニオン管理者だけ。受付管理者は不可
@@ -1522,7 +1523,7 @@ service cloud.firestore {
     //   ユニオン管理者が「DAY HOST にも見せる」（checkinUnions/{un}.hostFollow）をオンにしたユニオンの DAY HOST
     match /ckFollow/{uid} {
       allow get, list: if isCkCoreAdmin(resource.data.get('union', ''))
-        || (ckDayStaff(resource.data.get('union', '')) && get(/databases/$(database)/documents/checkinUnions/$(resource.data.get('union', '_'))).data.get('hostFollow', false) == true);
+        || ((ckDayStaff(resource.data.get('union', '')) || isCkLeader(resource.data.get('union', ''))) && get(/databases/$(database)/documents/checkinUnions/$(resource.data.get('union', '_'))).data.get('hostFollow', false) == true);
       allow create, update: if signedIn() && notDisabled(request.auth.uid)
         && exists(/databases/$(database)/documents/checkinUsers/$(uid))
         && get(/databases/$(database)/documents/checkinUsers/$(uid)).data.get('union', '') == request.resource.data.get('union', '_')
@@ -1648,8 +1649,9 @@ service cloud.firestore {
     }
     // 💜 受付v139: ユーザー向けの管理（お知らせ・ラウンジの確認）ができる人 = オーナー・ユニオン管理者・そのユニオンのDAYスタッフ
     //   DAYスタッフ = checkinUnions/{un}.dayStaff にUIDが入っている人（オーナーかユニオン管理者が任命）。受付管理者とは別
+    // 💜 受付v194: リーダーも DAY HOST と同じことができる
     function ckLoungeStaff(un) {
-      return isCkCoreAdmin(un) || ckDayStaff(un);
+      return isCkCoreAdmin(un) || ckDayStaff(un) || isCkLeader(un);
     }
     function ckDayStaff(un) {
       return signedIn() && notDisabled(request.auth.uid)
