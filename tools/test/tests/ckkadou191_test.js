@@ -19,7 +19,7 @@ const data = () => ({
   'checkinMembers/GR0005': { no: 'GR0005', name: '見本 五', union: 'GRANT', group: '見本 森' },
   'checkinMembers/GR0006': { no: 'GR0006', name: '見本 六', union: 'GRANT', group: '見本 森' },
   'checkinEvents/e1': { name: 'ハウディ', date: TODAY, month: TODAY.slice(0, 7), unions: ['GRANT'], hostUnion: 'GRANT', recClosed: false },
-  'checkinEvents/e1/attendance/GR0001': { no: 'GR0001', name: '見本 一', union: 'GRANT' },
+  'checkinEvents/e1/attendance/GR0001': { no: 'GR0001', name: '見本 一', union: 'GRANT', atMs: new Date(TODAY + 'T18:05:00').getTime() },
   'checkinEvents/e1/attendance/GR0002': { no: 'GR0002', name: '見本 二', union: 'GRANT' },
   'checkinEvents/e1/attendance/GR0005': { no: 'GR0005', name: '見本 五', union: 'GRANT', status: 'pending' },
 });
@@ -52,7 +52,9 @@ const openSet = async (ev, wt) => {
     await ev(`document.querySelector('#setBody [data-st="kadou"]').click()`); await wt(300);
     await ev(`document.getElementById('kdView').click()`); await wt(1200);
     const v = await ev(`document.getElementById('kdBox').innerText`);
-    c('今日の稼働：見本 上田系列 2/3人（無効は数えない・研修生も数える）', /見本 上田系列\s*2\s*\/\s*3人/.test(v) && /来ていない（1）\s*見本 三/.test(v), v);
+    const rows = JSON.parse(await ev(`JSON.stringify([].map.call(document.querySelectorAll('#kdBox .kd-t tbody tr'), function(r){ return [].map.call(r.cells, function(c){ return c.innerText.trim(); }).join('|'); }))`));
+    c('今日の稼働：見本 上田系列 2/3人（無効は数えない・研修生も数える）', /見本 上田系列\s*2\s*\/\s*3人/.test(v), v);
+    c('v194 表：来ていない人が上・来た人に受付の時刻・研修生の印', JSON.stringify(rows) === JSON.stringify(['GR0003|見本 三|—|来ていない', 'GR0001|見本 一|18:05|✓ 来た', 'GR0002|見本 二研修生|✓|✓ 来た']), JSON.stringify(rows));
     c('今日の稼働：受付中のイベントを出す', /ハウディ・受付中/.test(v));
     await page.screenshot({ path: OUT + '/ckkadou191_view.png', fullPage: true });
     // 受付終了の順番待ち（今日のイベントだけ）
@@ -75,7 +77,9 @@ const openSet = async (ev, wt) => {
     const { page, ev, wt, errs, ctx } = await P.open(b, { uid: 'ld1', data: data(), hash: '#kadou=GRANT_' + D8, vw: 390, vh: 844, wait: 2500 });
     const v = await ev(`document.getElementById('kadouBox').innerText`);
     c('#kadou：稼働の画面が出る・その人の系列（見本 森）だけ', await ev(`!document.getElementById('vKadou').classList.contains('hide')`) && /見本 森系列\s*0\s*\/\s*2人/.test(v) && !/見本 上田系列/.test(v), v);
-    c('#kadou：申請中の人は来ていない', /来ていない（2）\s*見本 五\s*見本 六/.test(v), v);
+    const rows2 = JSON.parse(await ev(`JSON.stringify([].map.call(document.querySelectorAll('#kadouBox .kd-t tbody tr.no'), function(r){ return r.cells[1].innerText.trim(); }))`));
+    c('#kadou：申請中の人は来ていない（表の上に2人）', JSON.stringify(rows2) === JSON.stringify(['見本 五', '見本 六']), JSON.stringify(rows2));
+    c('#kadou：390px で横にはみ出さない', await ev(`document.documentElement.scrollWidth <= window.innerWidth`));
     await page.screenshot({ path: OUT + '/ckkadou191_push.png', fullPage: true });
     await ev(`document.querySelector('#kadouBox [data-kv="見本 上田"]').click()`); await wt(800);
     c('#kadou：系列を足して見られる', /見本 上田系列/.test(await ev(`document.getElementById('kadouBox').innerText`)));
