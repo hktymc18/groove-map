@@ -1506,6 +1506,13 @@ body.uapp #toast{bottom:calc(96px + env(safe-area-inset-bottom, 0px));}
 .pz-type b{font-size:16px;color:var(--pz);}
 .pz-type span{font-size:12.5px;color:var(--sub);}
 .pz-type button{justify-self:start;margin-top:8px;}
+/* 💜 v194: Beauty スタッフ（#beauty）：受付のタブ・使い方・オンラインの帯をしまい、下にタブ */
+html.bym .topbar nav button[data-pane], html.bym #guideBtn, html.bym #olAlert, html.bym #unionBadge, html.bym #unionSel{display:none !important;}
+html.bym #pBeauty .panehead{position:static;}
+html.bym main{padding-bottom:calc(76px + env(safe-area-inset-bottom, 0px));}
+.by-tabs{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;background:var(--card);border-top:1px solid var(--line);padding:6px max(6px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-left, 0px));}
+.by-tabs button{flex:1;min-height:48px;border:0;background:transparent;color:var(--sub);font-size:13px;font-weight:700;border-radius:10px;padding:4px 2px;}
+.by-tabs button.on{color:var(--ua-vio,#6a3fd1);background:color-mix(in srgb, var(--ua-vio,#6a3fd1) 12%, transparent);}
 /* 💜 v136: 新しいお知らせ・ラウンジの赤丸 */
 #uaTabs button,#uaApp .ua-bell,#uaApp .ua-seg button{position:relative;}
 .ua-dot{position:absolute;top:3px;right:calc(50% - 19px);width:9px;height:9px;border-radius:50%;background:#e2475f;border:2px solid var(--card);box-sizing:content-box;}
@@ -3348,6 +3355,8 @@ var gJoinKey = gCardToken ? null : (function(){ var m = /[#&]uj=([A-Za-z0-9_-]+)
 var gApplyId = (gCardToken || gJoinKey) ? null : (function(){ var m = /[#&]ua=([a-z0-9]{24})/.exec(location.hash); return m ? m[1] : null; })();
 if(gJoinKey || gApplyId){ gReceiveMode = false; gColMode = false; }
 var gTrainerMode = !gCardToken && !gReceiveMode && !gOlKey && !gColMode && /#trainer/.test(location.hash);   // 🎓 研修生登録ページ
+// 💜 v195: Beauty スタッフ（#beauty）。ログインのあと、Beauty の画面だけを出す（受付のTOPには入らない）。ホーム画面のアイコンと名前も変える
+var gByMode = !gCardToken && !gReceiveMode && !gOlKey && !gColMode && !gTrainerMode && /[#&]beauty\b/.test(location.hash);
 var gInvMode = !gCardToken && !gReceiveMode && !gOlKey && !gColMode && !gTrainerMode && /[#&]inv\b/.test(location.hash);   // 🧹 v168: 棚卸しの回答ページ
 // 📊 v191: 稼働のお知らせの通知から開く（#kadou=ユニオン_YYYYMMDD）
 var gKadou = (gCardToken || gReceiveMode || gOlKey || gColMode || gTrainerMode || gInvMode) ? null : (function(){
@@ -3356,6 +3365,7 @@ var gKadou = (gCardToken || gReceiveMode || gOlKey || gColMode || gTrainerMode |
   return { un: un, day: m[2].slice(0, 4) + '-' + m[2].slice(4, 6) + '-' + m[2].slice(6, 8) };
 })();
 if(gTrainerMode) document.documentElement.classList.add('trm');   // 🎓 研修生登録ページの印（v160 から色は全部の画面で同じ）
+if(gByMode) document.documentElement.classList.add('bym');   // 💜 v195: Beauty スタッフの印
 // 用途ごとに「ホーム画面に追加」用のアイコンと名前を差し替える
 // （同じHTMLを共有しているため、会員証（BASE CHECK-IN）と同じアイコン・名前が並んで
 //   区別できなくなるのを防ぐ。iOSは追加操作の時点のタグを読むので、動的な差し替えで反映される）
@@ -3364,6 +3374,7 @@ if(gTrainerMode) document.documentElement.classList.add('trm');   // 🎓 研修
 // ・それ以外＝受付システム本体（ログイン〜管理画面）: 受付管理（ベルアイコン）
 (function(){
   var sw = gTrainerMode ? { t: '研修受講カード', i: './icon-trainer-' }
+    : gByMode ? { t: 'Beauty スタッフ', i: './icon-beauty-' }
     : (!gCardToken && !gReceiveMode && !gOlKey && !gColMode && !gJoinKey && !gApplyId) ? { t: '受付管理', i: './icon-admin-' }
     : null;
   if(!sw) return;
@@ -3382,10 +3393,11 @@ if(gTrainerMode) document.documentElement.classList.add('trm');   // 🎓 研修
    checkin/index.html を変更したら APP_VER を上げ、CHANGELOG の先頭に
    ユーザー向けの変更点を追記する（CLAUDE.md の規約参照）。
    未読の更新があると📣の横に赤丸が付き、開くと既読になる */
-var APP_VER = 'v194';
+var APP_VER = 'v195';
 // 🙈 お知らせ（更新履歴）の表示を一時停止中（ネタバレ防止・オーナーの指示）。再開するときは false に
 var CHANGELOG_OFF = true;
 var CHANGELOG = [
+  { v: 'v195', d: '2026/12/07', items: ['💜 Beauty スタッフ：受付のTOPに入らずに、Beauty のことだけを開ける入口（…/checkin/#beauty）を作りました。ホーム画面に置くと専用のアイコンになります', '💜 リーダーも、DAY HOST と同じことと、DAY HOST・相談を受けるスタッフを決めることができるようになりました'] },
   { v: 'v194', d: '2026/12/07', items: ['📊 稼働の画面の「来た人・来ていない人」を、ボタンのような並びから表にしました（番号・氏名・受付の時刻・状態。来ていない人が上）'] },
   { v: 'v193', d: '2026/12/07', items: ['💜 ラウンジで、効果をうたう言葉が入った投稿を目立たせたり、注意を出したりするのをやめました'] },
   { v: 'v192', d: '2026/12/03', items: ['🔗「⚙ 設定 › 連携」の NAVIGATOR のアカウントを「紐付いている」「名前だけ同じ（まだ紐付いていない）」「アカウントがない」の3つに分けました。今までは、名前が同じアカウントがあるだけの人も「つながっている」に数えていました', '名前だけ同じ人は、この画面でチェックして、まとめて紐付けられます（ユニオン管理者・受付管理者）'] },
@@ -8005,6 +8017,7 @@ function enterApp(){
   loadFinanceTab();
   initOnlineAlert();
   ckEasyApply();
+  if(gByMode) byEnter();
 }
 
 /* ── オンライン申請の到着を受付タブでリアルタイム通知 ──
@@ -8331,7 +8344,7 @@ $('btnTrainers').onclick = function(){
 /* ⭐ リーダーの設定・🛡 ユニオン管理者の任命（オーナーのみ）: 名簿タブのボタン */
 function ckOwnerListOpen(key, un0){
   var un = un0 || gRosterUnion;
-  if(key === 'dayStaff' ? !isCoreAdmin(un) : !isOwner()) return;   // 💜 v139: DAY HOST（前の DAYスタッフ）はユニオン管理者も決められる
+  if(key === 'dayStaff' ? !(isCoreAdmin(un) || isLeader(un)) : !isOwner()) return;   // 💜 v194: DAY HOST はリーダーも決められる   // 💜 v139: DAY HOST（前の DAYスタッフ）はユニオン管理者も決められる
   db.collection('checkinUnions').doc(un).get().then(function(sn){
     var cur = (sn.exists && sn.data()[key]) || [];
     return Promise.all(cur.map(function(uid){
@@ -8428,7 +8441,7 @@ $('btnAdminsView').onclick = function(){
 // ⭐ kind === 'leaders' のときは「リーダー」の設定（checkinUnions/{un}.leaders・オーナーのみ）。同じユニオンの人も選べる
 function coreAdminsModal(un, rows, kind, opt){
   var lead = kind === 'leaders', bty = kind === 'beauty', day = kind === 'day';
-  if(day ? !isCoreAdmin(un) : !isOwner()) return;
+  if(day ? !(isCoreAdmin(un) || isLeader(un)) : !isOwner()) return;   // 💜 v194: DAY HOST はリーダーも
   var others = [un].concat(gUnions.filter(function(u){ return u !== un; }));
   modal((day
       ? '<h2>🌸 ' + CK_DAY_NAME + ' — ' + esc(un) + hq('チェックした人は、このユニオンの「💜 Beauty」タブで、DAYの体感（DAYスタッフの任命・担当の割り振り）・お知らせ・ラウンジの確認・クエストの編集ができます。名簿・イベント・会計は見られません。決められるのはオーナーとユニオン管理者です。受付管理者とは別です。') + '</h2>'
@@ -8500,7 +8513,7 @@ function coreAdminsModal(un, rows, kind, opt){
       closeModal();
       toast(what + 'を保存しました（' + arr.length + '名）。本人は再読み込み後に反映されます' + (bty && cnos.length ? '。会員証の「INVITATION」は、この端末ではすぐ出ます' : ''));
       refreshUnionSelectors(); ckApplyFinUi(); renderRoster();
-    }).catch(function(e){ $('caSave').disabled = false; toast(permMsg(e, day ? CK_DAY_NAME + 'を決められるのは、オーナーとユニオン管理者だけです' : (bty ? '確認メンバー' : lead ? 'リーダー' : 'ユニオン管理者') + 'の指定はオーナーのみ可能です')); });
+    }).catch(function(e){ $('caSave').disabled = false; toast(permMsg(e, day ? CK_DAY_NAME + 'を決められるのは、オーナー・ユニオン管理者・リーダーだけです' : (bty ? '確認メンバー' : lead ? 'リーダー' : 'ユニオン管理者') + 'の指定はオーナーのみ可能です')); });
   };
 }
 $('btnAddUnion').onclick = function(){
@@ -11565,7 +11578,7 @@ function stAct(a){
   if(a === 'event'){
     modal('<h2>📜 イベントの決まり — ' + esc(un) + '</h2>'
       + '<button class="st-menu" id="stPl"><span class="e">📜</span><span><b>誓約書</b><small>オンライン受講の誓約書の記録（イベントの「📜 誓約書」と同じ）</small></span></button>'
-      + (isCoreAdmin(un) ? '<button class="st-menu" id="stDay"><span class="e">🌸</span><span><b>DAY HOST</b><small>DAY の受付・案内をする人（Beauty の「🌸 DAY HOST」と同じ）</small></span></button>' : '')
+      + (isCoreAdmin(un) || isLeader(un) ? '<button class="st-menu" id="stDay"><span class="e">🌸</span><span><b>DAY HOST</b><small>DAY の受付・案内をする人（Beauty の「🌸 DAY HOST」と同じ）</small></span></button>' : '')
       + '<p style="font-size:12.5px;color:var(--sub);">MC・スピーカー・受付担当・運営は、イベントごとに「受付」タブで登録します。</p>'
       + '<div class="btns"><button id="stEvClose">閉じる</button></div>');
     $('stEvClose').onclick = closeModal;
@@ -17724,7 +17737,7 @@ function ckLoungeClap(id){
 var gBtUnion = '', gBt = null, gBtSeg = 'ok';
 function ckBtUnions(){
   if(!gUser || !ckBeautyOn()) return [];
-  return gUnions.filter(function(u){ return isCoreAdmin(u) || isDayStaff(u); });
+  return gUnions.filter(function(u){ return isCoreAdmin(u) || isDayStaff(u) || isLeader(u); });   // 💜 v194: リーダーも
 }
 function ckBtApply(){
   var us = ckBtUnions(), t = document.querySelector('nav button[data-pane="pBeauty"]');
@@ -17744,18 +17757,19 @@ function ckBtApply(){
     return;
   }
   if(!us.length){
+    if(gByMode){ byNoRole(); return; }
     if($('pBeauty') && $('pBeauty').classList.contains('on')){ var k = document.querySelector('nav button[data-pane="pKiosk"]'); if(k) k.click(); }
     return;
   }
   if(gBt && (gBt.recvOnly || gBt.csOnly)) gBt = null;
   if(us.indexOf(gBtUnion) < 0){ gBtUnion = us.indexOf(gUnion) >= 0 ? gUnion : us[0]; gBt = null; gBtSeg = 'ok'; }
   fillUnionSel($('btUnionSel'), gBtUnion, us);
-  $('btnDayStaff').classList.toggle('hide', !isCoreAdmin(gBtUnion));
+  $('btnDayStaff').classList.toggle('hide', !(isCoreAdmin(gBtUnion) || isLeader(gBtUnion)));
   if(!gBt) btLoad();   // 赤丸のために、出ている投稿を読んでおく
 }
 $('btUnionSel').onchange = function(){
   gBtUnion = $('btUnionSel').value; gBt = null; gBtSeg = 'ok';   // v145: DAYの体感（gBt.dy）も読み直し
-  $('btnDayStaff').classList.toggle('hide', !isCoreAdmin(gBtUnion));
+  $('btnDayStaff').classList.toggle('hide', !(isCoreAdmin(gBtUnion) || isLeader(gBtUnion)));
   btLoad();
 };
 $('btReload').onclick = function(){ btLoad(); };
@@ -17837,7 +17851,7 @@ function btDraw(){
   var empty = function(t){ return '<p style="font-size:12.5px;color:var(--sub);margin:6px 0 0;">' + t + '</p>'; };
   var segs = (nW ? [['wait', '確認待ち']] : []).concat([['ok', '出ている'], ['ng', '取り下げた']]);
   box.innerHTML = '<div class="bt-wrap">'
-    + '<div class="bt-box"><h3>いま対応すること — ' + esc(me.un) + '</h3><div class="bt-todo">'
+    + '<div class="bt-box" id="btTodo"><h3>いま対応すること — ' + esc(me.un) + '</h3><div class="bt-todo">'
     +   '<button type="button" data-go="btLg"' + (nT ? ' class="hot"' : '') + '><b>' + nT + '件</b>ラウンジの確認待ちの投稿</button>'
     +   '<button type="button" data-go="btNt"><b>' + me.items.length + '件</b>出ているお知らせ（5件まで）</button>'
     + '</div></div>'
@@ -17873,6 +17887,7 @@ function btDraw(){
     + '<div class="bt-box" id="btCs"></div>'
     + '<div class="bt-box" id="btDv"></div>'
     + '<div class="bt-box hide" id="btJn"></div>'
+    + '<div class="bt-box hide" id="btHost"></div>'
     + '<div class="bt-box" id="btLs"></div>'
     + '<div class="bt-box" id="btQe"></div>'
     + '</div>';
@@ -17888,6 +17903,8 @@ function btDraw(){
   btDrDraw();   // 💜 v182: すべての相談（オーナー）
   btDvDraw();   // 💜 v180
   btJnDraw();   // 💜 v185: はじめての方の登録（オーナー）
+  btHostDraw();   // 💜 v194: DAY HOST を決める（ユニオン管理者・リーダー）
+  byTabs();   // 💜 v194: Beauty スタッフの下のタブ
   btLsDraw();   // 💜 v175
   btQeDraw();   // 💜 v140
   Array.prototype.forEach.call(box.querySelectorAll('[data-go]'), function(b){
@@ -18654,8 +18671,55 @@ function btJnDraw(){
       .catch(function(e){ $('jnInst').checked = !on; toast(permMsg(e, '保存できませんでした')); });
   };
 }
+// 💜 v194: DAY HOST を決める（ユニオン管理者・リーダー）
+function btHostDraw(){
+  var box = $('btHost'), me = gBt;
+  if(!box || !me) return;
+  if(!(isCoreAdmin(me.un) || isLeader(me.un))){ box.classList.add('hide'); box.innerHTML = ''; return; }
+  box.classList.remove('hide');
+  var n = (gDayStaff[me.un] || []).length;
+  box.innerHTML = '<h3>🌸 DAY HOST' + hq('DAY の体感の割り振り・お知らせ・ラウンジなど、Beauty のことをする人です。決められるのは、ユニオン管理者とリーダーです。') + '</h3>'
+    + '<p class="bt-note">' + esc(me.un) + ' の DAY HOST：' + n + '人</p>'
+    + '<div class="btns" style="justify-content:flex-start;margin:6px 0 0;"><button type="button" id="btHostGo">DAY HOST を決める</button></div>';
+  $('btHostGo').onclick = function(){ ckOwnerListOpen('dayStaff', me.un); };
+}
+/* 💜 v194: Beauty スタッフ（#beauty）の画面。受付のTOP・名簿などは出さず、Beauty の箱を下のタブで分けて出す */
+var BY_TABS = [['today', '今日', ['btTodo', 'btDay', 'btRq', 'btPz']], ['dm', '相談', ['btDm', 'btCs', 'btDs', 'btDr', 'btDv']], ['lg', 'ラウンジ', ['btLg']],
+  ['cus', 'お客さん', ['btNt', 'btFu', 'btMt', 'btCh', 'btLs', 'btQe']], ['set', '設定', ['btHost', 'btJn']]];
+var gByTab = 'today';
+function byEnter(){
+  var br = document.querySelector('#vApp .brand'); if(br) br.innerHTML = 'Beauty スタッフ';
+  var b = document.querySelector('nav button[data-pane="pBeauty"]'); if(b) b.onclick && b.onclick();
+  if($('btBody') && !gBt) $('btBody').innerHTML = '<p style="color:var(--sub)">あなたの役割を確かめています…</p>';
+  try{ var t = localStorage.getItem('bci_by_tab'); if(t) gByTab = t; }catch(e){}
+}
+function byNoRole(){
+  var box = $('btBody'); if(!box) return;
+  box.innerHTML = '<div class="bt-wrap"><div class="bt-box"><h3>まだ役割がありません</h3><p class="bt-note">Beauty スタッフは、DAY HOST・相談を受けるスタッフ・予約受付担当・ユニオン管理者・リーダーの人が使えます。ユニオン管理者かリーダーに、役割を頼んでください。</p></div></div>';
+  var bar = $('byTabs'); if(bar) bar.hidden = true;
+}
+function byTabs(){
+  if(!gByMode) return;
+  var bar = $('byTabs');
+  if(!bar){ bar = document.createElement('nav'); bar.id = 'byTabs'; bar.className = 'by-tabs'; bar.setAttribute('aria-label', 'Beauty スタッフ'); document.body.appendChild(bar); }
+  var me = gBt;
+  if(!me || me.recvOnly || me.csOnly){ bar.hidden = true; return; }   // 役割が1つだけの人は、タブを出さない
+  var vis = function(id){ var e = $(id); return !!e && !e.classList.contains('hide') && e.innerHTML.trim() !== ''; };
+  var T = BY_TABS.filter(function(t){ return t[2].some(vis); });
+  if(!T.length){ bar.hidden = true; return; }
+  if(!T.some(function(t){ return t[0] === gByTab; })) gByTab = T[0][0];
+  BY_TABS.forEach(function(t){ t[2].forEach(function(id){ var e = $(id); if(e) e.hidden = t[0] !== gByTab; }); });
+  bar.hidden = false;
+  bar.innerHTML = T.map(function(t){ return '<button type="button" data-byt="' + t[0] + '"' + (t[0] === gByTab ? ' class="on" aria-current="page"' : '') + '>' + t[1] + '</button>'; }).join('');
+  Array.prototype.forEach.call(bar.querySelectorAll('[data-byt]'), function(x){ x.onclick = function(){ gByTab = x.getAttribute('data-byt'); try{ localStorage.setItem('bci_by_tab', gByTab); }catch(e){} byTabs(); window.scrollTo(0, 0); }; });
+}
+// 箱は読み込みが終わってから中身が入るので、変わったらタブを数え直す
+if(gByMode && window.MutationObserver && $('btBody')){
+  var gByMo = new MutationObserver(function(){ clearTimeout(gByMo.t); gByMo.t = setTimeout(byTabs, 120); });
+  gByMo.observe($('btBody'), { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+}
 // ── スタッフの画面（「💜 Beauty」タブ）：相談を受けるスタッフ
-function btCsCan(un){ return isCoreAdmin(un) || isDayStaff(un); }
+function btCsCan(un){ return isCoreAdmin(un) || isDayStaff(un) || isLeader(un); }   // 💜 v194: リーダーも
 function btCsDraw(){
   var box = $('btCs'), me = gBt;
   if(!box || !me) return;
@@ -19559,7 +19623,7 @@ function btDyPub(){
      ビジネスの道 … 受付の記録から自動（ユーザー → 研修生 toMember・研修の受講 trainings・正規メンバーに昇格 promotedAt）
    ・切り口：DAY・体感メニュー・担当・紹介者・参加区分。押した時だけ読む */
 var gHostFollow = {};
-function btFuCan(un){ return isCoreAdmin(un) || (isDayStaff(un) && gHostFollow[un] === true); }
+function btFuCan(un){ return isCoreAdmin(un) || ((isDayStaff(un) || isLeader(un)) && gHostFollow[un] === true); }   // 💜 v194: リーダーは DAY HOST と同じ
 function btFuDaysBetween(a, b){ var p = function(s){ var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ''); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : NaN; }; var x = (p(b) - p(a)) / 864e5; return isNaN(x) ? null : Math.round(x); }
 function btFuLoad(){
   var me = gBt, un = me.un, t = todayStr(), from = (function(){ var d = new Date(); d.setDate(d.getDate() - 90); return mpYmd(d); })();

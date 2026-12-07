@@ -10,7 +10,7 @@
  * firebase-admin はここでは読み込まない（テストで、にせの db・messaging を渡せるように）
  */
 const CARD = 'https://hktymc18.github.io/groove-map/checkin/index.html#c=';
-const STAFF = 'https://hktymc18.github.io/groove-map/checkin/index.html';
+const STAFF = 'https://hktymc18.github.io/groove-map/checkin/index.html#beauty';   // v194: 通知を押すと Beauty スタッフ（受信箱）が開く
 const ICON = 'https://hktymc18.github.io/groove-map/checkin/icon-192.png';
 const ms = (a) => (a && a.toMillis ? a.toMillis() : typeof a === 'number' ? a : (Date.parse(a) || 0));
 
