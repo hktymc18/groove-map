@@ -1,5 +1,5 @@
 // v512: アプリ本体（index.htmlから分離。ブラウザがコンパイル結果を保存でき、2回目以降の起動が速くなる）
-var APP_JS_VERSION = 'v937';
+var APP_JS_VERSION = 'v938';
 // index.htmlとapp.jsの版ズレ検知：アップロード途中や古いキャッシュで組み合わせが食い違ったら
 // app.jsのキャッシュを捨てて1回だけ読み直す。それでも合わなければ案内を出して起動を止める（壊れた組み合わせで保存させない）
 (function() {
@@ -5407,7 +5407,7 @@ function _evMarkIc(e) {
 
 // ── INIT ──
 function init() {
-  var DATA_VERSION = 'v937';
+  var DATA_VERSION = 'v938';
   populateUnionSelects(); // 登録フォームのユニオン選択肢を流し込む
   _unionCfgLoad(); // v838: オーナーが設定したユニオンとUPBD
   // localStorageを完全クリア（旧キャッシュ対策）
@@ -7588,6 +7588,7 @@ function gameRankPaint() {
 }
 // ── お知らせ（リリースノート）：新バージョンを出したらここに追記 ──
 var RELEASE_NOTES = [
+  { v:'v938', d:'2026-12-03', items:['結合（共有）で自分のMAPに見えている人（🔗の人）にも、OLチェックアウトの🎓の印が出るようにしました。持ち主のMAPで受付連携してある人が対象です。中身は、その人を押して持ち主のMAPの「活動」で見られます'] },
   { v:'v937', d:'2026-12-03', items:['カードコレクションで「受付の名簿と紐付いていません」と出た時、ユニオン管理者には「アカウント管理を開く」ボタンを出すようにしました（自分の行の「🎫 受付の名簿と紐付ける」から自分で紐付けられます）'] },
   { v:'v936', d:'2026-12-03', items:['月のカレンダーで、祝日をはさむ2日以上の予定（帯）が、祝日の日だけ1段下がって段差になっていたのを直しました。同じ週の中では帯がまっすぐつながります'] },
   { v:'v935', d:'2026-12-02', items:['パソコンのMAP（ツリー）に「段：1段まで・2段まで…・全段」のタブを付けました。何段目まで出すかを選べます（スマホの「全段・2段 ▾」と同じ）'] },
@@ -11335,7 +11336,7 @@ function buildNodeHTML(m, members, mapType, depth, familyColor, inFamily, family
         var _r9 = _id9 >= 60;
         return '<span title="最終活動から' + _id9 + '日" style="font-size:9px;font-weight:800;color:#fff;background:' + (_r9 ? '#FF5D73' : '#6b7280') + ';border-radius:6px;padding:1px 5px;white-space:nowrap">' + (_r9 ? '\uD83D\uDEA8' : '\uD83D\uDCA4') + _id9 + '日</span>';
       })()
-    + (!isForeign && mapType === 'current' ? _olCoBadge(m) : '') // v799: OLチェックアウトの新着
+    + (mapType === 'current' ? _olCoBadge(m) : '') // v799: OLチェックアウトの新着（v938: 結合の人も）
     + (isForeign ? '<span class="merged-badge">' + icn('link') + evEsc(m._ownerName || '下位') + '</span>' : '')
     + '</div>'
     + '<div style="display:flex;align-items:center;gap:4px;margin-top:2px">' + parentChip
@@ -17010,6 +17011,7 @@ function _olCoStart() {
   _olCoSelf();
   var nos = {};
   _ckSyncMembers().forEach(function(m) { if (m.checkinNo) nos[String(m.checkinNo)] = 1; }); // v800: OUTの人は除く
+  _olCoFgn().forEach(function(m) { if (m.checkinNo) nos[String(m.checkinNo)] = 1; }); // v938: 結合で見えている人（🔗）も
   var list = Object.keys(nos).sort(), own = _ckIsOwner(), un = currentUser.union || '';
   var key = (own ? '*' : un) + '|' + list.join(',');
   if (key === _olCo.key) return;
@@ -17104,6 +17106,10 @@ function _olCoRefresh() {
     try { if (_pp) _ppRender(); } catch (e) {}
     try { if (currentView === 'current') renderCurrentViewLazy(); } catch (e) {}
   }, 300);
+}
+// v938: 結合（共有）で自分のMAPに見えている人。その人の持ち主のMAPで受付連携してあれば番号（checkinNo）が付いている
+function _olCoFgn() {
+  try { return composeMergedInto(_ckOwnMembers(), 'current').filter(function(m) { return m._foreign && !m.deleted && !_ckIsOut(m); }); } catch (e) { return []; }
 }
 function _olCoFor(m) { return (m && m.checkinNo && _olCo.byNo[String(m.checkinNo)]) || []; }
 function _olCoYmd(r) { var y = String(r.ymd || ''); return y.length === 8 ? y.slice(0, 4) + '-' + y.slice(4, 6) + '-' + y.slice(6) : ''; }
@@ -42186,6 +42192,7 @@ function startMergeListener(uid) {
     state.mergedData[uid] = (data && data.members) ? data.members : [];
     if (!state.mergedData[uid].length && state.currentMonth === month) _memFbPrime(uid); // v926 #42: 相手がこの月のMAPをまだ作っていない
     if (currentView === 'current' && !viewingOwnerUid) renderCurrentViewLazy();
+    if (!viewingOwnerUid) setTimeout(function() { try { _olCoStart(); } catch (e) {} }, 0); // v938: 結合の人の OL チェックアウトも読む（番号が変わった時だけ読み直す）
   }, function(err) { console.log('merge listener err:', err && err.message); });
 }
 function isMerged(uid) {
