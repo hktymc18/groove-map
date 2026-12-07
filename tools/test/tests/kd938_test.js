@@ -36,5 +36,5 @@ T.run(async () => {
   w.kadouClose();
   c('閉じる', !w.document.getElementById('kadouOv'));
   w.db.collection = col0;
-  c('APP_JS_VERSION v938 以上', +(/APP_JS_VERSION = 'v(\d+)'/.exec(require('fs').readFileSync(require('path').join(__dirname, '../../../app.js'), 'utf8')) || [0, 0])[1] >= 938);
+  c('APP_JS_VERSION v940 以上', +(/APP_JS_VERSION = 'v(\d+)'/.exec(require('fs').readFileSync(require('path').join(__dirname, '../../../app.js'), 'utf8')) || [0, 0])[1] >= 940);
 });

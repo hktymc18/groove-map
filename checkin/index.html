@@ -3374,10 +3374,11 @@ if(gTrainerMode) document.documentElement.classList.add('trm');   // 🎓 研修
    checkin/index.html を変更したら APP_VER を上げ、CHANGELOG の先頭に
    ユーザー向けの変更点を追記する（CLAUDE.md の規約参照）。
    未読の更新があると📣の横に赤丸が付き、開くと既読になる */
-var APP_VER = 'v192';
+var APP_VER = 'v193';
 // 🙈 お知らせ（更新履歴）の表示を一時停止中（ネタバレ防止・オーナーの指示）。再開するときは false に
 var CHANGELOG_OFF = true;
 var CHANGELOG = [
+  { v: 'v193', d: '2026/12/07', items: ['💜 ラウンジで、効果をうたう言葉が入った投稿を目立たせたり、注意を出したりするのをやめました'] },
   { v: 'v192', d: '2026/12/03', items: ['🔗「⚙ 設定 › 連携」の NAVIGATOR のアカウントを「紐付いている」「名前だけ同じ（まだ紐付いていない）」「アカウントがない」の3つに分けました。今までは、名前が同じアカウントがあるだけの人も「つながっている」に数えていました', '名前だけ同じ人は、この画面でチェックして、まとめて紐付けられます（ユニオン管理者・受付管理者）'] },
   { v: 'v191', d: '2026/12/03', items: ['📊 稼働のお知らせ：「⚙ 設定」で、送る人（ユニオン管理者・リーダー・受付管理者）と系列を選ぶと、その日のイベントの受付を全部終了した時に、その人のスマホ（NAVIGATOR の通知）へ「来た人・来ていない人」が届きます。通知を押すと、その日の稼働が見られます', '「⚙ 設定 › 📊 稼働のお知らせ › 今日の稼働を見る」で、受付中でも今の状況が見られます'] },
   { v: 'v190', d: '2026/12/02', items: ['👤 名前を「姓」と「名」に分けて入れるようにしました（研修生登録・名簿のメンバー追加・編集・ユーザーの編集・研修生にする・はじめての方の登録）。NAVIGATOR の MAP でも姓と名がきれいに分かれます', '⚙ 設定の体制チェックに「姓と名が分かれていない人」を追加：間に空白を入れて、まとめて直せます'] },
@@ -17775,8 +17776,8 @@ function btOkQuery(un){
   var q = db.collection('ckLounge').where('union', '==', un).where('st', '==', 'ok');
   return q.orderBy('okAt', 'desc').limit(30).get().catch(function(){ return q.limit(60).get(); });
 }
-function btLgWarn(x){ return CK_LG_WARN.some(function(w){ return String(x.t || '').indexOf(w) >= 0; }); }
-function btLgTodo(me){ return (me.wait || []).length + (me.ok || []).filter(btLgWarn).length; }
+// 💜 v193: 効果をうたう言葉が入った投稿も、目立たせない・数えない（オーナーの判断）。対応するのは「確認待ち」だけ
+function btLgTodo(me){ return (me.wait || []).length; }
 function btSegLoad(seg){
   var me = gBt;
   if(!me || me[seg]){ btDraw(); return; }
@@ -17790,14 +17791,12 @@ function btDot(){
   var d = document.querySelector('nav button[data-pane="pBeauty"] .nav-dot');
   if(d) d.hidden = !(gBt && gBt.ok && btLgTodo(gBt));
 }
-// 名前・コース・文（効果をうたう言葉は黄色）と、押せるボタン
+// 名前・コース・文と、押せるボタン（v193: 効果をうたう言葉の印は付けない）
 function ckLgMark(t){
-  var s = esc(t);
-  CK_LG_WARN.forEach(function(w){ s = s.split(esc(w)).join('<mark class="lg-warn">' + esc(w) + '</mark>'); });
-  return s;
+  return esc(t);
 }
 function btLgRow(x, seg){
-  var warn = btLgWarn(x);
+  var warn = false;   // v193: 効果をうたう言葉の投稿も、ほかと同じに出す
   var btns = seg === 'wait' ? '<button data-lgok="' + esc(x.id) + '" class="primary">出す</button><button data-lgng="' + esc(x.id) + '">出さない</button>'
     : seg === 'ok' ? '<button data-lgng="' + esc(x.id) + '" class="danger ghost">取り下げる</button>'
     : '<button data-lgok="' + esc(x.id) + '">戻す</button>';
@@ -17822,9 +17821,9 @@ function btDraw(){
   var segs = (nW ? [['wait', '確認待ち']] : []).concat([['ok', '出ている'], ['ng', '取り下げた']]);
   box.innerHTML = '<div class="bt-wrap">'
     + '<div class="bt-box"><h3>いま対応すること — ' + esc(me.un) + '</h3><div class="bt-todo">'
-    +   '<button type="button" data-go="btLg"' + (nT ? ' class="hot"' : '') + '><b>' + nT + '件</b>ラウンジの気になる投稿</button>'
+    +   '<button type="button" data-go="btLg"' + (nT ? ' class="hot"' : '') + '><b>' + nT + '件</b>ラウンジの確認待ちの投稿</button>'
     +   '<button type="button" data-go="btNt"><b>' + me.items.length + '件</b>出ているお知らせ（5件まで）</button>'
-    + '</div>' + (nT ? '' : '<p class="bt-note">効果をうたう言葉が入った投稿はありません。</p>') + '</div>'
+    + '</div></div>'
     + '<div class="bt-box" id="btDay"></div>'
     + '<div class="bt-box" id="btRq"></div>'
     + '<div class="bt-box hide" id="btFu"></div>'
@@ -17838,7 +17837,7 @@ function btDraw(){
             + '<button type="button" data-del="' + i + '" class="danger ghost" style="flex:0 0 auto;">消す</button></div>';
         }).join('') : empty('まだありません。'))
     +   '</div></div>'
-    + '<div class="bt-box" id="btLg"><h3>💬 ラウンジ' + hq('ユーザーの投稿は、承認なしで、すぐ同じユニオンのユーザーのアプリに出ます。ふさわしくない投稿は「取り下げる」で出ないようにできます（アプリには10分ほどで反映）。効果をうたう言葉が入った投稿は黄色で目立たせ、タブに赤丸が付きます。') + '</h3>'
+    + '<div class="bt-box" id="btLg"><h3>💬 ラウンジ' + hq('ユーザーの投稿は、承認なしで、すぐ同じユニオンのユーザーのアプリに出ます。ふさわしくない投稿は「取り下げる」で出ないようにできます（アプリには10分ほどで反映）。') + '</h3>'
     +   '<div class="rkseg" id="btLgSeg" role="tablist">' + segs.map(function(g){
           var n = g[0] === 'wait' ? nW : me[g[0]] ? me[g[0]].length : null;
           return '<button type="button" role="tab" data-seg="' + g[0] + '"' + (g[0] === gBtSeg ? ' class="on" aria-selected="true"' : ' aria-selected="false"') + '>' + g[1] + (n === null ? '' : '（' + n + '）') + '</button>';
