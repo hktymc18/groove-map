@@ -66,19 +66,16 @@ T.run(async () => {
   // ④ 行動
   w.p2S3Tab(2); await sleep(40);
   c('行動：4分野の切りかえ', $$('.s3-chips span').length === 4 && /フロント作り/.test($('.s3-chips span.on').textContent));
-  const inp = $('#p2ShIn_front'); inp.value = 'リストアップ書き直し';
-  inp.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter' })); await sleep(40);
+  // v939: 下の「＋ 行動を足す」の欄と「例を見る」は廃止。最初から並んだ空いた枠に書く
+  const inp = $('#p2ShIn_front_0'); inp.value = 'リストアップ書き直し';
+  inp.dispatchEvent(new w.Event('change')); await sleep(60);
   const acts = () => w.state.events.filter(e => e.planCat === 'front' && e.planYm === ym && !e.deleted);
-  c('下の欄に書いて Enter で行動に', acts().length === 1 && acts()[0].title === 'リストアップ書き直し' && $$('#p2S3P .s3-ar').length === 1);
-  $('#p2S3P .s3-ar .ck').click(); await sleep(40);
-  c('✓でやった', acts()[0].done === true && $('#p2S3P .s3-ar').classList.contains('dn'));
-  w.p2S3Sheet('ex:front'); await sleep(30);
-  c('例を見る：読むだけ（押しても足さない・ボタンなし）', $$('.s3-sh .s3-ex').length >= 3 && !$$('.s3-sh .s3-ex').some(x => x.getAttribute('onclick')) && !/足す|使う/.test($$('.s3-sh .s3-ex').map(x => x.textContent).join('')));
-  $$('.s3-sh .s3-ex')[1].click(); await sleep(10);
-  c('例を押しても行動は増えない', acts().length === 1);
-  w.p2S3Sheet('');
+  c('空いた枠に書くと行動に', acts().length === 1 && acts()[0].title === 'リストアップ書き直し' && $$('#p2S3P .s3-ar:not(.nw)').length === 1);
+  $('#p2S3P .s3-ar:not(.nw) .ck').click(); await sleep(40);
+  c('✓でやった', acts()[0].done === true && $('#p2S3P .s3-ar:not(.nw)').classList.contains('dn'));
+  c('「例を見る」と下の「＋ 行動を足す」は無い', !$('.s3-add') && !/例を見る/.test($('#p2S3P').textContent));
   w.p2S3Cat('dist'); await sleep(30);
-  c('分野を切りかえ', /流通/.test($('.s3-chips span.on').textContent) && !!$('#p2ShIn_dist'));
+  c('分野を切りかえ', /流通/.test($('.s3-chips span.on').textContent) && !!$('#p2ShIn_dist_0'));
 
   // ⑤ 振り返り
   const P = w._p2ShM(pv); P.kpi.ur = 4; P.man.ur = 1; P.kpi.ct = 10; P.man.ct = 12;
@@ -120,5 +117,5 @@ T.run(async () => {
   setWH(390, 844); w._uxSync && w._uxSync();
   // 見るだけの時
   w.viewingOwnerUid = 'other'; w.state.isEditor = false; w.renderPlan(); await sleep(40);
-  c('見るだけの時：書く欄なし', !!$('#p2S3') && !$('.s3-add'));
+  c('見るだけの時：書く欄なし', !!$('#p2S3') && !$('.s3-add') && !$('#p2S3P .s3-ar.nw') && !$('.s3-addr'));
 });
