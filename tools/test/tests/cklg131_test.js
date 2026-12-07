@@ -70,7 +70,7 @@ const OWNER = 'j2DPDAccCygHmR9i5K3bTvHnH0V2';
     c('研修生になったユーザーのカードには出ない', (await o3.ev(`document.getElementById('lgArea').innerHTML`)) === '');
     await o3.ctx.close();
   }
-  // ③ スタッフ：前の版で投稿された確認待ちが残っている時（出す・出さない・取り下げる・効果をうたう言葉を目立たせる）
+  // ③ スタッフ：前の版で投稿された確認待ちが残っている時（出す・出さない・取り下げる・v193 から効果をうたう言葉は目立たせない）
   {
     const data = { 'checkinUnions/GRANT': { name: 'GRANT', unionAdmins: [OWNER] },
       'ckLounge/w1': { union: 'GRANT', uid: 'u1', n: '見本 はなこ', co: 'ダイエット編', t: '今週は毎日歩けました', st: 'wait', at: 1 },
@@ -84,7 +84,7 @@ const OWNER = 'j2DPDAccCygHmR9i5K3bTvHnH0V2';
     await ev(`document.querySelector('#btLgSeg [data-seg="wait"]').click()`); await wt(300);
     const m = await ev(`document.getElementById('btLg').innerText`);
     c('v156: 確認待ちが残っていれば「確認待ち」も出る。2件（ほかのユニオンは出ない）', /確認待ち（2）/.test(m) && /今週は毎日歩けました/.test(m) && !/ほかのユニオン/.test(m), m);
-    c('効果をうたう言葉（アトピー・治った）を目立たせる', (await ev(`document.querySelectorAll('#btLgList .lg-q.warn').length`)) === 1 && (await ev(`document.querySelectorAll('#btLgList mark.lg-warn').length`)) >= 2 && /内容を確かめてください/.test(m));
+    c('（v193）効果をうたう言葉（アトピー・治った）が入っていても、目立たせず・メッセージも出さない', (await ev(`document.querySelectorAll('#btLgList .lg-q.warn').length`)) === 0 && (await ev(`document.querySelectorAll('#btLgList mark').length`)) === 0 && !/内容を確かめてください/.test(m));
     await page.screenshot({ path: OUT + '/cklg131_staff.png' });
     await ev(`document.querySelector('#btLgList [data-lgok="w1"]').click()`); await wt(500);
     const w1 = JSON.parse(await ev(`JSON.stringify(window.__FBDATA['ckLounge/w1'])`));
