@@ -1,5 +1,5 @@
 // v512: アプリ本体（index.htmlから分離。ブラウザがコンパイル結果を保存でき、2回目以降の起動が速くなる）
-var APP_JS_VERSION = 'v942';
+var APP_JS_VERSION = 'v943';
 // index.htmlとapp.jsの版ズレ検知：アップロード途中や古いキャッシュで組み合わせが食い違ったら
 // app.jsのキャッシュを捨てて1回だけ読み直す。それでも合わなければ案内を出して起動を止める（壊れた組み合わせで保存させない）
 (function() {
@@ -5407,7 +5407,7 @@ function _evMarkIc(e) {
 
 // ── INIT ──
 function init() {
-  var DATA_VERSION = 'v942';
+  var DATA_VERSION = 'v943';
   populateUnionSelects(); // 登録フォームのユニオン選択肢を流し込む
   _unionCfgLoad(); // v838: オーナーが設定したユニオンとUPBD
   // localStorageを完全クリア（旧キャッシュ対策）
@@ -7588,6 +7588,7 @@ function gameRankPaint() {
 }
 // ── お知らせ（リリースノート）：新バージョンを出したらここに追記 ──
 var RELEASE_NOTES = [
+  { v:'v943', d:'2026-12-07', items:['予定の「繰り返し」に「毎年」を足しました（誕生日・記念日など）。毎年同じ月日に入ります（2/29 は、うるう年でない年は 2/28）','毎年を選ぶと「いつまで」は10年先になります（変えられます）'] },
   { v:'v942', d:'2026-12-07', items:['年の目標・ロードマップのマイルストーンで、「F」の表記を「フロント数」にしました','③ 今 → 必要 → ギャップの「⚙ 設定」を押すと、計算の設定（BR 1本に必要なフロントなど）が見出しのすぐ下に開くようにしました（今までは表の下に開いていて、押しても何も起きないように見えていました）'] },
   { v:'v941', d:'2026-12-07', items:['計画シートの行動の四角を押すと、✓ 完了・● 進行中・→ 先送り・× 削除 を選べるようになりました（PC・スマホ）','→ 先送りにすると、翌月の計画シートの同じ分野に同じ行動が自動で入ります（期日は空。翌月の行に「←○月から」）。今月には「→ ○月へ先送り」で残ります','× 削除は ToDo からも消えますが、計画シートには取り消し線で残ります。先送り・削除にした行動は今月の数に入りません。もう一度押すと元に戻せます'] },
   { v:'v940', d:'2026-12-07', items:['📊 HOME に「今日の稼働」を追加しました（稼働のお知らせを受け取る人・ユニオン管理者・リーダー・受付管理者だけ）。受付で「受付を終了」すると届く通知を消した後でも、その日の「来た人・来ていない人」を見られます'] },
@@ -22024,7 +22025,9 @@ function _cvDayHtml(ds) {
 //  時刻は今までと同じ「開始〜終了」の欄＋数字パッド。色はカテゴリの選択画面（名前・色の編集もそこで）
 var _ef = null;
 var EV_RMD = [['', 'なし'], ['0', 'ちょうど'], ['10', '10分前'], ['30', '30分前'], ['60', '1時間前'], ['1440', '前日']];
-var EV_REP = [['', 'なし'], ['d', '毎日'], ['wd', '平日（月〜金）'], ['w', '毎週'], ['2w', '隔週'], ['m', '毎月']]; // v925: 平日
+var EV_REP = [['', 'なし'], ['d', '毎日'], ['wd', '平日（月〜金）'], ['w', '毎週'], ['2w', '隔週'], ['m', '毎月'], ['y', '毎年']]; // v925: 平日／v943: 毎年
+// v943: 「いつまで」の決まりの日（毎年は10年先・ほかは3か月先）。自分で日付を変えたら、それを使い続ける
+function _evRepUntilDef(date, rep) { if (rep !== 'y') return _evYmdAdd(date, 90); var q = String(date || evTodayYmd()).split('-'), d = new Date(+q[0] + 10, +q[1] - 1, +q[2]); return evYmd(d); }
 function _efCss() {
   if (document.getElementById('efCss')) return;
   var st = document.createElement('style'); st.id = 'efCss';
@@ -22225,8 +22228,8 @@ function efWho(id) {
 }
 function efVis(v) { _efKeepTitle(); efSet('vis', v, '出すカレンダー'); }
 function efRemind(v) { _efKeepTitle(); efSet('remind', v, '通知'); }
-function efRep(v) { _efKeepTitle(); if (_ef && _ef.mode === 'add') { _ef.o.rep = v; if (v && !_ef.o.repUntil) _ef.o.repUntil = _evYmdAdd(_ef.o.date, 90); _efRender(); } }
-function efRepUntil(v) { if (_ef && _ef.mode === 'add') _ef.o.repUntil = v || ''; }
+function efRep(v) { _efKeepTitle(); if (_ef && _ef.mode === 'add') { _ef.o.rep = v; if (v && (!_ef.o.repUntil || _ef.o.repAuto !== false)) { _ef.o.repUntil = _evRepUntilDef(_ef.o.date, v); _ef.o.repAuto = true; } _efRender(); } }
+function efRepUntil(v) { if (_ef && _ef.mode === 'add') { _ef.o.repUntil = v || ''; _ef.o.repAuto = false; } }
 function efUnion(on) { _efKeepTitle(); if (_ef && _ef.mode === 'add') { _ef.o.union = typeof on === 'string' && on ? on : !!on; _efRender(); } } // v831: ユニオン名＝そのユニオンへ配信
 function _efUnionList() { // 予定を配信できるユニオン（所属ユニオンの管理者なら所属ユニオン＋兼務のユニオン）
   if (!currentUser || viewingOwnerUid) return [];
@@ -36468,7 +36471,7 @@ function _tdSeriesMark(e) {
     if (nextD) {
       var dd = Math.round((new Date(nextD) - new Date(e.date)) / 86400000);
       if (e.repKind === 'wd') lbl = icn('repeat') + '平日'; else // v925
-      lbl = dd === 1 ? icn('repeat') + '毎日' : (dd === 7 ? icn('repeat') + '毎週' : (dd === 14 ? icn('repeat') + '隔週' : ((dd >= 28 && dd <= 31) ? icn('repeat') + '毎月' : icn('repeat'))));
+      lbl = dd === 1 ? icn('repeat') + '毎日' : (dd === 7 ? icn('repeat') + '毎週' : (dd === 14 ? icn('repeat') + '隔週' : ((dd >= 28 && dd <= 31) ? icn('repeat') + '毎月' : ((dd >= 365 && dd <= 366) ? icn('repeat') + '毎年' : icn('repeat'))))); // v943: 毎年
     }
   } catch(eS) {}
   return ' <span style="color:var(--purple);font-weight:700">' + lbl + '</span>';
@@ -38438,12 +38441,13 @@ function evRepeatChanged() {
   var w = document.getElementById('evRepeatUntilWrap');
   if (w) w.style.display = v ? '' : 'none';
   var u = document.getElementById('evRepeatUntil');
-  if (v && u && !u.value) {
+  if (u && !u._repW) { u._repW = 1; u.addEventListener('change', function() { u.dataset.auto = ''; }); } // v943: 自分で変えた日はそのまま
+  if (v && u && (!u.value || u.dataset.auto === '1')) {
     var base = (document.getElementById('evDate') || {}).value || evTodayYmd();
     var p = base.split('-');
     var d = new Date(parseInt(p[0],10), parseInt(p[1],10)-1, parseInt(p[2],10));
-    d.setMonth(d.getMonth() + 3);
-    u.value = evYmd(d);
+    if (v === 'y') d.setFullYear(d.getFullYear() + 10); else d.setMonth(d.getMonth() + 3); // v943: 毎年は10年先まで
+    u.value = evYmd(d); u.dataset.auto = '1';
   }
 }
 function _evCreateSeries(base, rep, untilYmd) {
@@ -38455,7 +38459,7 @@ function _evCreateSeries(base, rep, untilYmd) {
     until = new Date(parseInt(q[0],10), parseInt(q[1],10)-1, parseInt(q[2],10));
   } else {
     until = new Date(cur.getTime());
-    until.setMonth(until.getMonth() + 3);
+    if (rep === 'y') until.setFullYear(until.getFullYear() + 10); else until.setMonth(until.getMonth() + 3); // v943: 毎年は10年先まで
   }
   var sid = 'sr_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
   base.seriesId = sid;
@@ -38479,6 +38483,10 @@ function _evCreateSeries(base, rep, untilYmd) {
       var nm = new Date(parseInt(p[0],10), parseInt(p[1],10)-1 + mi, 1);
       var last = new Date(nm.getFullYear(), nm.getMonth() + 1, 0).getDate();
       cur = new Date(nm.getFullYear(), nm.getMonth(), Math.min(domBase, last));
+    } else if (rep === 'y') { // v943: 毎年。同じ月日（2/29 は、うるう年でない年は 2/28）
+      mi++;
+      var ny = parseInt(p[0],10) + mi, mo0 = parseInt(p[1],10) - 1, lastY = new Date(ny, mo0 + 1, 0).getDate();
+      cur = new Date(ny, mo0, Math.min(domBase, lastY));
     } else break;
     if (cur > until) break;
     var inst = {
