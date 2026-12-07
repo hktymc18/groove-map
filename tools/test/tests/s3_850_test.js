@@ -71,7 +71,7 @@ T.run(async () => {
   inp.dispatchEvent(new w.Event('change')); await sleep(60);
   const acts = () => w.state.events.filter(e => e.planCat === 'front' && e.planYm === ym && !e.deleted);
   c('空いた枠に書くと行動に', acts().length === 1 && acts()[0].title === 'リストアップ書き直し' && $$('#p2S3P .s3-ar:not(.nw)').length === 1);
-  $('#p2S3P .s3-ar:not(.nw) .ck').click(); await sleep(10); // v940: 押すと印を選ぶメニュー
+  $('#p2S3P .s3-ar:not(.nw) .ck').click(); await sleep(10); // v941: 押すと印を選ぶメニュー
   [...w.document.querySelectorAll('#p2ShMkOv .p2mk-b')][0].click(); await sleep(40);
   c('✓でやった', acts()[0].done === true && $('#p2S3P .s3-ar:not(.nw)').classList.contains('dn'));
   c('「例を見る」と下の「＋ 行動を足す」は無い', !$('.s3-add') && !/例を見る/.test($('#p2S3P').textContent));
