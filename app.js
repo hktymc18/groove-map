@@ -1,5 +1,5 @@
 // v512: アプリ本体（index.htmlから分離。ブラウザがコンパイル結果を保存でき、2回目以降の起動が速くなる）
-var APP_JS_VERSION = 'v939';
+var APP_JS_VERSION = 'v942';
 // index.htmlとapp.jsの版ズレ検知：アップロード途中や古いキャッシュで組み合わせが食い違ったら
 // app.jsのキャッシュを捨てて1回だけ読み直す。それでも合わなければ案内を出して起動を止める（壊れた組み合わせで保存させない）
 (function() {
@@ -5407,7 +5407,7 @@ function _evMarkIc(e) {
 
 // ── INIT ──
 function init() {
-  var DATA_VERSION = 'v939';
+  var DATA_VERSION = 'v942';
   populateUnionSelects(); // 登録フォームのユニオン選択肢を流し込む
   _unionCfgLoad(); // v838: オーナーが設定したユニオンとUPBD
   // localStorageを完全クリア（旧キャッシュ対策）
@@ -7588,6 +7588,9 @@ function gameRankPaint() {
 }
 // ── お知らせ（リリースノート）：新バージョンを出したらここに追記 ──
 var RELEASE_NOTES = [
+  { v:'v942', d:'2026-12-07', items:['年の目標・ロードマップのマイルストーンで、「F」の表記を「フロント数」にしました','③ 今 → 必要 → ギャップの「⚙ 設定」を押すと、計算の設定（BR 1本に必要なフロントなど）が見出しのすぐ下に開くようにしました（今までは表の下に開いていて、押しても何も起きないように見えていました）'] },
+  { v:'v941', d:'2026-12-07', items:['計画シートの行動の四角を押すと、✓ 完了・● 進行中・→ 先送り・× 削除 を選べるようになりました（PC・スマホ）','→ 先送りにすると、翌月の計画シートの同じ分野に同じ行動が自動で入ります（期日は空。翌月の行に「←○月から」）。今月には「→ ○月へ先送り」で残ります','× 削除は ToDo からも消えますが、計画シートには取り消し線で残ります。先送り・削除にした行動は今月の数に入りません。もう一度押すと元に戻せます'] },
+  { v:'v940', d:'2026-12-07', items:['📊 HOME に「今日の稼働」を追加しました（稼働のお知らせを受け取る人・ユニオン管理者・リーダー・受付管理者だけ）。受付で「受付を終了」すると届く通知を消した後でも、その日の「来た人・来ていない人」を見られます'] },
   { v:'v939', d:'2026-12-07', items:['スマホの計画シート「行動」に、PCと同じく最初から空いた枠（5つ以上）を並べました。例は枠の中に薄い字で出ます（押しても入りません。ヒントです）','空いた枠にそのまま書くと行動になります。「次へ」で下の枠に移って続けて書けます。足りない時は「＋ 行を追加」','「例を見る」と、下の「＋ 行動を足す」の欄はなくしました'] },
   { v:'v938', d:'2026-12-03', items:['結合（共有）で自分のMAPに見えている人（🔗の人）にも、OLチェックアウトの🎓の印が出るようにしました。持ち主のMAPで受付連携してある人が対象です。中身は、その人を押して持ち主のMAPの「活動」で見られます'] },
   { v:'v937', d:'2026-12-03', items:['カードコレクションで「受付の名簿と紐付いていません」と出た時、ユニオン管理者には「アカウント管理を開く」ボタンを出すようにしました（自分の行の「🎫 受付の名簿と紐付ける」から自分で紐付けられます）'] },
@@ -9947,6 +9950,7 @@ function _phHtml(o) { // o: { li, pct, streak, thisW, dwTxt, deltaCls, ftue, com
           + (x.k !== 'leader' ? '<span class="bt" onclick="event.stopPropagation();ckRecord(\'' + m.id + '\',\'' + x.k + '\')">' + (x.k === 'trainee' ? '研修' : 'OL') + '</span>' : '') + '<span class="bt g" onclick="event.stopPropagation();phToDp(\'' + m.id + '\')">ToDoへ</span></div>'; }).join('')
       + (ppl.length > 6 ? '<div class="ph-mr lk" onclick="window._phAll=!window._phAll;renderHome()">' + (all ? '少なく表示' : 'すべて表示（' + ppl.length + '人）') + '</div>' : '')
       : '<div class="ph-em">今フォローが必要な人はいません 👍</div>')
+    + (function() { _kadouCheck(); return _kadouMe ? '<div class="ph-h" style="margin-top:14px" onclick="kadouOpen()">📊 今日の稼働<em></em><span>ひらく ›</span></div>' : ''; })() // v940（受付 v191）
     + (currentUser ? '<div class="ph-h" style="margin-top:14px" onclick="cardColOpen()">🃏 カードコレクション<em>' + (currentUser.ckNo && cardColNew().length ? '新着' + cardColNew().length : '') + '</em><span>ひらく ›</span></div>' : '') // v801／v877: 紐付いていない人にも出す（押すと案内）
     + '<div class="ph-h" style="margin-top:14px" onclick="reapOpen()">🔄 再アプローチ<em>' + due + '人</em><span>ひらく ›</span></div><div class="ph-em" style="text-align:left">' + (due ? '声をかける時期が来た人がいます' : '時期が来た人はまだいません') + '</div>'
     + '</div>';
@@ -17099,6 +17103,40 @@ function cardColClose() {
   var ov = document.getElementById('cardColOv'); if (ov) ov.remove();
   _cardColCheck();
 }
+// ── 📊 v940（受付 v191）: 今日の稼働（稼働のお知らせ）──
+//   受付で「受付を終了」すると、送り先に「来た人・来ていない人」の通知が届く。通知を消した後でも見られるよう、HOME に入口を置く。
+//   出すのは、自分のユニオンの稼働のお知らせの送り先（checkinUnions.kadouNotify）・ユニオン管理者・リーダー・受付管理者だけ。
+//   確かめるのは1日1回（端末に覚える）。画面は受付システムの #kadou ページを埋め込む（同じサイトなのでログインもそのまま）
+var _kadouMe = null;
+function _kadouCheck() {
+  if (!db || !currentUser || !currentUser.uid || !currentUser.union || viewingOwnerUid) return;
+  var k = 'gm_kadou_' + currentUser.uid, today = evTodayYmd();
+  try { var c0 = JSON.parse(localStorage.getItem(k) || 'null'); if (c0 && c0.day === today && c0.un === currentUser.union) { _kadouMe = c0.on ? c0 : null; return; } } catch (e) {}
+  if (_kadouCheck.busy) return;
+  _kadouCheck.busy = 1;
+  db.collection('checkinUnions').doc(currentUser.union).get().then(function(s) {
+    var u = (s.exists && s.data()) || {}, uid = currentUser.uid;
+    var on = !!(u.kadouNotify || {})[uid] || ['unionAdmins', 'leaders', 'admins'].some(function(f) { return (u[f] || []).indexOf(uid) >= 0; });
+    var c = { day: today, on: on, un: currentUser.union };
+    try { localStorage.setItem(k, JSON.stringify(c)); } catch (e2) {}
+    _kadouMe = on ? c : null;
+    if (on) { try { if (currentView === 'menu') renderMenuHub(); else if (currentView === 'home' && isPCMode()) renderHome(); } catch (e3) {} }
+  }).catch(function() {}).then(function() { _kadouCheck.busy = 0; });
+}
+function kadouOpen() {
+  if (!_kadouMe) return;
+  var old = document.getElementById('kadouOv'); if (old) old.remove();
+  var ov = document.createElement('div');
+  ov.id = 'kadouOv';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:10040;display:flex;flex-direction:column;background:var(--bg,#0b1118)';
+  var src = 'checkin/index.html#kadou=' + encodeURIComponent(_kadouMe.un) + '_' + evTodayYmd().replace(/-/g, '') + '&th=' + (document.body.classList.contains('light') ? 'light' : 'dark');
+  ov.innerHTML = '<div style="display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top,0px) + 8px) 12px 8px;border-bottom:1px solid var(--border,#223)">'
+    + '<b style="flex:1;font-size:16px">📊 今日の稼働</b>'
+    + '<span onclick="kadouClose()" style="padding:6px 10px;font-size:20px;cursor:pointer;color:var(--text-mid)" title="閉じる">✕</span></div>'
+    + '<iframe src="' + src + '" title="今日の稼働" style="flex:1;width:100%;border:0;background:transparent"></iframe>';
+  document.body.appendChild(ov);
+}
+function kadouClose() { var ov = document.getElementById('kadouOv'); if (ov) ov.remove(); }
 var _olCoRT = null;
 function _olCoRefresh() {
   clearTimeout(_olCoRT);
@@ -24263,6 +24301,7 @@ function renderMenuHub() {
     + sb(icn('target') + ' 理想MAP', 'switchView(\'ideal\')') + sb(icn('clipboard') + ' OL', 'switchView(\'ol\')')
     + sb(icn('refresh') + ' 再アプローチ', 'reapOpen()', (_reapproach && _reapproach.length) || '');
   if (currentUser) S += sb('🃏 カードコレクション', 'cardColOpen()', (currentUser.ckNo && cardColNew().length) || ''); // v801／v877: 紐付いていない人にも出す（押すと案内）
+  _kadouCheck(); if (_kadouMe) S += sb('📊 今日の稼働', 'kadouOpen()'); // v940（受付 v191）: 稼働のお知らせの送り先・ユニオン管理者・リーダー・受付管理者
   // v684: ユニオン予定は「設定 › カレンダー」の中へ
   if (sharedOwners && sharedOwners.length) S += sb(icn('share2') + ' 共有MAP', 'openSharedDashboard()', sharedOwners.length);
   if (typeof _fitOwner === 'function' && _fitOwner()) S += sb(icn('dumbbell') + ' トレーニング', 'fitOpen()');
@@ -30882,7 +30921,7 @@ function loadEvents(uid) {
     try {
       var _cut = new Date(Date.now() - 30 * 86400000).toISOString();
       state.trashEvents = state.trashEvents.filter(function(e){
-        if ((e.deletedAt || '') && e.deletedAt < _cut) {
+        if ((e.deletedAt || '') && e.deletedAt < _cut && e.shSt !== 'next' && e.shSt !== 'drop') { // v941: 計画シートの → × は記録として残す
           db.doc('maps/' + uid + '/events/' + e.id).delete().catch(function(){});
           return false;
         }
@@ -36356,6 +36395,7 @@ function tdTrashRestore(id) {
   var e = tdTrashTake(id);
   if (!e) return;
   e.deleted = ''; e.deletedAt = '';
+  if (e.shSt === 'next' || e.shSt === 'drop') { e.shSt = ''; e.shTo = ''; } // v941: ごみ箱から戻したら、計画シートの印も外す
   e.updatedAt = new Date().toISOString();
   state.events.push(e);
   saveEventDoc(e);
@@ -43237,7 +43277,7 @@ function _p2ShCol(p) { return p >= 100 ? 'var(--accent)' : (p >= 50 ? '#5AD7FF' 
 // v787: 行動の期日（「日付だけ」は shD に入れる＝ToDo・カレンダーには出ない）
 function _p2ShD(e) { return (e && (e.date || e.shD)) || ''; }
 function _p2ShActs(ym, cat) {
-  return (state.events || []).filter(function(e) { return e && !e.deleted && (e.type === 'task' || e.planCat) && e.planYm === ym && (!cat || e.planCat === cat); })
+  return (state.events || []).filter(function(e) { return e && !e.deleted && (e.type === 'task' || e.planCat) && e.planYm === ym && (!cat || e.planCat === cat) && e.shSt !== 'next'; }) // v941: 先送りした予定は今月の数から外す
     .sort(function(a, b) { return (a.done ? 1 : 0) - (b.done ? 1 : 0) || String(_p2ShD(a) || '9999').localeCompare(String(_p2ShD(b) || '9999')) || String(a.createdAt || '').localeCompare(String(b.createdAt || '')); });
 }
 function _p2ShSum(ym) { // 入口のタイル用
@@ -43329,7 +43369,82 @@ function p2ShActAdd(cat) {
   renderPlan();
   setTimeout(function() { var el = document.getElementById('p2ShIn_' + cat); if (el) el.focus(); }, 30); // 続けて足せるように
 }
-function _p2ShActGone(ym, cat) { return (state.trashEvents || []).filter(function(e) { return e && e.planCat === cat && e.planYm === ym && !e.shOut; }); }
+function _p2ShActGone(ym, cat) { return (state.trashEvents || []).filter(function(e) { return e && e.planCat === cat && e.planYm === ym && !e.shOut && e.shSt !== 'next' && e.shSt !== 'drop'; }); }
+// ════ v941: 行動の印（✓ 完了・● 進行中・→ 先送り・× 削除）════
+//  e.shSt = 'doing' | 'next' | 'drop'（✓ は今までどおり e.done）。消す時は '' にする（保存は merge のため）
+//  → 先送り：翌月の同じ分野に同じ名前の行動を作る（期日は空・e.shFrom＝元の月）。元の行動は今月に「→ 1月へ」で残す
+//     （ToDo のタスクはごみ箱の形で隠す＝ToDo に2つ出さない。予定はカレンダーに残す）。× 削除：ごみ箱の形で隠して今月に × で残す
+//  印の付いたごみ箱の行動は30日で消さない（記録として残す）
+function _p2ShMkOf(e) { return e.done ? '✔' : e.shSt === 'doing' ? '●' : e.shSt === 'next' ? '→' : e.shSt === 'drop' ? '×' : ''; }
+function _p2ShActMarked(ym, cat) {
+  var f = function(e) { return e && e.planCat === cat && e.planYm === ym && !e.shOut && (e.shSt === 'next' || e.shSt === 'drop'); };
+  return (state.events || []).filter(function(e) { return f(e) && !e.deleted; }).concat((state.trashEvents || []).filter(f));
+}
+function _p2ShMkFind(id) { return findEvent(id) || (state.trashEvents || []).filter(function(x) { return x.id === id; })[0] || null; }
+function _p2ShMkLb(e) { return e.shSt === 'next' ? '→ ' + _p2ShMonLb(e.shTo || _p2YmAdd(e.planYm, 1)) + 'へ先送り' : '× 削除'; }
+function _p2ShSoftDel(e, ol) { // ToDo・カレンダーから隠す（ごみ箱の形。トーストは出さない）
+  for (var i = 0; i < state.events.length; i++) { if (state.events[i].id === e.id) { state.events.splice(i, 1); break; } }
+  e.deleted = true; e.deletedAt = new Date().toISOString(); e.updatedAt = e.deletedAt;
+  state.trashEvents = state.trashEvents || []; state.trashEvents.push(e);
+  try { _notifQueueDelete(e.id); } catch (eN) {}
+  try { if (ol && e.olGid) _olDropForEvent(e); } catch (eO) {}
+}
+function _p2ShUnDel(e) { tdTrashTake(e.id); e.deleted = ''; e.deletedAt = ''; state.events.push(e); try { if (e.olGid && e.shSt === 'drop') _olFromEvent(e); } catch (eO) {} }
+function p2ShMk(id) {
+  if (_p2ShRo()) return;
+  var e = _p2ShMkFind(id); if (!e) return;
+  var B = function(k, ic, lb, cls) { return '<div class="p2mk-b' + (cls ? ' ' + cls : '') + '" onclick="p2ShMkSet(\'' + id + '\',\'' + k + '\')"><i>' + ic + '</i>' + lb + '</div>'; };
+  var marked = e.shSt === 'next' || e.shSt === 'drop', cur = _p2ShMkOf(e);
+  var h = '<div class="p2mk-bx" onclick="event.stopPropagation()"><div class="p2mk-t">' + evEsc(e.title || '') + '</div>'
+    + (marked ? '<div class="p2mk-n">' + _p2ShMkLb(e) + 'にしています</div>' + B('undo', '↩', e.shSt === 'next' ? '先送りをやめて今月に戻す' : '削除をやめて戻す')
+      : B('done', '✔', '完了', cur === '✔' ? 'on' : '') + B('doing', '●', '進行中', cur === '●' ? 'on' : '') + B('next', '→', '先送り（' + _p2ShMonLb(_p2YmAdd(e.planYm || _p2ShYmN(), 1)) + 'の計画シートへ）') + B('drop', '×', '削除') + (cur ? B('none', '', '印を外す', 'm') : ''))
+    + '<div class="p2mk-x" onclick="p2ShMkClose()">閉じる</div></div>';
+  _p2ShMkCss();
+  var ov = document.getElementById('p2ShMkOv'); if (!ov) { ov = document.createElement('div'); ov.id = 'p2ShMkOv'; ov.onclick = p2ShMkClose; document.body.appendChild(ov); }
+  ov.innerHTML = h;
+}
+function p2ShMkClose() { var ov = document.getElementById('p2ShMkOv'); if (ov) ov.remove(); }
+function _p2ShMkCss() {
+  if (document.getElementById('p2ShMkCss')) return;
+  var st = document.createElement('style'); st.id = 'p2ShMkCss';
+  st.textContent = '#p2ShMkOv{position:fixed;inset:0;z-index:10060;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}@media(min-width:768px){#p2ShMkOv{align-items:center}}'
+    + '.p2mk-bx{width:100%;max-width:400px;box-sizing:border-box;background:var(--surface);border-radius:18px 18px 0 0;padding:16px 16px calc(14px + env(safe-area-inset-bottom,0px))}@media(min-width:768px){.p2mk-bx{border-radius:16px}}'
+    + '.p2mk-t{font-size:15px;font-weight:900;margin:0 4px 10px;line-height:1.4}.p2mk-n{font-size:13px;font-weight:800;color:var(--text-mid);margin:0 4px 10px}'
+    + '.p2mk-b{display:flex;align-items:center;gap:12px;padding:13px 12px;border-radius:12px;font-size:15.5px;font-weight:800;cursor:pointer}.p2mk-b:hover{background:var(--surface2,var(--bg))}.p2mk-b i{width:28px;height:28px;flex:none;border-radius:8px;border:2px solid var(--border2,var(--text-dim));display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:900;color:var(--accent)}'
+    + '.p2mk-b.on{background:color-mix(in srgb,var(--accent) 14%,transparent)}.p2mk-b.m{color:var(--text-dim)}.p2mk-x{margin-top:8px;padding:12px;text-align:center;font-size:14px;font-weight:900;color:var(--text-dim);cursor:pointer}';
+  document.head.appendChild(st);
+}
+function p2ShMkSet(id, k) {
+  if (_p2ShRo()) return;
+  var e = _p2ShMkFind(id); if (!e) return;
+  p2ShMkClose();
+  var now = new Date().toISOString(), msg = '';
+  if (k === 'done') { if (e.shSt === 'doing') e.shSt = ''; if (!e.done) toggleEventDone(id); else saveEventDoc(e); }
+  else if (k === 'doing' || k === 'none') {
+    if (e.done) { toggleEventDone(id); e = _p2ShMkFind(id) || e; }
+    e.shSt = k === 'doing' ? 'doing' : ''; e.updatedAt = now; saveEventDoc(e);
+  } else if (k === 'next') {
+    var nx = _p2YmAdd(e.planYm || _p2ShYmN(), 1);
+    var c = _tdMakeTask(String(e.title || '').slice(0, 120), '', e.listId || ''); c.planYm = nx; c.planCat = e.planCat; c.shFrom = e.planYm; c.shSrc = e.id;
+    state.events.push(c); saveEventDoc(c);
+    e.shSt = 'next'; e.shTo = nx; e.shCp = c.id; e.updatedAt = now;
+    if (e.type === 'task' || !e.type) _p2ShSoftDel(e, false); // ToDo は翌月の1つだけ（予定はカレンダーに残す）
+    saveEventDoc(e); msg = '→ ' + _p2ShMonLb(nx) + 'の計画シートに入れました';
+  } else if (k === 'drop') {
+    e.shSt = 'drop'; e.updatedAt = now; if (!e.deleted) _p2ShSoftDel(e, true); saveEventDoc(e); msg = '× 削除にしました（ToDo からも消えます）';
+  } else if (k === 'undo') {
+    if (e.shSt === 'next') {
+      var cp = e.shCp ? _p2ShMkFind(e.shCp) : null;
+      if (cp && !cp.deleted && !cp.done) { _p2ShSoftDel(cp, false); cp.shOut = 1; saveEventDoc(cp); }
+      else if (cp && cp.done) msg = _p2ShMonLb(e.shTo || '') + 'の行動はもう完了しているので、そのまま残しました';
+    }
+    if (e.deleted) _p2ShUnDel(e);
+    e.shSt = ''; e.shTo = ''; e.shCp = ''; e.updatedAt = now; saveEventDoc(e); msg = msg || '↩ 元に戻しました';
+  }
+  try { updateEventsBadge(); } catch (eB) {}
+  if (msg) toast(msg);
+  _p2RpForce = true; if (currentView === 'plan') renderPlan();
+}
 function p2ShGone(id, back) {
   var e = (state.trashEvents || []).filter(function(x) { return x.id === id; })[0]; if (!e) return;
   if (back) { try { tdTrashRestore(id); } catch (er) {} } else { e.shOut = 1; try { saveEventDoc(e); } catch (er2) {} }
@@ -43504,7 +43619,7 @@ function _p2ShCss2() {
     + '.sp-kz{width:100%;box-sizing:border-box;margin-top:6px;font-weight:700;font-size:12.5px;line-height:1.55;font-family:inherit;color:var(--text);padding:6px 9px;border-radius:8px;background:var(--surface);border:1px dashed var(--border);resize:none;min-height:34px;overflow:hidden}.sp-kz::placeholder{color:var(--text-dim)}.sp-kz:focus{outline:none;border-style:solid;border-color:var(--accent)}'
     + '.sp-at{border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:10px}.sp-at .h{display:flex;align-items:center;padding:7px 10px;background:var(--surface);font-size:12.5px;font-weight:900}.sp-at .h span{margin-left:auto;font-size:10.5px;font-weight:800;color:var(--text-dim)}'
     + '.sp-at .r{display:flex;align-items:stretch;border-top:1px solid var(--border);min-height:32px;font-size:12.5px;font-weight:700}.sp-at .c{width:32px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--accent);font-weight:900;cursor:pointer}.sp-at .x{flex:1;min-width:0;border-left:1px solid var(--border);display:flex;align-items:center}.sp-at .x input{width:100%;background:transparent;border:0;color:var(--text);font-weight:700;font-size:13px;font-family:inherit;padding:6px 8px}.sp-at .x input::placeholder{color:var(--text-dim)}.sp-at .x input:focus{outline:none;background:color-mix(in srgb,var(--accent) 6%,transparent)}.sp-at .r.dn .x input{color:var(--text-dim);text-decoration:line-through}'
-    + '.sp-at .d{position:relative;width:54px;flex:none;border-left:1px solid var(--border);display:flex;align-items:center;justify-content:center;font:800 12px Inter,sans-serif;color:var(--text-mid);cursor:pointer;overflow:hidden}.sp-at .d input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;box-sizing:border-box;opacity:0;cursor:pointer;font-size:16px;-webkit-appearance:none;appearance:none}.sp-at .d i.dl{font-style:normal;pointer-events:none}.sp-at .d.od{color:#FF6B7F}.sp-at .d.dd{flex-direction:column;gap:1px;line-height:1.1}.sp-at .d.dd b{font-weight:900}.sp-at .d.dd small{font-size:9.5px;font-weight:900;color:var(--accent)}.sp-at .d.dd.ev small{color:var(--green)}.sp-at .r.gone .gx{display:flex;flex-direction:column;justify-content:center;padding:4px 8px;font-size:13px;color:var(--text-dim)}.sp-at .r.gone .gx em{font-style:normal;font-size:10.5px;font-weight:900;color:#FF6B7F}.sp-at .r.gone .c{color:#FF6B7F}.sp-at .d.gd{flex-direction:column;gap:2px}.sp-at .d.gd i{font-style:normal;font-size:11px;font-weight:900;color:var(--accent);cursor:pointer}.sp-at .d.gd i+i{color:var(--text-dim)}.shdt-ov{position:fixed;inset:0;z-index:950;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}body.px3 .shdt-ov{align-items:center}.shdt{width:100%;max-width:440px;background:var(--surface);border-radius:20px 20px 0 0;padding:14px 16px calc(18px + env(safe-area-inset-bottom));box-sizing:border-box}body.px3 .shdt{border-radius:18px}.shdt .hd{display:flex;align-items:center;font-size:13px;font-weight:900;color:var(--text-mid)}.shdt .hd span{margin-left:auto;cursor:pointer;padding:4px 6px}.shdt .tt{font-size:17px;font-weight:900;margin:6px 0 12px;word-break:break-all}.shdt .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.shdt .seg.s3{grid-template-columns:1fr 1fr 1fr;gap:6px}.shdt .seg.s3 span{padding:12px 4px;font-size:13.5px;white-space:nowrap}.shdt .seg span{padding:12px 8px;border-radius:12px;border:1.5px solid var(--border);text-align:center;font-size:14.5px;font-weight:900;color:var(--text-mid);cursor:pointer}.shdt .seg span.on{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}.shdt .nt{font-size:12.5px;font-weight:700;color:var(--text-dim);margin:8px 2px 4px;line-height:1.5}.shdt label{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:14px;font-weight:900;color:var(--text-mid)}.shdt label input{flex:1;min-width:0;box-sizing:border-box;background:var(--bg);border:1.5px solid var(--border);border-radius:11px;color:var(--text);font-weight:800;font-size:16px;font-family:inherit;padding:10px 12px}.shdt .shtm{display:flex;align-items:center;gap:6px;margin-top:10px}.shdt .shtm em{font-style:normal;font-size:14px;font-weight:900;color:var(--text-mid);margin-right:4px}.shdt .shtm input{flex:1;min-width:0;height:52px;box-sizing:border-box;border-radius:13px;border:1.5px solid var(--border2);background:var(--bg);color:var(--text);font-size:19px;font-weight:800;text-align:center;font-family:Inter,\'Noto Sans JP\',sans-serif;cursor:pointer;outline:none}.shdt .shtm b{color:var(--text-dim)}.shdt .shtm i.nx{flex:none;font-style:normal;font-size:13px;font-weight:900;color:var(--text-dim);padding:8px 4px 8px 8px;cursor:pointer}.shdt .bt{display:flex;align-items:center;gap:12px;margin-top:16px}.shdt .bt .go{flex:1;text-align:center;padding:13px;border-radius:12px;background:var(--accent);color:#06281f;font-weight:900;font-size:15px;cursor:pointer}.shdt .bt .cl{font-size:13px;font-weight:800;color:#FF6B7F;cursor:pointer;padding:8px}.sp-at .addr{border-top:1px solid var(--border);padding:7px 10px;font-size:12px;font-weight:800;color:var(--accent);cursor:pointer}.sp-at .r.ex{cursor:pointer}.sp-at .r.ex .x i{font-style:normal;padding:6px 8px;font-size:12.5px;color:var(--text-dim);opacity:.75}.sp-at .r.ex:hover .x i{opacity:1;color:var(--text-mid)}.sp-at .r.nw .c{color:var(--text-dim)}'
+    + '.sp-at .d{position:relative;width:54px;flex:none;border-left:1px solid var(--border);display:flex;align-items:center;justify-content:center;font:800 12px Inter,sans-serif;color:var(--text-mid);cursor:pointer;overflow:hidden}.sp-at .d input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;box-sizing:border-box;opacity:0;cursor:pointer;font-size:16px;-webkit-appearance:none;appearance:none}.sp-at .d i.dl{font-style:normal;pointer-events:none}.sp-at .d.od{color:#FF6B7F}.sp-at .d.dd{flex-direction:column;gap:1px;line-height:1.1}.sp-at .d.dd b{font-weight:900}.sp-at .d.dd small{font-size:9.5px;font-weight:900;color:var(--accent)}.sp-at .d.dd.ev small{color:var(--green)}.sp-at .r.gone .gx{display:flex;flex-direction:column;justify-content:center;padding:4px 8px;font-size:13px;color:var(--text-dim)}.sp-at .r.gone .gx em{font-style:normal;font-size:10.5px;font-weight:900;color:#FF6B7F}.sp-at .r.gone .c{color:#FF6B7F}.sp-at .r.mk .c{cursor:pointer}.sp-at .r.mk.next .c,.sp-at .r.mk.next .gx em{color:var(--text-mid)}.sp-at .r.dg .c{color:#F5A524}.sp-at .x em.fr{flex:none;font-style:normal;font-size:10px;font-weight:900;color:var(--text-dim);padding-right:6px;white-space:nowrap}.sp-at .d.gd{flex-direction:column;gap:2px}.sp-at .d.gd i{font-style:normal;font-size:11px;font-weight:900;color:var(--accent);cursor:pointer}.sp-at .d.gd i+i{color:var(--text-dim)}.shdt-ov{position:fixed;inset:0;z-index:950;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center}body.px3 .shdt-ov{align-items:center}.shdt{width:100%;max-width:440px;background:var(--surface);border-radius:20px 20px 0 0;padding:14px 16px calc(18px + env(safe-area-inset-bottom));box-sizing:border-box}body.px3 .shdt{border-radius:18px}.shdt .hd{display:flex;align-items:center;font-size:13px;font-weight:900;color:var(--text-mid)}.shdt .hd span{margin-left:auto;cursor:pointer;padding:4px 6px}.shdt .tt{font-size:17px;font-weight:900;margin:6px 0 12px;word-break:break-all}.shdt .seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.shdt .seg.s3{grid-template-columns:1fr 1fr 1fr;gap:6px}.shdt .seg.s3 span{padding:12px 4px;font-size:13.5px;white-space:nowrap}.shdt .seg span{padding:12px 8px;border-radius:12px;border:1.5px solid var(--border);text-align:center;font-size:14.5px;font-weight:900;color:var(--text-mid);cursor:pointer}.shdt .seg span.on{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}.shdt .nt{font-size:12.5px;font-weight:700;color:var(--text-dim);margin:8px 2px 4px;line-height:1.5}.shdt label{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:14px;font-weight:900;color:var(--text-mid)}.shdt label input{flex:1;min-width:0;box-sizing:border-box;background:var(--bg);border:1.5px solid var(--border);border-radius:11px;color:var(--text);font-weight:800;font-size:16px;font-family:inherit;padding:10px 12px}.shdt .shtm{display:flex;align-items:center;gap:6px;margin-top:10px}.shdt .shtm em{font-style:normal;font-size:14px;font-weight:900;color:var(--text-mid);margin-right:4px}.shdt .shtm input{flex:1;min-width:0;height:52px;box-sizing:border-box;border-radius:13px;border:1.5px solid var(--border2);background:var(--bg);color:var(--text);font-size:19px;font-weight:800;text-align:center;font-family:Inter,\'Noto Sans JP\',sans-serif;cursor:pointer;outline:none}.shdt .shtm b{color:var(--text-dim)}.shdt .shtm i.nx{flex:none;font-style:normal;font-size:13px;font-weight:900;color:var(--text-dim);padding:8px 4px 8px 8px;cursor:pointer}.shdt .bt{display:flex;align-items:center;gap:12px;margin-top:16px}.shdt .bt .go{flex:1;text-align:center;padding:13px;border-radius:12px;background:var(--accent);color:#06281f;font-weight:900;font-size:15px;cursor:pointer}.shdt .bt .cl{font-size:13px;font-weight:800;color:#FF6B7F;cursor:pointer;padding:8px}.sp-at .addr{border-top:1px solid var(--border);padding:7px 10px;font-size:12px;font-weight:800;color:var(--accent);cursor:pointer}.sp-at .r.ex{cursor:pointer}.sp-at .r.ex .x i{font-style:normal;padding:6px 8px;font-size:12.5px;color:var(--text-dim);opacity:.75}.sp-at .r.ex:hover .x i{opacity:1;color:var(--text-mid)}.sp-at .r.nw .c{color:var(--text-dim)}'
     + '.sp-ft{display:flex;gap:16px;flex-wrap:wrap;margin:10px 0 4px;font-size:12px;font-weight:800}.sp-ft span{color:var(--accent);cursor:pointer}.sp-ft span.m{color:var(--text-dim)}'
     // PC：紙と同じ1枚（左＝目標・MAP・数字と改善点｜右＝行動）
     + '.sp-pc{margin-top:4px}.sp-acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:12px;align-items:start}.sp-acts .sp-at{margin-bottom:0}.sp-pc .gl{display:block}.sp-pc .mw{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:16px;margin-top:8px}.sp-pc .mw .sp-leg{font-size:11px;line-height:1.8;padding-top:6px}'
@@ -43657,9 +43772,11 @@ function _p2ShActTbl(ym, c, minRows) {
     var dd = _p2ShD(e), only = !e.date && !!e.shD, od = !e.done && dd && dd < td, ev = e.type !== 'task';
     // v736: 期日を押すと「ToDo か 予定」を選んで日時を入れる窓（勝手に今日が入らない）。予定は時間も
     var dl = dd ? '<b>' + parseInt(dd.slice(5, 7), 10) + '/' + parseInt(dd.slice(8), 10) + '</b>' + (only ? '' : '<small>' + (ev ? '予定' : 'ToDo') + (e.time ? ' ' + e.time : '') + '</small>') : '<b>/</b>'; // v787: 日付だけは札なし
-    return '<div class="r' + (e.done ? ' dn' : '') + '"><span class="c" onclick="p2ShActTg(\'' + e.id + '\')" title="やったらチェック">' + (e.done ? '✔' : '') + '</span><span class="x"><input value="' + evEsc(e.title || '') + '" maxlength="120" onchange="p2ShActEdit(\'' + e.id + '\',this.value)"' + (ro ? ' readonly' : '') + '></span>'
+    return '<div class="r' + (e.done ? ' dn' : '') + (e.shSt === 'doing' ? ' dg' : '') + '"><span class="c"' + (ro ? '' : ' onclick="p2ShMk(\'' + e.id + '\')"') + ' title="印を付ける（完了・進行中・先送り・削除）">' + _p2ShMkOf(e) + '</span><span class="x"><input value="' + evEsc(e.title || '') + '" maxlength="120" onchange="p2ShActEdit(\'' + e.id + '\',this.value)"' + (ro ? ' readonly' : '') + '>' + (e.shFrom ? '<em class="fr">←' + _p2ShMonLb(e.shFrom) + 'から</em>' : '') + '</span>'
       + '<span class="d dd' + (od ? ' od' : '') + (ev ? ' ev' : '') + '"' + (ro ? '' : ' onclick="p2ShDt(\'' + e.id + '\')"') + '>' + dl + '</span></div>';
   }).join('');
+  // v941: → 先送り・× 削除にした行動（押すと戻せる）
+  r += _p2ShActMarked(ym, c.k).map(function(e) { return '<div class="r gone mk ' + e.shSt + '"><span class="c"' + (ro ? '' : ' onclick="p2ShMk(\'' + e.id + '\')"') + '>' + _p2ShMkOf(e) + '</span><span class="x gx">' + (e.shSt === 'drop' ? '<s>' + evEsc(e.title || '') + '</s>' : '<span>' + evEsc(e.title || '') + '</span>') + '<em>' + _p2ShMkLb(e) + '</em></span><span class="d gd"></span></div>'; }).join('');
   // v736: ToDoで消した行動は、消したとわかるように残す（戻す・外す）
   r += _p2ShActGone(ym, c.k).map(function(e) { return '<div class="r gone"><span class="c">✕</span><span class="x gx"><s>' + evEsc(e.title || '') + '</s><em>ToDoで消しました</em></span><span class="d gd">' + (ro ? '' : '<i onclick="p2ShGone(\'' + e.id + '\',1)">戻す</i><i onclick="p2ShGone(\'' + e.id + '\',0)">外す</i>') + '</span></div>'; }).join('');
   // v699: 空いた行はそのまま書く欄（記入例は薄く見せるだけ・押しても入らない）。「＋ 行を追加」で行を増やす
@@ -44199,6 +44316,7 @@ function _p2S3Css() {
     + '.s3-ar .d{flex:none;margin-left:8px;font:900 14px Inter,sans-serif;color:var(--text-mid);white-space:nowrap;cursor:pointer;padding:6px 2px}.s3-ar .d.od{color:var(--ng)}.s3-ar .d.no{font:800 12.5px inherit;color:var(--text-dim)}'
     + '.s3-ar.nw .ck{border-color:var(--border);cursor:default}.s3-ar.nw input{font-weight:700}.s3-ar.nw input::placeholder{color:var(--text-dim);opacity:.55;font-weight:600;font-size:14.5px}'
     + '.s3-addr{padding:14px;text-align:center;font-size:14px;font-weight:900;color:var(--accent);cursor:pointer}'
+    + '.s3-ar .ck.dg{border-color:#F5A524;color:#F5A524}.s3-ar.mk .ck{color:var(--text-mid);font-size:15px}.s3-ar.mk.drop input{text-decoration:line-through}.s3-ar.mk .gb.mkl{color:var(--text-dim);cursor:default}.s3-ar em.fr{flex:none;align-self:center;font-style:normal;font-size:11px;font-weight:900;color:var(--text-dim);margin-left:6px;white-space:nowrap}'
     + '.s3-ar.gone input{color:var(--text-dim)}.s3-ar .gb{flex:none;font-size:12px;font-weight:900;color:var(--accent);margin-left:8px;cursor:pointer}'
     + '.s3-add{display:flex;align-items:center;gap:8px;min-height:52px;padding:0 12px 0 14px;border-top:1px solid var(--border);flex:none;background:color-mix(in srgb,var(--surface) 92%,var(--bg))}.s3-add input{flex:1;min-width:0;border:0;background:transparent;color:var(--text);font-size:16px;font-weight:800;font-family:inherit;padding:12px 0}.s3-add input::placeholder{color:var(--accent);opacity:1}.s3-add span{flex:none;font-size:13.5px;font-weight:900;color:var(--md);cursor:pointer}'
     // 振り返り
@@ -44363,8 +44481,10 @@ function _p2S3Act(ym, ro) {
   var L = _p2ShActs(ym, cat);
   var rows = L.map(function(e) {
     var dd = _p2ShD(e), od = !e.done && dd && dd < td;
-    return '<div class="s3-ar' + (e.done ? ' dn' : '') + '"><span class="ck' + (e.done ? ' on' : '') + '" onclick="p2ShActTg(\'' + e.id + '\')">' + (e.done ? '✓' : '') + '</span><input value="' + evEsc(e.title || '') + '" maxlength="120" onchange="p2ShActEdit(\'' + e.id + '\',this.value)"' + (ro ? ' readonly' : '') + '>'
+    return '<div class="s3-ar' + (e.done ? ' dn' : '') + '"><span class="ck' + (e.done ? ' on' : e.shSt === 'doing' ? ' dg' : '') + '"' + (ro ? '' : ' onclick="p2ShMk(\'' + e.id + '\')"') + '>' + (e.done ? '✓' : e.shSt === 'doing' ? '●' : '') + '</span><input value="' + evEsc(e.title || '') + '" maxlength="120" onchange="p2ShActEdit(\'' + e.id + '\',this.value)"' + (ro ? ' readonly' : '') + '>' + (e.shFrom ? '<em class="fr">←' + _p2ShMonLb(e.shFrom) + 'から</em>' : '')
       + '<span class="d' + (od ? ' od' : '') + (dd ? '' : ' no') + '"' + (ro ? '' : ' onclick="p2ShDt(\'' + e.id + '\')"') + '>' + (dd ? parseInt(dd.slice(5, 7), 10) + '/' + parseInt(dd.slice(8), 10) : (ro ? '' : '＋期日')) + '</span></div>';
+  }).join('') + _p2ShActMarked(ym, cat).map(function(e) { // v941: → 先送り・× 削除
+    return '<div class="s3-ar gone mk ' + e.shSt + '"><span class="ck"' + (ro ? '' : ' onclick="p2ShMk(\'' + e.id + '\')"') + '>' + (e.shSt === 'next' ? '→' : '×') + '</span><input value="' + evEsc(e.title || '') + '" readonly><span class="gb mkl">' + _p2ShMkLb(e).replace(/^[→×] /, '') + '</span></div>';
   }).join('') + _p2ShActGone(ym, cat).map(function(e) {
     return '<div class="s3-ar gone"><span class="ck">✕</span><input value="' + evEsc(e.title || '') + '" readonly>' + (ro ? '' : '<span class="gb" onclick="p2ShGone(\'' + e.id + '\',1)">戻す</span><span class="gb" style="color:var(--text-dim)" onclick="p2ShGone(\'' + e.id + '\',0)">外す</span>') + '</div>';
   }).join('');
@@ -44724,14 +44844,14 @@ function p2ShPvPrint() { // この画面の上に印刷用の層を置いて印�
 // ════ v717: 年の目標・ロードマップ（①マイルストーン ②直近の目標 ③今→必要→ギャップ ④フロントのペース ⑤戦略のメモ）════
 var P2_YR_LOCK = 15;
 // v722: 説明は (i) に
-UX_INFO.yr1 = { t: 'マイルストーン', h: '月を押すと「直近の目標をこの月にする」や、イベント（例：SA早期達成）を書けます。<br><b>逆算</b>：直近の目標の月から LOI → Q2 → Q3 → Q4 → BR。<br><b>F</b>：その月のフロント（計画シート・月の目標と同じ数字）。フロントを出す締め切りより右は薄い帯です' };
+UX_INFO.yr1 = { t: 'マイルストーン', h: '月を押すと「直近の目標をこの月にする」や、イベント（例：SA早期達成）を書けます。<br><b>逆算</b>：直近の目標の月から LOI → Q2 → Q3 → Q4 → BR。<br><b>フロント数</b>：その月のフロント（計画シート・月の目標と同じ数字）。フロントを出す締め切りより右は薄い帯です' };
 UX_INFO.yr2 = { t: '直近の目標', h: '最終目標までの通過点（1年前後）。ここから「必要な数」と「フロントを出す締め切り」が決まります。BRを目指す時は、月収の代わりにファーストボーナスの目標です' };
 UX_INFO.yr3 = { t: '今 → 必要 → ギャップ', h: '薄い数字は自動です。違う時はその場で書きかえられます（空にすると自動に戻る）。<br><b>今</b>：MAPから（フロントBR＝自分から下で最初に出てくるBR、流通＝チームPT、Qルビー＝ルビーの人数、候補＝優先度「高」の人）<br><b>必要</b>：直近の目標から（フロントBR＝タイトルの条件、Qルビー＝月収÷1Qルビーあたりの月収、環境＝月収÷1環境あたりの月収、ルビー候補＝Qルビー×倍率）<br><b>エキスパート</b>：流通のプロ・アカデミーを卒業したメンバー<br>計算のもとは「⚙ 設定」で変えられます。組織が' + P2_YR_LOCK + '人（自分をのぞく）になると表が使えます' };
 UX_INFO.yr4 = { t: 'フロントのペース', h: '今月から、フロントを出す締め切りの月まで。数字は計画シート・月の目標と同じです。<br>「均等に割り振る」で必要なフロントを月に分けます。シミュレーションの「ロードマップのペースに入れる」からも入ります' };
 UX_INFO.yk = { t: '立案', h: '月間、中期、長期のタスクを管理するページです。書いた後にToDo、カレンダーに追加することもできます。<br><br><b>期日</b>を押すと「✅ ToDoに入れる／📅 予定に入れる」を選べます。<br><b>月間</b>＝今月、<b>中期</b>＝来月〜6ヶ月先、<b>長期</b>＝それより先・いつか', ok: 'OK' };
 UX_INFO.yr5 = { t: '戦略・戦術', h: '戦略の下に戦術、戦術の下にタスクを、思いつくまま何個でも書けます。<br>行を押すと、期日・対象者（名前で探す）・数値を入れられます。<br>あとから「→ 入れる先」で、立案（数値があれば数値の目標）・計画シートの行動・予定・メンバーのメモに入れます。入れた先は札で出て、済んだら ✓。<br>組織が' + P2_YR_LOCK + '人（自分をのぞく）になると使えます' };
 var _p2YrSetOn = false; // v721: ③の計算の設定（ふだんは隠す）
-function p2YrSetTgl() { _p2YrSetOn = !_p2YrSetOn; renderPlan(); } // ③の表と⑤は組織（自分をのぞく）が15人から
+function p2YrSetTgl() { _p2YrSetOn = !_p2YrSetOn; renderPlan(); if (_p2YrSetOn) { var sp = document.querySelector('#view-plan .yr-sp'); if (sp) try { sp.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {} } } // ③の表と⑤は組織（自分をのぞく）が15人から
 var _p2YrMoSel = '', _p2YrAct = '';
 function _p2Yr() {
   var p2 = _p2(); if (!p2.yr) p2.yr = {};
@@ -44845,7 +44965,7 @@ function _p2YrCss() {
     + '.yr-goal .lb{font-size:13.5px;font-weight:900;color:var(--gold)}.yr-goal b{font-size:21px;font-weight:900}.yr-goal .t{color:var(--gold);letter-spacing:.5px}.yr-goal small{font-size:13.5px;color:var(--text-mid);font-weight:800}.yr-goal .mt{flex-basis:100%;order:9;font-size:16px;font-weight:900;color:var(--text);letter-spacing:.3px;padding-top:6px;border-top:1px dashed color-mix(in srgb,var(--gold) 35%,var(--border))}.yr-goal .ed{margin-left:auto;font-size:13.5px;font-weight:800;color:var(--accent)}'
     + '.yr-tl{margin-top:12px;padding:10px 0 8px;border-bottom:1px solid var(--border);background:var(--bg)}body.px3 .yr-tl{position:sticky;top:var(--yrTop,0px);z-index:5}'
     + '.yr-h{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;font-size:15px;font-weight:900;margin-bottom:8px}.yr-h small{font-weight:700;color:var(--text-dim);font-size:12px}.yr-h .ux-ib{width:20px;height:20px;font-size:11px;border-width:1.2px;margin-left:2px;align-self:center}.yr-h .r{margin-left:auto;font-size:12px;font-weight:800;color:var(--accent);cursor:pointer}'
-    + '.yr-sc{overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px}.yr-g{display:grid;grid-template-columns:40px repeat(var(--n),minmax(56px,1fr));min-width:calc(40px + var(--n) * 56px)}.yr-g>div{text-align:center;font-size:12px;font-weight:800;padding:2px 0}'
+    + '.yr-sc{overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px}.yr-g{display:grid;grid-template-columns:58px repeat(var(--n),minmax(56px,1fr));min-width:calc(58px + var(--n) * 56px)}.yr-g>div{text-align:center;font-size:12px;font-weight:800;padding:2px 0}'
     + '.yr-g .rl{text-align:left;color:var(--text-dim);font-size:11px;display:flex;align-items:center;position:sticky;left:0;z-index:3;background:var(--bg)}.yr-g .fl{grid-column:2/-1;position:relative;padding:0}'
     + '.yr-chip{position:absolute;transform:translateX(-50%);white-space:nowrap;font-size:11px;font-weight:900;padding:2px 8px;border-radius:9px;border:1px solid var(--c,var(--accent));color:var(--c,var(--accent));background:color-mix(in srgb,var(--c,var(--accent)) 14%,transparent);cursor:pointer;line-height:17px}'
     + '.yr-chip.near{--c:var(--gold)}.yr-chip.fin{--c:var(--purple);color:var(--text)}.yr-chip.un{--c:var(--text-mid)}'
@@ -44865,7 +44985,7 @@ function _p2YrCss() {
     + '.yr-near{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;font-size:14px;font-weight:800;color:var(--text-mid)}'
     + 'table.yr-gp{width:100%;border-collapse:collapse}.yr-gp th{font-size:11.5px;color:var(--text-dim);font-weight:800;text-align:center;padding:4px;border-bottom:1px solid var(--border)}.yr-gp td{padding:7px 4px;border-bottom:1px solid var(--border);text-align:center;font:900 16px Inter,sans-serif}.yr-gp td.n{text-align:left;font-weight:900;font-size:14px;font-family:inherit}.yr-gp td.n small{display:block;font-size:10.5px;color:var(--text-dim);font-weight:700}.yr-gp td small{font-size:11px;color:var(--text-dim);font-weight:700;margin-left:1px}.yr-gp td.g{color:#FF6B7F}.yr-gp td.g.ok{color:var(--accent)}.yr-gp td.g.dm{color:var(--text-dim)}.yr-gp .yr-in{width:84px;padding:5px 6px;text-align:center;font-size:15px}.yr-gp .yr-in::placeholder{color:var(--text-dim)}.yr-gp .yr-in.ov{border-color:color-mix(in srgb,var(--accent) 55%,var(--border))}.yr-gp i.rs{display:block;font-style:normal;font-size:10.5px;font-weight:800;color:var(--accent);cursor:pointer;margin-top:3px;white-space:nowrap}'
     + '.yr-calc{margin-top:12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.yr-calc>div{padding:10px 12px;border-radius:12px;background:var(--surface2);border:1px solid var(--border)}.yr-calc small{display:block;font-size:11.5px;color:var(--text-dim);font-weight:800}.yr-calc b{font:900 22px Inter,sans-serif}.yr-calc b i{font-style:normal;font-size:12px;color:var(--text-mid);margin-left:2px}.yr-calc .or{color:var(--red)}.yr-calc .gd{color:var(--gold)}'
-    + '.yr-gear{margin-left:auto;font-size:12px;font-weight:800;color:var(--text-mid);cursor:pointer;padding:4px 10px;border-radius:9px;border:1px solid var(--border);white-space:nowrap}.yr-gear.on{color:var(--accent);border-color:var(--accent)}.yr-sp{margin-top:12px;border-radius:14px;background:var(--surface2);border:1px solid var(--border);padding:4px 14px 6px}.yr-sp .hd{display:flex;align-items:center;font-size:12.5px;font-weight:900;color:var(--text-mid);padding:8px 0 6px}.yr-sp .hd span{margin-left:auto;font-size:12px;color:var(--accent);cursor:pointer}.yr-sr{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--border);cursor:text}.yr-sr>span{flex:1;min-width:0;font-size:13.5px;font-weight:800}.yr-sr small{display:block;font-size:11px;color:var(--text-dim);font-weight:700;margin-top:1px}.yr-sr input{width:64px;flex:none;text-align:right;background:transparent;border:0;border-bottom:1.5px solid var(--border);border-radius:0;color:var(--text);font:900 17px Inter,sans-serif;padding:3px 2px;-moz-appearance:textfield}.yr-sr input::-webkit-inner-spin-button{-webkit-appearance:none}.yr-sr input:focus{outline:none;border-color:var(--accent)}.yr-sr em{flex:none;width:30px;font-style:normal;font-size:12px;color:var(--text-mid);font-weight:800}.yr-set{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;font-size:12px;color:var(--text-dim);font-weight:800;align-items:center}.yr-set .yr-in{font-size:14px;padding:4px 8px;width:56px;text-align:center}.yr-set>span{white-space:nowrap;display:inline-flex;align-items:center;gap:5px;margin-right:6px}'
+    + '.yr-gear{margin-left:auto;font-size:12px;font-weight:800;color:var(--text-mid);cursor:pointer;padding:4px 10px;border-radius:9px;border:1px solid var(--border);white-space:nowrap}.yr-gear.on{color:var(--accent);border-color:var(--accent)}.yr-sp{margin:12px 0;border-radius:14px;background:var(--surface2);border:1px solid var(--border);padding:4px 14px 6px}.yr-sp .hd{display:flex;align-items:center;font-size:12.5px;font-weight:900;color:var(--text-mid);padding:8px 0 6px}.yr-sp .hd span{margin-left:auto;font-size:12px;color:var(--accent);cursor:pointer}.yr-sr{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--border);cursor:text}.yr-sr>span{flex:1;min-width:0;font-size:13.5px;font-weight:800}.yr-sr small{display:block;font-size:11px;color:var(--text-dim);font-weight:700;margin-top:1px}.yr-sr input{width:64px;flex:none;text-align:right;background:transparent;border:0;border-bottom:1.5px solid var(--border);border-radius:0;color:var(--text);font:900 17px Inter,sans-serif;padding:3px 2px;-moz-appearance:textfield}.yr-sr input::-webkit-inner-spin-button{-webkit-appearance:none}.yr-sr input:focus{outline:none;border-color:var(--accent)}.yr-sr em{flex:none;width:30px;font-style:normal;font-size:12px;color:var(--text-mid);font-weight:800}.yr-set{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;font-size:12px;color:var(--text-dim);font-weight:800;align-items:center}.yr-set .yr-in{font-size:14px;padding:4px 8px;width:56px;text-align:center}.yr-set>span{white-space:nowrap;display:inline-flex;align-items:center;gap:5px;margin-right:6px}'
     + '.yr-pace{display:flex;flex-wrap:wrap;gap:8px}.yr-pace>div{width:84px;padding:8px;border-radius:12px;background:var(--surface2);border:1px solid var(--border);text-align:center;box-sizing:border-box}.yr-pace small{display:block;font-size:11.5px;color:var(--text-mid);font-weight:800;margin-bottom:4px}.yr-pace .yr-in{width:100%;text-align:center;box-sizing:border-box}.yr-pace .yr-in::placeholder{color:var(--text-dim)}.yr-pace>div.ng{border-color:#FF6B7F;background:color-mix(in srgb,#FF6B7F 10%,var(--surface2))}.yr-pace>div.ng .yr-in,.yr-pace>div.ng b{color:#FF6B7F}.yr-pace>div b{font:900 18px Inter,sans-serif;display:block;padding:5px 0}.yr-pace>div.fx b{color:var(--purple)}.yr-pace>div i{display:block;font-style:normal;font-size:10px;color:var(--purple);font-weight:800;cursor:pointer}'
     + '.yr-psum{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font-size:14px;font-weight:800}.yr-psum .ok{color:var(--accent)}.yr-psum .ngt{color:#FF6B7F}.yr-psum small{color:var(--text-dim);font-size:12px}'
     + '.yr-warn{margin-top:10px;padding:10px 12px;border-radius:12px;border:1px solid #FF6B7F;background:color-mix(in srgb,#FF6B7F 8%,transparent);font-size:13px;font-weight:800;display:flex;align-items:center;gap:10px;flex-wrap:wrap}'
@@ -44911,7 +45031,7 @@ function _p2YrTlHtml(C, ro, sum) {
   yms.forEach(function(ym, k) { var mo = parseInt(ym.slice(5), 10); g += '<div class="mo' + (k === ci ? ' cur' : '') + (ym === _p2YrMoSel ? ' sel' : '') + '" onclick="p2YrMo(\'' + ym + '\')"><small>' + (mo === 1 || k === 0 ? ym.slice(0, 4) : '') + '</small><b>' + mo + '月</b><small>' + (k === ci ? '📍今' : '') + '</small></div>'; });
   g += '<div class="rl">逆算</div>';
   yms.forEach(function(ym) { var d = _p2YmDiff(ym, C.dl), t = d >= 0 && d <= 4 ? P2_SIM_LAB[4 - d] : ''; g += '<div class="rv">' + (t ? '<span class="' + t + '">' + t + '</span>' : '') + '</div>'; });
-  g += '<div class="rl">F</div>';
+  g += '<div class="rl">フロント数</div>'; // v942: F → フロント数
   yms.forEach(function(ym) {
     if (ym < cur) { g += '<div></div>'; return; }
     if (ym > C.dlF) { g += '<div class="' + (ym <= C.dl ? 'dz' : '') + '"><span class="fv dm">' + (ym <= C.dl ? '–' : '') + '</span></div>'; return; }
@@ -44965,7 +45085,7 @@ function _p2YrGapHtml(C, ro, lk, on) {
     + row('1環境あたりの月収', '', gr.envYen, 'p2GapRate(\'envYen\',this.value)', '万円')
     + row('Qルビー1人あたりのルビー候補', '', gr.candX, 'p2GapRate(\'candX\',this.value)', '人') + '</div>';
   return '<div class="yr-sec"><div class="yr-h"><span class="st">3</span>今 → 必要 → ギャップ' + _uxIb('yr3') + '' + (lk || ro ? '' : '<span class="yr-gear' + (_p2YrSetOn ? ' on' : '') + '" onclick="p2YrSetTgl()" title="計算の設定">⚙ 設定</span>') + '</div>'
-    + (lk ? lkH : tb) + '<div class="yr-calc">' + calc + '</div>' + set + '</div>';
+    + set + (lk ? lkH : tb) + '<div class="yr-calc">' + calc + '</div></div>'; // v942: 計算の設定は見出しのすぐ下に（下にあって、押しても何も起きないように見えていた）
 }
 function _p2YrPaceHtml(C, ro) {
   var ev = _p2YrEven(C), tot = 0;

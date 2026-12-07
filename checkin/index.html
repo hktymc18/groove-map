@@ -355,8 +355,16 @@ body.easy-rec .tile.tap:hover{border-color:var(--line);}
 .trsex{display:flex;gap:8px;margin:4px 0 10px;}
 /* 📊 v191: 稼働のお知らせ・稼働の画面 */
 .kd-p{border-bottom:1px solid var(--line);padding:0 0 8px;} .kd-p .st-sw{border-bottom:0;} .kd-g{margin:0 0 4px;} .kd-g small{font-weight:400;opacity:.7;}
-.kd-h{font-size:12px;color:var(--sub);font-weight:700;margin:8px 0 4px;} .kd-ns{display:flex;flex-wrap:wrap;gap:5px;}
-.kd-n{font-size:13px;border-radius:999px;padding:3px 10px;border:1px solid var(--line);} .kd-n.no{border-color:var(--accent,#e5484d);color:var(--accent,#e5484d);font-weight:700;} .kd-n small{font-size:10px;margin-left:4px;opacity:.75;}
+/* v194: 稼働の表（来ていない人が上） */
+.kd-t{width:100%;min-width:0;border-collapse:collapse;font-size:13.5px;margin:4px 0 2px;table-layout:fixed;}
+.kd-t th{font-size:11.5px;color:var(--sub);font-weight:700;text-align:left;padding:6px 6px;border-bottom:1px solid var(--line);}
+.kd-t td{padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:middle;overflow:hidden;text-overflow:ellipsis;}
+.kd-t tbody tr:last-child td{border-bottom:0;}
+.kd-t th:nth-child(1){width:70px;} .kd-t th:nth-child(3){width:54px;} .kd-t th:nth-child(4){width:86px;} .kd-t td.kd-tm{text-align:center;}
+.kd-t th:nth-child(3){text-align:center;}
+.kd-t td.kd-no{color:var(--sub);font-size:12px;font-variant-numeric:tabular-nums;} .kd-t td.kd-tm{font-variant-numeric:tabular-nums;color:var(--sub);font-size:12.5px;}
+.kd-t td.kd-nm{font-weight:700;white-space:nowrap;} .kd-t td.kd-nm small{font-weight:400;font-size:10.5px;color:var(--sub);margin-left:4px;}
+.kd-t tr.no td.kd-st{color:var(--accent,#e5484d);font-weight:800;} .kd-t tr.no td.kd-nm{color:var(--accent,#e5484d);} .kd-t tr.ok td.kd-st{color:var(--sub);}
 /* 👤 v190: 姓・名（ふりがなも）を横に2つ・分ける一覧 */
 .nf-row{display:grid;grid-template-columns:62px 1fr;gap:2px 8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);} .nf-row small{color:var(--sub);font-size:11.5px;} .nf-row input{margin:0;} .nf-pv{grid-column:2;font-size:11.5px;color:var(--green);min-height:0;}
 .nm2{display:flex;gap:10px;} .nm2 > div{flex:1;min-width:0;} .nm2 input, .nm2 textarea{width:100%;box-sizing:border-box;} .nm2 label small{font-weight:400;color:var(--sub);}
@@ -3347,7 +3355,7 @@ var gJoinKey = gCardToken ? null : (function(){ var m = /[#&]uj=([A-Za-z0-9_-]+)
 var gApplyId = (gCardToken || gJoinKey) ? null : (function(){ var m = /[#&]ua=([a-z0-9]{24})/.exec(location.hash); return m ? m[1] : null; })();
 if(gJoinKey || gApplyId){ gReceiveMode = false; gColMode = false; }
 var gTrainerMode = !gCardToken && !gReceiveMode && !gOlKey && !gColMode && /#trainer/.test(location.hash);   // 🎓 研修生登録ページ
-// 💜 v194: Beauty スタッフ（#beauty）。ログインのあと、Beauty の画面だけを出す（受付のTOPには入らない）。ホーム画面のアイコンと名前も変える
+// 💜 v195: Beauty スタッフ（#beauty）。ログインのあと、Beauty の画面だけを出す（受付のTOPには入らない）。ホーム画面のアイコンと名前も変える
 var gByMode = !gCardToken && !gReceiveMode && !gOlKey && !gColMode && !gTrainerMode && /[#&]beauty\b/.test(location.hash);
 var gInvMode = !gCardToken && !gReceiveMode && !gOlKey && !gColMode && !gTrainerMode && /[#&]inv\b/.test(location.hash);   // 🧹 v168: 棚卸しの回答ページ
 // 📊 v191: 稼働のお知らせの通知から開く（#kadou=ユニオン_YYYYMMDD）
@@ -3356,8 +3364,8 @@ var gKadou = (gCardToken || gReceiveMode || gOlKey || gColMode || gTrainerMode |
   var un = ''; try{ un = decodeURIComponent(m[1]); }catch(e){ un = m[1]; }
   return { un: un, day: m[2].slice(0, 4) + '-' + m[2].slice(4, 6) + '-' + m[2].slice(6, 8) };
 })();
-if(gTrainerMode) document.documentElement.classList.add('trm');
-if(gByMode) document.documentElement.classList.add('bym');   // 🎓 研修生登録ページの印（v160 から色は全部の画面で同じ）
+if(gTrainerMode) document.documentElement.classList.add('trm');   // 🎓 研修生登録ページの印（v160 から色は全部の画面で同じ）
+if(gByMode) document.documentElement.classList.add('bym');   // 💜 v195: Beauty スタッフの印
 // 用途ごとに「ホーム画面に追加」用のアイコンと名前を差し替える
 // （同じHTMLを共有しているため、会員証（BASE CHECK-IN）と同じアイコン・名前が並んで
 //   区別できなくなるのを防ぐ。iOSは追加操作の時点のタグを読むので、動的な差し替えで反映される）
@@ -3385,11 +3393,12 @@ if(gByMode) document.documentElement.classList.add('bym');   // 🎓 研修生�
    checkin/index.html を変更したら APP_VER を上げ、CHANGELOG の先頭に
    ユーザー向けの変更点を追記する（CLAUDE.md の規約参照）。
    未読の更新があると📣の横に赤丸が付き、開くと既読になる */
-var APP_VER = 'v194';
+var APP_VER = 'v195';
 // 🙈 お知らせ（更新履歴）の表示を一時停止中（ネタバレ防止・オーナーの指示）。再開するときは false に
 var CHANGELOG_OFF = true;
 var CHANGELOG = [
-  { v: 'v194', d: '2026/12/07', items: ['💜 Beauty スタッフ：受付のTOPに入らずに、Beauty のことだけを開ける入口（…/checkin/#beauty）を作りました。ホーム画面に置くと専用のアイコンになります', '💜 リーダーも、DAY HOST と同じことと、DAY HOST・相談を受けるスタッフを決めることができるようになりました'] },
+  { v: 'v195', d: '2026/12/07', items: ['💜 Beauty スタッフ：受付のTOPに入らずに、Beauty のことだけを開ける入口（…/checkin/#beauty）を作りました。ホーム画面に置くと専用のアイコンになります', '💜 リーダーも、DAY HOST と同じことと、DAY HOST・相談を受けるスタッフを決めることができるようになりました'] },
+  { v: 'v194', d: '2026/12/07', items: ['📊 稼働の画面の「来た人・来ていない人」を、ボタンのような並びから表にしました（番号・氏名・受付の時刻・状態。来ていない人が上）'] },
   { v: 'v193', d: '2026/12/07', items: ['💜 ラウンジで、効果をうたう言葉が入った投稿を目立たせたり、注意を出したりするのをやめました'] },
   { v: 'v192', d: '2026/12/03', items: ['🔗「⚙ 設定 › 連携」の NAVIGATOR のアカウントを「紐付いている」「名前だけ同じ（まだ紐付いていない）」「アカウントがない」の3つに分けました。今までは、名前が同じアカウントがあるだけの人も「つながっている」に数えていました', '名前だけ同じ人は、この画面でチェックして、まとめて紐付けられます（ユニオン管理者・受付管理者）'] },
   { v: 'v191', d: '2026/12/03', items: ['📊 稼働のお知らせ：「⚙ 設定」で、送る人（ユニオン管理者・リーダー・受付管理者）と系列を選ぶと、その日のイベントの受付を全部終了した時に、その人のスマホ（NAVIGATOR の通知）へ「来た人・来ていない人」が届きます。通知を押すと、その日の稼働が見られます', '「⚙ 設定 › 📊 稼働のお知らせ › 今日の稼働を見る」で、受付中でも今の状況が見られます'] },
@@ -11730,7 +11739,9 @@ function ckKadouLoad(un, day){
     r[0].forEach(function(d){ var e = d.data(); e.id = d.id; if(e.noStat !== true && ((e.unions || []).indexOf(un) >= 0 || e.hostUnion === un)) evs.push(e); });
     return Promise.all(evs.map(function(e){ return db.collection('checkinEvents').doc(e.id).collection('attendance').where('union', '==', un).get(); })).then(function(qs){
       var came = {};
-      qs.forEach(function(q){ q.forEach(function(a){ var x = a.data(); if(x.status === 'pending' || x.status === 'rejected') return; came[x.no || a.id] = 1; }); });
+      // v194: 値＝その日の一番早い受付の時刻（ミリ秒。分からない時は 1）
+      qs.forEach(function(q){ q.forEach(function(a){ var x = a.data(); if(x.status === 'pending' || x.status === 'rejected') return;
+        var k = x.no || a.id, t = +x.atMs || 1; if(!came[k] || (t > 1 && (came[k] === 1 || t < came[k]))) came[k] = t; }); });
       var mem = r[1].filter(function(m){ var sc = ckSinceOf(m); return !ckMemberOff(m) && (!sc || sc <= day); });
       return { evs: evs, came: came, members: mem };
     });
@@ -11749,15 +11760,21 @@ function ckKadouRender(box, un, day, groups){
       return { g: g, came: ms.filter(function(m){ return R.came[m.no]; }), absent: ms.filter(function(m){ return !R.came[m.no]; }) };
     });
     var open = R.evs.filter(function(e){ return !e.recClosed; }).length;
-    var who = function(L, cls){ return L.length ? L.map(function(m){ return '<span class="kd-n ' + cls + '">' + esc(m.name || m.no) + (m.trainee ? '<small>研修生</small>' : '') + '</span>'; }).join('') : '<span style="color:var(--sub);font-size:12.5px;">—</span>'; };
+    // v194: 系列ごとに表（来ていない人が上・番号順）。列＝番号｜氏名｜受付（時刻）｜状態
+    var hm = function(t){ if(!t || t === 1) return '✓'; var d = new Date(t); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+    var tr = function(m, ok){
+      return '<tr class="' + (ok ? 'ok' : 'no') + '"><td class="kd-no">' + esc(m.no) + '</td><td class="kd-nm">' + esc(m.name || m.no) + (m.trainee ? '<small>研修生</small>' : '') + '</td>'
+        + '<td class="kd-tm">' + (ok ? hm(R.came[m.no]) : '—') + '</td><td class="kd-st">' + (ok ? '✓ 来た' : '来ていない') + '</td></tr>';
+    };
     box.innerHTML = '<p style="font-size:13px;margin:0 0 6px;"><b>' + esc(un) + '</b>・' + esc(day.slice(5).replace('-', '/')) + '　'
       + (R.evs.length ? R.evs.map(function(e){ return '<span class="pill ' + (e.recClosed ? 'n' : 'g') + '">' + esc(e.name || 'イベント') + (e.recClosed ? '・受付終了' : '・受付中') + '</span>'; }).join(' ') : '<span class="pill n">この日のイベントはありません</span>') + '</p>'
       + '<div class="st-opts" style="margin:0 0 8px;">' + all.map(function(g){ return '<button data-kv="' + esc(g) + '"' + (cur.indexOf(g) >= 0 ? ' class="on"' : '') + '>' + esc(g) + '</button>'; }).join('') + '</div>'
       + rows.map(function(r){
           var n = r.came.length + r.absent.length;
           return '<div class="st-card"><h3 style="color:var(--ink);font-size:15px;">' + esc(r.g) + '系列　<span style="color:var(--green);">' + r.came.length + '</span> / ' + n + '人</h3>'
-            + '<div class="kd-h">来ていない（' + r.absent.length + '）</div><div class="kd-ns">' + who(r.absent, 'no') + '</div>'
-            + '<div class="kd-h">来た（' + r.came.length + '）</div><div class="kd-ns">' + who(r.came, 'ok') + '</div></div>';
+            + (n ? '<table class="kd-t"><thead><tr><th>番号</th><th>氏名</th><th>受付</th><th>状態</th></tr></thead><tbody>'
+              + r.absent.map(function(m){ return tr(m, false); }).join('') + r.came.map(function(m){ return tr(m, true); }).join('') + '</tbody></table>'
+              : '<p style="font-size:12.5px;color:var(--sub);margin:4px 0;">名簿にこの系列の人がいません。</p>') + '</div>';
         }).join('')
       + '<p style="font-size:12px;color:var(--sub);">' + (open ? '受付中のイベントがあります。最新にするには「読み直す」を押してください。' : 'その日のイベントの受付は全部終わっています。') + '</p>'
       + '<button id="kdRe">↻ 読み直す</button>';
