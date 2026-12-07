@@ -1,5 +1,5 @@
 // v512: アプリ本体（index.htmlから分離。ブラウザがコンパイル結果を保存でき、2回目以降の起動が速くなる）
-var APP_JS_VERSION = 'v940';
+var APP_JS_VERSION = 'v941';
 // index.htmlとapp.jsの版ズレ検知：アップロード途中や古いキャッシュで組み合わせが食い違ったら
 // app.jsのキャッシュを捨てて1回だけ読み直す。それでも合わなければ案内を出して起動を止める（壊れた組み合わせで保存させない）
 (function() {
@@ -5407,7 +5407,7 @@ function _evMarkIc(e) {
 
 // ── INIT ──
 function init() {
-  var DATA_VERSION = 'v940';
+  var DATA_VERSION = 'v941';
   populateUnionSelects(); // 登録フォームのユニオン選択肢を流し込む
   _unionCfgLoad(); // v838: オーナーが設定したユニオンとUPBD
   // localStorageを完全クリア（旧キャッシュ対策）
@@ -7588,7 +7588,8 @@ function gameRankPaint() {
 }
 // ── お知らせ（リリースノート）：新バージョンを出したらここに追記 ──
 var RELEASE_NOTES = [
-  { v:'v940', d:'2026-12-07', items:['計画シートの行動の四角を押すと、✓ 完了・● 進行中・→ 先送り・× 削除 を選べるようになりました（PC・スマホ）','→ 先送りにすると、翌月の計画シートの同じ分野に同じ行動が自動で入ります（期日は空。翌月の行に「←○月から」）。今月には「→ ○月へ先送り」で残ります','× 削除は ToDo からも消えますが、計画シートには取り消し線で残ります。先送り・削除にした行動は今月の数に入りません。もう一度押すと元に戻せます'] },
+  { v:'v941', d:'2026-12-07', items:['計画シートの行動の四角を押すと、✓ 完了・● 進行中・→ 先送り・× 削除 を選べるようになりました（PC・スマホ）','→ 先送りにすると、翌月の計画シートの同じ分野に同じ行動が自動で入ります（期日は空。翌月の行に「←○月から」）。今月には「→ ○月へ先送り」で残ります','× 削除は ToDo からも消えますが、計画シートには取り消し線で残ります。先送り・削除にした行動は今月の数に入りません。もう一度押すと元に戻せます'] },
+  { v:'v940', d:'2026-12-07', items:['📊 HOME に「今日の稼働」を追加しました（稼働のお知らせを受け取る人・ユニオン管理者・リーダー・受付管理者だけ）。受付で「受付を終了」すると届く通知を消した後でも、その日の「来た人・来ていない人」を見られます'] },
   { v:'v939', d:'2026-12-07', items:['スマホの計画シート「行動」に、PCと同じく最初から空いた枠（5つ以上）を並べました。例は枠の中に薄い字で出ます（押しても入りません。ヒントです）','空いた枠にそのまま書くと行動になります。「次へ」で下の枠に移って続けて書けます。足りない時は「＋ 行を追加」','「例を見る」と、下の「＋ 行動を足す」の欄はなくしました'] },
   { v:'v938', d:'2026-12-03', items:['結合（共有）で自分のMAPに見えている人（🔗の人）にも、OLチェックアウトの🎓の印が出るようにしました。持ち主のMAPで受付連携してある人が対象です。中身は、その人を押して持ち主のMAPの「活動」で見られます'] },
   { v:'v937', d:'2026-12-03', items:['カードコレクションで「受付の名簿と紐付いていません」と出た時、ユニオン管理者には「アカウント管理を開く」ボタンを出すようにしました（自分の行の「🎫 受付の名簿と紐付ける」から自分で紐付けられます）'] },
@@ -9948,6 +9949,7 @@ function _phHtml(o) { // o: { li, pct, streak, thisW, dwTxt, deltaCls, ftue, com
           + (x.k !== 'leader' ? '<span class="bt" onclick="event.stopPropagation();ckRecord(\'' + m.id + '\',\'' + x.k + '\')">' + (x.k === 'trainee' ? '研修' : 'OL') + '</span>' : '') + '<span class="bt g" onclick="event.stopPropagation();phToDp(\'' + m.id + '\')">ToDoへ</span></div>'; }).join('')
       + (ppl.length > 6 ? '<div class="ph-mr lk" onclick="window._phAll=!window._phAll;renderHome()">' + (all ? '少なく表示' : 'すべて表示（' + ppl.length + '人）') + '</div>' : '')
       : '<div class="ph-em">今フォローが必要な人はいません 👍</div>')
+    + (function() { _kadouCheck(); return _kadouMe ? '<div class="ph-h" style="margin-top:14px" onclick="kadouOpen()">📊 今日の稼働<em></em><span>ひらく ›</span></div>' : ''; })() // v940（受付 v191）
     + (currentUser ? '<div class="ph-h" style="margin-top:14px" onclick="cardColOpen()">🃏 カードコレクション<em>' + (currentUser.ckNo && cardColNew().length ? '新着' + cardColNew().length : '') + '</em><span>ひらく ›</span></div>' : '') // v801／v877: 紐付いていない人にも出す（押すと案内）
     + '<div class="ph-h" style="margin-top:14px" onclick="reapOpen()">🔄 再アプローチ<em>' + due + '人</em><span>ひらく ›</span></div><div class="ph-em" style="text-align:left">' + (due ? '声をかける時期が来た人がいます' : '時期が来た人はまだいません') + '</div>'
     + '</div>';
@@ -17100,6 +17102,40 @@ function cardColClose() {
   var ov = document.getElementById('cardColOv'); if (ov) ov.remove();
   _cardColCheck();
 }
+// ── 📊 v940（受付 v191）: 今日の稼働（稼働のお知らせ）──
+//   受付で「受付を終了」すると、送り先に「来た人・来ていない人」の通知が届く。通知を消した後でも見られるよう、HOME に入口を置く。
+//   出すのは、自分のユニオンの稼働のお知らせの送り先（checkinUnions.kadouNotify）・ユニオン管理者・リーダー・受付管理者だけ。
+//   確かめるのは1日1回（端末に覚える）。画面は受付システムの #kadou ページを埋め込む（同じサイトなのでログインもそのまま）
+var _kadouMe = null;
+function _kadouCheck() {
+  if (!db || !currentUser || !currentUser.uid || !currentUser.union || viewingOwnerUid) return;
+  var k = 'gm_kadou_' + currentUser.uid, today = evTodayYmd();
+  try { var c0 = JSON.parse(localStorage.getItem(k) || 'null'); if (c0 && c0.day === today && c0.un === currentUser.union) { _kadouMe = c0.on ? c0 : null; return; } } catch (e) {}
+  if (_kadouCheck.busy) return;
+  _kadouCheck.busy = 1;
+  db.collection('checkinUnions').doc(currentUser.union).get().then(function(s) {
+    var u = (s.exists && s.data()) || {}, uid = currentUser.uid;
+    var on = !!(u.kadouNotify || {})[uid] || ['unionAdmins', 'leaders', 'admins'].some(function(f) { return (u[f] || []).indexOf(uid) >= 0; });
+    var c = { day: today, on: on, un: currentUser.union };
+    try { localStorage.setItem(k, JSON.stringify(c)); } catch (e2) {}
+    _kadouMe = on ? c : null;
+    if (on) { try { if (currentView === 'menu') renderMenuHub(); else if (currentView === 'home' && isPCMode()) renderHome(); } catch (e3) {} }
+  }).catch(function() {}).then(function() { _kadouCheck.busy = 0; });
+}
+function kadouOpen() {
+  if (!_kadouMe) return;
+  var old = document.getElementById('kadouOv'); if (old) old.remove();
+  var ov = document.createElement('div');
+  ov.id = 'kadouOv';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:10040;display:flex;flex-direction:column;background:var(--bg,#0b1118)';
+  var src = 'checkin/index.html#kadou=' + encodeURIComponent(_kadouMe.un) + '_' + evTodayYmd().replace(/-/g, '') + '&th=' + (document.body.classList.contains('light') ? 'light' : 'dark');
+  ov.innerHTML = '<div style="display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top,0px) + 8px) 12px 8px;border-bottom:1px solid var(--border,#223)">'
+    + '<b style="flex:1;font-size:16px">📊 今日の稼働</b>'
+    + '<span onclick="kadouClose()" style="padding:6px 10px;font-size:20px;cursor:pointer;color:var(--text-mid)" title="閉じる">✕</span></div>'
+    + '<iframe src="' + src + '" title="今日の稼働" style="flex:1;width:100%;border:0;background:transparent"></iframe>';
+  document.body.appendChild(ov);
+}
+function kadouClose() { var ov = document.getElementById('kadouOv'); if (ov) ov.remove(); }
 var _olCoRT = null;
 function _olCoRefresh() {
   clearTimeout(_olCoRT);
@@ -24264,6 +24300,7 @@ function renderMenuHub() {
     + sb(icn('target') + ' 理想MAP', 'switchView(\'ideal\')') + sb(icn('clipboard') + ' OL', 'switchView(\'ol\')')
     + sb(icn('refresh') + ' 再アプローチ', 'reapOpen()', (_reapproach && _reapproach.length) || '');
   if (currentUser) S += sb('🃏 カードコレクション', 'cardColOpen()', (currentUser.ckNo && cardColNew().length) || ''); // v801／v877: 紐付いていない人にも出す（押すと案内）
+  _kadouCheck(); if (_kadouMe) S += sb('📊 今日の稼働', 'kadouOpen()'); // v940（受付 v191）: 稼働のお知らせの送り先・ユニオン管理者・リーダー・受付管理者
   // v684: ユニオン予定は「設定 › カレンダー」の中へ
   if (sharedOwners && sharedOwners.length) S += sb(icn('share2') + ' 共有MAP', 'openSharedDashboard()', sharedOwners.length);
   if (typeof _fitOwner === 'function' && _fitOwner()) S += sb(icn('dumbbell') + ' トレーニング', 'fitOpen()');
