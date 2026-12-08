@@ -1,5 +1,5 @@
 // v512: アプリ本体（index.htmlから分離。ブラウザがコンパイル結果を保存でき、2回目以降の起動が速くなる）
-var APP_JS_VERSION = 'v945';
+var APP_JS_VERSION = 'v946';
 // index.htmlとapp.jsの版ズレ検知：アップロード途中や古いキャッシュで組み合わせが食い違ったら
 // app.jsのキャッシュを捨てて1回だけ読み直す。それでも合わなければ案内を出して起動を止める（壊れた組み合わせで保存させない）
 (function() {
@@ -5524,7 +5524,7 @@ function _evMarkIc(e) {
 
 // ── INIT ──
 function init() {
-  var DATA_VERSION = 'v945';
+  var DATA_VERSION = 'v946';
   populateUnionSelects(); // 登録フォームのユニオン選択肢を流し込む
   _unionCfgLoad(); // v838: オーナーが設定したユニオンとUPBD
   // localStorageを完全クリア（旧キャッシュ対策）
@@ -7705,6 +7705,7 @@ function gameRankPaint() {
 }
 // ── お知らせ（リリースノート）：新バージョンを出したらここに追記 ──
 var RELEASE_NOTES = [
+  { v:'v946', d:'2026-12-08', items:['🔔 届いたプッシュ通知を、ベルの「届いた通知」から後で見られるようにしました（この端末に届いた分・30日まで）。押すと、通知を押した時と同じ画面が開きます','ベルの赤い数字は、まだ見ていない通知の数です','📊 稼働：‹ › と日付で、ほかの日も見られるようにしました。イベントが無い日は「来ていない人」を出しません'], pop: { t: '通知を見逃しても大丈夫になりました', items: ['届いた通知は、右上のベル 🔔 の「届いた通知」にたまります','押すと、通知を押した時と同じ画面が開きます','📊 稼働は、ほかの日も見られます'], go: ['届いた通知を見る', 'openBell()'] } },
   { v:'v945', d:'2026-12-08', items:['📊 利用状況のユニオンの「利用%」を、実際に使っている度合いに近い出し方にしました：しっかり使った日（その日に画面を3回以上開いた日）の合計 ÷（使える人 × 日数）。ちらっと開いて閉じただけの日は入りません','前の「1日でも開いた人の割合」は「開いた人の割合」として残しました','「画面を開いた総回数」で比べられるようにしました（ほかのアプリから戻っただけ・開いたまま置いた時は増えません）。前の「開いた回数」は「アプリを開いた回数」と呼び方を変えました'] },
   { v:'v944', d:'2026-12-08', items:['📊 利用状況（オーナー）に「ユニオン」のタブを足しました。ユニオンごとの利用%・使った時間・開いた回数・使った日数・読み取りのランキングを、1人あたり／合計で比べられます','ユニオンを押すと、そのユニオンの日ごとの人数と時間・時間帯・よく使う画面・よく使う人・使っていない人が見られます','使える人が3人未満のユニオンは、順位に入れず「参考」に出します'] },
   { v:'v943', d:'2026-12-07', items:['予定の「繰り返し」に「毎年」を足しました（誕生日・記念日など）。毎年同じ月日に入ります（2/29 は、うるう年でない年は 2/28）','毎年を選ぶと「いつまで」は10年先になります（変えられます）'] },
@@ -8441,6 +8442,102 @@ function openReleaseNotes() {
   document.body.appendChild(ov);
   if (currentView === 'home') setTimeout(renderHome, 100); // ベルの未読ドットを消す
 }
+
+// ════ v946: 届いた通知（ベル）════
+//   sw.js が、届いたプッシュ通知をこの端末の IndexedDB（gmInbox）にためる（30日・50件まで）。
+//   ベルを押すと「届いた通知」と「アップデート」。見た印は端末の localStorage（gm_ib_seen＝見た一番新しい時刻）。
+var _ibN = 0, _ibL = null;
+function _ibDb() {
+  return new Promise(function(res, rej) {
+    if (!window.indexedDB) { rej('no idb'); return; }
+    var rq = indexedDB.open('gmInbox', 1);
+    rq.onupgradeneeded = function() { var db = rq.result; if (!db.objectStoreNames.contains('n')) db.createObjectStore('n', { keyPath: 'id', autoIncrement: true }); };
+    rq.onsuccess = function() { res(rq.result); }; rq.onerror = function() { rej(rq.error); };
+  });
+}
+function _ibAll() {
+  return _ibDb().then(function(db) { return new Promise(function(res) {
+    var rq = db.transaction('n', 'readonly').objectStore('n').getAll();
+    rq.onsuccess = function() { var cut = Date.now() - 30 * 86400000; res((rq.result || []).filter(function(x) { return x && x.at >= cut; }).sort(function(a, b) { return b.at - a.at; }).slice(0, 50)); };
+    rq.onerror = function() { res([]); };
+  }); }).catch(function() { return []; });
+}
+function _ibSeen() { try { return +localStorage.getItem('gm_ib_seen') || 0; } catch (e) { return 0; } }
+function _ibRefresh() {
+  return _ibAll().then(function(L) {
+    _ibL = L; var sn = _ibSeen(), n = L.filter(function(x) { return x.at > sn; }).length;
+    if (n !== _ibN) { _ibN = n; _bellSync(); }
+    if (document.getElementById('bellOv') && _bellTab === 'ib') _bellRender();
+    return L;
+  });
+}
+function _bellMark(kind) {
+  if (_ibN > 0) return '<i class="ib-c">' + (_ibN > 99 ? '99+' : _ibN) + '</i>';
+  return hasUnseenNotes() ? (kind === 'home' ? '<i class="bell-dot"></i>' : '<i></i>') : '';
+}
+function _bellSync() {
+  _ibCss();
+  Array.prototype.forEach.call(document.querySelectorAll('.home-bell,.ph-bell,.tdy-bell,.hm-bell'), function(b) {
+    Array.prototype.forEach.call(b.querySelectorAll('i'), function(x) { x.remove(); });
+    b.insertAdjacentHTML('beforeend', _bellMark(b.classList.contains('home-bell') ? 'home' : ''));
+  });
+}
+var _bellTab = 'ib', _bellSn = 0;
+function openBell(tab) {
+  _ibCss();
+  _bellTab = tab || 'ib';
+  if (_bellTab === 'rn') { openReleaseNotes(); return; }
+  if (!document.getElementById('bellOv')) _bellSn = _ibSeen(); // 開いた時の「見た」で太字にする（開いている間に読み直しても消えない）
+  _bellRender();
+  _ibRefresh().then(function() { _bellRender(); try { localStorage.setItem('gm_ib_seen', String(Date.now())); } catch (e) {} _ibN = 0; _bellSync(); });
+}
+function bellClose() { var o = document.getElementById('bellOv'); if (o) o.remove(); }
+function _ibAgo(t) { var m = Math.floor((Date.now() - t) / 60000); if (m < 1) return 'たった今'; if (m < 60) return m + '分前'; if (m < 24 * 60) return Math.floor(m / 60) + '時間前'; var d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+function _bellRender() {
+  var ov = document.getElementById('bellOv');
+  if (!ov) { ov = document.createElement('div'); ov.id = 'bellOv'; ov.className = 'trophy-ov'; ov.onclick = function(e) { if (e.target === ov) bellClose(); }; document.body.appendChild(ov); }
+  var L = _ibL, sn = _bellSn;
+  var list = L === null ? '<div class="ib-em">読み込み中…</div>' : !L.length ? '<div class="ib-em">届いた通知はまだありません。<br><small>予定の時刻・稼働のお知らせ・棚卸しなどの通知が届くと、ここにたまります（30日分）。</small></div>'
+    : L.map(function(x) { return '<div class="ib-r' + (x.at > sn ? ' nw' : '') + '" data-id="' + x.id + '" onclick="ibOpen(+this.dataset.id)"><div class="ib-h"><b>' + evEsc(x.title || '通知') + '</b><small>' + _ibAgo(x.at) + '</small></div>' + (x.body ? '<div class="ib-b">' + evEsc(x.body) + '</div>' : '') + '</div>'; }).join('');
+  ov.innerHTML = '<div class="trophy-sheet"><div class="ts-hd"><span>' + icn('bell') + ' 通知</span><span class="ts-x" onclick="bellClose()">✕</span></div>'
+    + '<div class="ib-tabs"><span class="on">届いた通知</span><span onclick="bellClose();openBell(\'rn\')">アップデート' + (hasUnseenNotes() ? '<i></i>' : '') + '</span></div>'
+    + '<div class="ib-ls">' + list + '</div>'
+    + (L && L.length ? '<div class="ib-ft"><span onclick="ibClear()">すべて消す</span></div>' : '')
+    + '<div class="ib-nt">この端末に届いた通知です（ほかの端末に届いた通知は出ません）。押すと、通知を押した時と同じ画面を開きます。</div></div>';
+}
+// 通知を押した時と同じ所を開く（sw.js の notificationclick と同じ決まり）
+function ibOpen(id) {
+  var x = (_ibL || []).filter(function(r) { return r.id === id; })[0]; if (!x) return;
+  var tg = x.tag || '', url = x.url || '', km = /#kadou=([^&]+)_(\d{8})/.exec(url);
+  bellClose();
+  if (tg.indexOf('gm-kadou') === 0 || km) { if (km) kadouOpen(decodeURIComponent(km[1]), km[2]); else kadouOpen(); return; }
+  if (tg.indexOf('gm-inv') === 0 || /#inv/.test(url)) { _ckFrameOpen('🧹 棚卸し', 'inv'); return; }
+  var ev = x.eventId && x.eventId.indexOf('due') !== 0 ? x.eventId : '';
+  if (ev) { gmOpenEventFromPush(ev); return; }
+  if (x.todo || tg.indexOf('gm-due') === 0 || (x.eventId || '').indexOf('due') === 0) { gmOpenDueTodos(); return; }
+  var ck = /\/checkin\/[^#]*#(.+)$/.exec(url); if (ck) { _ckFrameOpen('受付', ck[1]); return; }
+  toast('この通知には開く画面がありません');
+}
+function ibClear() {
+  if (!confirm('届いた通知を、この端末から全部消しますか？')) return;
+  _ibDb().then(function(db) { return new Promise(function(res) { var tx = db.transaction('n', 'readwrite'); tx.objectStore('n').clear(); tx.oncomplete = res; tx.onerror = res; }); })
+    .catch(function() {}).then(function() { _ibL = []; _ibN = 0; _bellRender(); _bellSync(); });
+}
+function _ibCss() {
+  if (document.getElementById('ibCss')) return;
+  var st = document.createElement('style'); st.id = 'ibCss';
+  st.textContent = '.hm-bell{flex:none;position:relative;width:38px;height:38px;margin-left:10px;border-radius:11px;background:var(--surface);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--text-mid)}.hm-bell svg{width:19px;height:19px}.hm-bell i{position:absolute;top:5px;right:6px;width:8px;height:8px;border-radius:50%;background:#FF5D73}'
+    + '.home-bell i.ib-c,.ph-bell i.ib-c,.tdy-bell i.ib-c,.hm-bell i.ib-c{position:absolute;top:-5px;right:-6px;width:auto;height:auto;min-width:17px;padding:1px 5px;box-sizing:border-box;border-radius:999px;background:#FF5D73;color:#fff;font:900 10.5px/15px Inter,sans-serif;font-style:normal;text-align:center;border:1.5px solid var(--surface)}'
+    + '.ib-tabs{display:flex;gap:4px;background:var(--surface2);border-radius:12px;padding:3px;margin:4px 0 10px}.ib-tabs span{position:relative;flex:1;text-align:center;padding:8px 4px;border-radius:9px;font-size:14px;font-weight:900;cursor:pointer;color:var(--text-mid)}.ib-tabs span.on{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.12)}.ib-tabs span i{position:absolute;top:6px;right:12px;width:7px;height:7px;border-radius:50%;background:#FF5D73}'
+    + '.ib-r{padding:11px 4px;border-top:1px solid var(--border);cursor:pointer}.ib-r:first-child{border-top:0}.ib-h{display:flex;align-items:baseline;gap:8px}.ib-h b{flex:1;min-width:0;font-size:14px;font-weight:700;color:var(--text-mid)}.ib-r.nw .ib-h b{font-weight:900;color:var(--text)}.ib-r.nw .ib-h b:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#FF5D73;margin-right:6px;vertical-align:2px}'
+    + '.ib-h small{flex:none;font-size:11.5px;color:var(--text-dim);font-weight:700}.ib-b{font-size:12.5px;color:var(--text-mid);line-height:1.55;margin-top:3px;white-space:pre-wrap;word-break:break-word}'
+    + '.ib-em{padding:24px 8px;text-align:center;font-size:14px;font-weight:800;color:var(--text-mid);line-height:1.7}.ib-em small{font-weight:600;color:var(--text-dim)}.ib-ft{text-align:right;margin-top:6px}.ib-ft span{font-size:12.5px;font-weight:800;color:var(--text-dim);cursor:pointer}'
+    + '.ib-nt{font-size:11.5px;color:var(--text-dim);line-height:1.6;margin-top:10px}';
+  document.head.appendChild(st);
+}
+if ('serviceWorker' in navigator) { try { navigator.serviceWorker.addEventListener('message', function(ev) { if (ev && ev.data && ev.data.type === 'gmInbox') _ibRefresh(); }); } catch (eIb) {} }
+setTimeout(function() { try { _ibRefresh(); } catch (e) {} }, 2500);
+document.addEventListener('visibilitychange', function() { if (!document.hidden) setTimeout(function() { try { _ibRefresh(); } catch (e) {} }, 600); });
 
 // ── デイリールーチン（朝AL→日中記録→夜締め） ──
 var AL_URL = 'https://hktymc18.github.io/hotlist/';
@@ -9996,7 +10093,7 @@ function renderHome() {
     + '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">'
     +   '<div><div class="home-greet">' + gameGreeting() + (name ? ('、' + evEsc(name) + 'さん') : '') + '</div>'
     +   '<div class="home-date">' + gameDateLabel() + '</div></div>'
-    +   '<span class="home-bell" onclick="openReleaseNotes()" title="お知らせ（アップデート情報）">' + icn('bell') + (hasUnseenNotes() ? '<i class="bell-dot"></i>' : '') + '</span>'
+    +   '<span class="home-bell" onclick="openBell()" title="届いた通知・お知らせ">' + icn('bell') + _bellMark('home') + '</span>'
     + '</div>'
     // v373: 「今日のルーチン」「クイック記録」は実務に合わないため廃止（記録はOL・テンプレ完了・今日の一歩から）
     + ftueHtml
@@ -10026,7 +10123,7 @@ function _phHtml(o) { // o: { li, pct, streak, thisW, dwTxt, deltaCls, ftue, com
   var t = evTodayYmd(), ym = _p2Ym(0), name = (currentUser && currentUser.name) || '';
   var h = '<div class="ph"><div class="ph-hd"><div><h1>' + gameGreeting() + (name ? '、' + evEsc(name) + 'さん' : '') + '</h1><small>' + gameDateLabel() + '</small></div>'
     + '<span class="ph-gm" onclick="openTrophySheet()" title="実績・ランキング"><b>🔥' + o.streak + '日</b><b>Lv.' + o.li.level + '<i><u style="width:' + o.pct + '%"></u></i></b><b>今週 +' + o.thisW + 'XP <em class="' + o.deltaCls + '">' + o.dwTxt + '</em></b></span>'
-    + '<span class="ph-bell" onclick="openReleaseNotes()" title="お知らせ">' + icn('bell') + (hasUnseenNotes() ? '<i></i>' : '') + '</span></div>'
+    + '<span class="ph-bell" onclick="openBell()" title="届いた通知・お知らせ">' + icn('bell') + _bellMark() + '</span></div>'
     + o.ftue + o.comeback;
   // 今月の帯（計画シートと同じ数字）
   try {
@@ -17243,17 +17340,22 @@ function _kadouCheck() {
     if (on) { try { if (currentView === 'menu') renderMenuHub(); else if (currentView === 'home' && isPCMode()) renderHome(); } catch (e3) {} }
   }).catch(function() {}).then(function() { _kadouCheck.busy = 0; });
 }
-function kadouOpen() {
-  if (!_kadouMe) return;
+// v946: un・day（YYYYMMDD）を渡すと、その日の稼働（届いた通知から開く時）。受付の画面の中で ‹ › でほかの日も見られる（受付 v196）
+function kadouOpen(un, day) {
+  un = un || (_kadouMe && _kadouMe.un); if (!un) return;
+  _ckFrameOpen('📊 稼働', 'kadou=' + encodeURIComponent(un) + '_' + (day || evTodayYmd().replace(/-/g, '')));
+}
+// 受付システムのページを、NAVIGATOR の上に重ねて開く（同じサイトなのでログインもそのまま）
+function _ckFrameOpen(title, hash) {
   var old = document.getElementById('kadouOv'); if (old) old.remove();
   var ov = document.createElement('div');
   ov.id = 'kadouOv';
-  ov.style.cssText = 'position:fixed;inset:0;z-index:10040;display:flex;flex-direction:column;background:var(--bg,#0b1118)';
-  var src = 'checkin/index.html#kadou=' + encodeURIComponent(_kadouMe.un) + '_' + evTodayYmd().replace(/-/g, '') + '&th=' + (document.body.classList.contains('light') ? 'light' : 'dark');
+  ov.style.cssText = 'position:fixed;inset:0;z-index:10070;display:flex;flex-direction:column;background:var(--bg,#0b1118)';
+  var src = 'checkin/index.html#' + hash + '&th=' + (document.body.classList.contains('light') ? 'light' : 'dark');
   ov.innerHTML = '<div style="display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top,0px) + 8px) 12px 8px;border-bottom:1px solid var(--border,#223)">'
-    + '<b style="flex:1;font-size:16px">📊 今日の稼働</b>'
+    + '<b style="flex:1;font-size:16px">' + evEsc(title) + '</b>'
     + '<span onclick="kadouClose()" style="padding:6px 10px;font-size:20px;cursor:pointer;color:var(--text-mid)" title="閉じる">✕</span></div>'
-    + '<iframe src="' + src + '" title="今日の稼働" style="flex:1;width:100%;border:0;background:transparent"></iframe>';
+    + '<iframe src="' + src + '" title="' + evEsc(title) + '" style="flex:1;width:100%;border:0;background:transparent"></iframe>';
   document.body.appendChild(ov);
 }
 function kadouClose() { var ov = document.getElementById('kadouOv'); if (ov) ov.remove(); }
@@ -23173,7 +23275,7 @@ function _tdyRender() {
   var g = getGame(), t = evTodayYmd(), name = (currentUser && currentUser.name) || '', sk = gameDisplayStreak(g);
   var p = t.split('-');
   var h = '<div class="tdy"><div class="tdy-hd"><h1><small>' + (+p[1]) + '月' + (+p[2]) + '日（' + '日月火水木金土'.charAt(new Date(+p[0], p[1] - 1, +p[2]).getDay()) + '）</small>' + evEsc(gameGreeting()) + (name ? '、' + evEsc(name.split(/\s/)[0]) + 'さん' : '') + '</h1>'
-    + (sk ? '<span class="tdy-st">🔥 ' + sk + '日連続</span>' : '') + '<span class="tdy-bell" onclick="openReleaseNotes()" title="お知らせ">' + icn('bell') + (hasUnseenNotes() ? '<i></i>' : '') + '</span></div>';
+    + (sk ? '<span class="tdy-st">🔥 ' + sk + '日連続</span>' : '') + '<span class="tdy-bell" onclick="openBell()" title="届いた通知・お知らせ">' + icn('bell') + _bellMark() + '</span></div>';
   try { h += birthdayHtml(); } catch (eB) {}
   // 今日のToDo（v620: 手帳は止めて元のToDoへ）
   var L = (state.events || []).filter(function(e) { return e && e.type === 'task' && !e.deleted && e.date === t && evShowMine(e); }), n = L.length, dn = L.filter(function(e) { return e.done; }).length;
@@ -24435,7 +24537,9 @@ function renderMenuHub() {
   S += sb(icn('gear') + ' 設定', 'setOpen()'); // v618: スマホは設定のページ
   var lg = '<i class="hm-logo gm-lg w" role="img" aria-label="NWP"></i><i class="hm-logo gm-lg d" role="img" aria-label="NWP"></i>'; // v664: 左上にロゴ（ライト＝濃い色・ダーク＝白）。v802: 画像として保存されないよう背景で表示
   var hd = lg + '<h1>HOME</h1>';
-  v.innerHTML = '<div class="ux-hub"><div class="ux-hd hm-hd">' + hd + '<span class="r">' + evEsc((currentUser && currentUser.name) || '') + '</span></div>'
+  _ibCss();
+  v.innerHTML = '<div class="ux-hub"><div class="ux-hd hm-hd">' + hd + '<span class="r">' + evEsc((currentUser && currentUser.name) || '') + '</span>'
+    + '<span class="hm-bell" onclick="openBell()" title="届いた通知・お知らせ">' + icn('bell') + _bellMark() + '</span></div>' // v946: スマホの HOME にもベル（届いた通知）
     + _rvHomeCard() // v816: 使い勝手レビューのお願い
     + _gdStepsHtml() // v755: はじめのステップ
     + '<div class="ux-tiles" style="margin-top:10px">' + T.map(_uxTile).join('') + '</div>'

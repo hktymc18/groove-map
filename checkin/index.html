@@ -356,6 +356,7 @@ body.easy-rec .tile.tap:hover{border-color:var(--line);}
 /* 📊 v191: 稼働のお知らせ・稼働の画面 */
 .kd-p{border-bottom:1px solid var(--line);padding:0 0 8px;} .kd-p .st-sw{border-bottom:0;} .kd-g{margin:0 0 4px;} .kd-g small{font-weight:400;opacity:.7;}
 /* v194: 稼働の表（来ていない人が上） */
+.kd-nav{display:flex;align-items:center;gap:6px;margin:0 0 8px;}.kd-nav button{min-width:40px;padding:6px 10px;font-size:18px;line-height:1;}.kd-nav button.td{font-size:13px;}.kd-nav label{position:relative;flex:0 1 auto;display:flex;align-items:baseline;gap:6px;padding:6px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer;}.kd-nav label b{font-size:15px;}.kd-nav label small{font-size:11.5px;color:var(--green);font-weight:700;}.kd-nav input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;font-size:16px;}
 .kd-t{width:100%;min-width:0;border-collapse:collapse;font-size:13.5px;margin:4px 0 2px;table-layout:fixed;}
 .kd-t th{font-size:11.5px;color:var(--sub);font-weight:700;text-align:left;padding:6px 6px;border-bottom:1px solid var(--line);}
 .kd-t td{padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:middle;overflow:hidden;text-overflow:ellipsis;}
@@ -3393,10 +3394,11 @@ if(gByMode) document.documentElement.classList.add('bym');   // 💜 v195: Beaut
    checkin/index.html を変更したら APP_VER を上げ、CHANGELOG の先頭に
    ユーザー向けの変更点を追記する（CLAUDE.md の規約参照）。
    未読の更新があると📣の横に赤丸が付き、開くと既読になる */
-var APP_VER = 'v195';
+var APP_VER = 'v196';
 // 🙈 お知らせ（更新履歴）の表示を一時停止中（ネタバレ防止・オーナーの指示）。再開するときは false に
 var CHANGELOG_OFF = true;
 var CHANGELOG = [
+  { v: 'v196', d: '2026/12/08', items: ['📊 稼働の画面で、‹ › と日付を押して、ほかの日の「来た人・来ていない人」も見られるようにしました（NAVIGATOR の「今日の稼働」からも）', 'イベントが無い日は、「来ていない人」の一覧を出さないようにしました（来ようがないので紛らわしかったため）'] },
   { v: 'v195', d: '2026/12/07', items: ['💜 Beauty スタッフ：受付のTOPに入らずに、Beauty のことだけを開ける入口（…/checkin/#beauty）を作りました。ホーム画面に置くと専用のアイコンになります', '💜 リーダーも、DAY HOST と同じことと、DAY HOST・相談を受けるスタッフを決めることができるようになりました'] },
   { v: 'v194', d: '2026/12/07', items: ['📊 稼働の画面の「来た人・来ていない人」を、ボタンのような並びから表にしました（番号・氏名・受付の時刻・状態。来ていない人が上）'] },
   { v: 'v193', d: '2026/12/07', items: ['💜 ラウンジで、効果をうたう言葉が入った投稿を目立たせたり、注意を出したりするのをやめました'] },
@@ -11747,6 +11749,16 @@ function ckKadouLoad(un, day){
     });
   });
 }
+// v196: 稼働の日付を動かす
+function ckKdDayAdd(day, n){ var d = new Date(day + 'T12:00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function ckKdBind(box, un, day, groups){
+  Array.prototype.forEach.call(box.querySelectorAll('[data-kd]'), function(b){
+    b.onclick = function(){ var n = +b.getAttribute('data-kd'); ckKadouRender(box, un, n ? ckKdDayAdd(day, n) : todayStr(), groups); };
+  });
+  var di = box.querySelector('#kdDay'); if(di) di.onclick = function(){ try{ di.showPicker(); }catch(e){} }; // パソコンでも押すとカレンダーが出る
+  if(di) di.onchange = function(){ if(/^\d{4}-\d{2}-\d{2}$/.test(di.value)) ckKadouRender(box, un, di.value, groups); };
+  var re = box.querySelector('#kdRe'); if(re) re.onclick = function(){ ckKadouRender(box, un, day, groups); };
+}
 function ckKadouRender(box, un, day, groups){
   box.innerHTML = '<p style="font-size:13px;color:var(--sub);">読み込み中…</p>';
   ckKadouLoad(un, day).then(function(R){
@@ -11766,8 +11778,20 @@ function ckKadouRender(box, un, day, groups){
       return '<tr class="' + (ok ? 'ok' : 'no') + '"><td class="kd-no">' + esc(m.no) + '</td><td class="kd-nm">' + esc(m.name || m.no) + (m.trainee ? '<small>研修生</small>' : '') + '</td>'
         + '<td class="kd-tm">' + (ok ? hm(R.came[m.no]) : '—') + '</td><td class="kd-st">' + (ok ? '✓ 来た' : '来ていない') + '</td></tr>';
     };
-    box.innerHTML = '<p style="font-size:13px;margin:0 0 6px;"><b>' + esc(un) + '</b>・' + esc(day.slice(5).replace('-', '/')) + '　'
-      + (R.evs.length ? R.evs.map(function(e){ return '<span class="pill ' + (e.recClosed ? 'n' : 'g') + '">' + esc(e.name || 'イベント') + (e.recClosed ? '・受付終了' : '・受付中') + '</span>'; }).join(' ') : '<span class="pill n">この日のイベントはありません</span>') + '</p>'
+    // v196: ほかの日も見られる（‹ 日付 › ・日付を選ぶ・今日）
+    var wk = '日月火水木金土'.charAt(new Date(day + 'T12:00:00').getDay()), td = todayStr();
+    var nav = '<div class="kd-nav"><button data-kd="-1" title="前の日">‹</button><label><b>' + esc(day.slice(5).replace('-', '/')) + '（' + wk + '）</b>' + (day === td ? '<small>今日</small>' : '')
+      + '<input type="date" id="kdDay" value="' + esc(day) + '" max="' + esc(ckKdDayAdd(td, 60)) + '"></label><button data-kd="1" title="次の日">›</button>' + (day !== td ? '<button data-kd="0" class="td">今日</button>' : '') + '</div>';
+    var evLine = '<p style="font-size:13px;margin:0 0 6px;"><b>' + esc(un) + '</b>　'
+      + (R.evs.length ? R.evs.map(function(e){ return '<span class="pill ' + (e.recClosed ? 'n' : 'g') + '">' + esc(e.name || 'イベント') + (e.recClosed ? '・受付終了' : '・受付中') + '</span>'; }).join(' ') : '<span class="pill n">この日のイベントはありません</span>') + '</p>';
+    // v196: イベントが無い日は「来ていない人」を出さない（来ようがないので紛らわしい）
+    if(!R.evs.length){
+      box.innerHTML = nav + evLine + '<div class="st-card"><p style="font-size:13.5px;margin:2px 0;">この日のイベントはありません。来た人・来ていない人は、イベントがある日だけ出します。</p><p style="font-size:12.5px;color:var(--sub);margin:6px 0 0;">‹ › で、ほかの日を見られます。</p></div>'
+        + '<button id="kdRe">↻ 読み直す</button>';
+      ckKdBind(box, un, day, groups);
+      return;
+    }
+    box.innerHTML = nav + evLine
       + '<div class="st-opts" style="margin:0 0 8px;">' + all.map(function(g){ return '<button data-kv="' + esc(g) + '"' + (cur.indexOf(g) >= 0 ? ' class="on"' : '') + '>' + esc(g) + '</button>'; }).join('') + '</div>'
       + rows.map(function(r){
           var n = r.came.length + r.absent.length;
@@ -11781,7 +11805,7 @@ function ckKadouRender(box, un, day, groups){
     Array.prototype.forEach.call(box.querySelectorAll('[data-kv]'), function(b){
       b.onclick = function(){ var g = b.getAttribute('data-kv'), L = cur.slice(), i = L.indexOf(g); if(i >= 0) L.splice(i, 1); else L.push(g); box._kdSel = L; ckKadouRender(box, un, day, groups); };
     });
-    box.querySelector('#kdRe').onclick = function(){ ckKadouRender(box, un, day, groups); };
+    ckKdBind(box, un, day, groups);
   }).catch(function(e){ box.innerHTML = '<p class="mc-err">' + esc(permMsg(e, '読み込めませんでした（そのユニオンの名簿を見られる人だけ）')) + '</p>'; });
 }
 function ckKadouModal(un, day, groups){
