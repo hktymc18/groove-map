@@ -31,7 +31,7 @@ T.run(async () => {
   w._admTab = 'set'; w._admPg = ''; w.renderAdminList();
   c('設定の「📊 利用状況」は全画面を開く', /usOpen\(\)/.test($('#adminBody').innerHTML));
   w.usOpen(); await sleep(50);
-  c('全画面・上に固定の帯（タブ4つ）', !!$('#usOv') && !!$('#usHd') && !!$('#usBody') && [...w.document.querySelectorAll('#usHd .usd-tabs span')].map((x) => x.textContent).join() === '概要,画面,人,費用');
+  c('全画面・上に固定の帯（タブ5つ。v944 でユニオンを足した）', !!$('#usOv') && !!$('#usHd') && !!$('#usBody') && [...w.document.querySelectorAll('#usHd .usd-tabs span')].map((x) => x.textContent).join() === '概要,画面,人,ユニオン,費用');
   c('概要: 今日1・直近7日2・解放済み3人のうち7日で使った 67%・1人あたり（v928: 昨日の NAVIGATOR だけ (1,000+300)÷2人＝650）', /1今日 開いた人/.test(bt()) && /2直近7日に開いた人/.test(bt()) && /67%解放済み 3人のうち/.test(bt()) && /6501人あたりの読み取り（NAVIGATOR・昨日）/.test(bt()), bt().slice(0, 300));
   c('概要: 7日開いていない人（読み取りなしで分かる）への入口', /7日開いていない人 1人/.test(bt()));
   c('概要: その日に開いた人と読み取りのグラフ（無料枠の線）', /その日に開いた人（NAVIGATOR）/.test(bt()) && /100人/.test(bt()) && /200,000/.test(bt()) && /線＝無料枠/.test(bt()));

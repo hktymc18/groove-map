@@ -1,5 +1,5 @@
 // v512: アプリ本体（index.htmlから分離。ブラウザがコンパイル結果を保存でき、2回目以降の起動が速くなる）
-var APP_JS_VERSION = 'v943';
+var APP_JS_VERSION = 'v944';
 // index.htmlとapp.jsの版ズレ検知：アップロード途中や古いキャッシュで組み合わせが食い違ったら
 // app.jsのキャッシュを捨てて1回だけ読み直す。それでも合わなければ案内を出して起動を止める（壊れた組み合わせで保存させない）
 (function() {
@@ -4031,16 +4031,16 @@ function usRender(top) {
   if (!hd || !bd) return;
   var y = bd.scrollTop, t = _ud.tab;
   var unions = {}; _usOk().forEach(function(u) { if (u.union) unions[u.union] = 1; });
-  var tabs = [['sum', '概要'], ['scr', '画面'], ['ppl', '人'], ['cost', '費用']];
+  var tabs = [['sum', '概要'], ['scr', '画面'], ['ppl', '人'], ['un', 'ユニオン'], ['cost', '費用']]; // v944: ユニオン
   hd.innerHTML = '<div class="usd-top"><b>📊 利用状況</b><span class="x" onclick="usClose()">✕</span></div>'
     // v928: どのシステムの数か（全部のタブがそのシステムだけの数になる）
     + '<div class="usd-ctl usd-sys"><div class="usd-ch">' + US_SYS.map(function(x) { return '<span class="' + (_ud.app === x[0] ? 'on' : '') + '" onclick="usApp(\'' + x[0] + '\')">' + x[1] + '</span>'; }).join('') + '</div></div>'
     + '<div class="usd-tabs">' + tabs.map(function(x) { return '<span class="' + (t === x[0] ? 'on' : '') + '" onclick="usTab(\'' + x[0] + '\')">' + x[1] + '</span>'; }).join('') + '</div>'
     + (t === 'sum' ? '' : '<div class="usd-ctl"><div class="usd-ch">' + [[1, '今日'], [7, '7日'], [30, '30日']].map(function(x) { return '<span class="' + (_ud.per === x[0] ? 'on' : '') + '" onclick="usPer(' + x[0] + ')">' + x[1] + '</span>'; }).join('') + '</div>'
-      + '<select onchange="usUn(this.value)"><option value="">すべてのユニオン</option>' + Object.keys(unions).sort().map(function(un) { return '<option value="' + evEsc(un) + '"' + (_ud.un === un ? ' selected' : '') + '>' + evEsc(un) + '</option>'; }).join('') + '</select></div>')
+      + (t === 'un' ? '' : '<select onchange="usUn(this.value)"><option value="">すべてのユニオン</option>' + Object.keys(unions).sort().map(function(un) { return '<option value="' + evEsc(un) + '"' + (_ud.un === un ? ' selected' : '') + '>' + evEsc(un) + '</option>'; }).join('') + '</select>') + '</div>')
     + (t === 'ppl' ? '<div class="usd-ctl"><input type="search" placeholder="名前で探す" value="' + evEsc(_ud.q) + '" data-ime="1" oninput="_imeInput(event,function(){usQ(event.target.value)})">'
       + (_udWide() ? '' : '<select onchange="usSort(this.value)">' + [['days', '使った日数'], ['last', '最後に開いた'], ['open', '開いた回数'], ['time', '使った時間'], ['name', '名前']].concat(_ud.screen ? [['scr', 'この画面の回数']] : []).map(function(x) { return '<option value="' + x[0] + '"' + (_ud.sort === x[0] ? ' selected' : '') + '>' + x[1] + 'の順</option>'; }).join('') + '</select>') + '</div>' : '');
-  bd.innerHTML = t === 'sum' ? _udSum() : t === 'scr' ? _udScr() : t === 'ppl' ? _udPpl() : _udCost();
+  bd.innerHTML = t === 'sum' ? _udSum() : t === 'scr' ? _udScr() : t === 'ppl' ? _udPpl() : t === 'un' ? _udUn() : _udCost();
   bd.scrollTop = top ? 0 : y;
 }
 function _usListOnly() { var el = document.getElementById('usList'); if (el) el.innerHTML = _udPplList(); var sg = document.getElementById('usSegs'); if (sg) sg.innerHTML = _udSegs(); }
@@ -4252,6 +4252,112 @@ function _udPplList() {
     return '<div class="usr-row" onclick="usWho(\'' + p.u.id + '\')"><div class="usr-h"><b>' + evEsc(p.u.name || '(名前未設定)') + '</b><small>' + evEsc(p.u.union || '') + '</small>' + segTag(p) + '<em>' + p.days + '日／' + av + '日</em></div>'
       + '<div class="usr-s">' + _usAgo(p.ls) + (a.start ? '・開いた ' + a.start + '回' : '') + (a.sec ? '・' + _usrDur(a.sec) : '') + (p.seenOnly ? '・細かい記録なし' : p.oldVer ? '・古い版（回数の記録なし）' : '') + (scr && a.op[scr] ? '・この画面 ' + a.op[scr] + '回' : '') + (topScr(a) ? '・' + evEsc(topScr(a)) : '') + '</div></div>'; }).join('') + more;
 }
+// ── ⑤ v944: ユニオン（ランキング）。読み取りは増やさない（「人」タブと同じ記録をユニオンごとにまとめる）──
+//   分母＝そのユニオンの解放済みのアカウント（所属ユニオンで数える・兼務で2回数えない）。1人あたり＝合計 ÷ 使える人
+//   使える人が3人未満のユニオンは、順位から外して「参考」に
+var US_UN_M = [['rate', '利用%'], ['sec', '使った時間'], ['start', '開いた回数'], ['days', '使った日数'], ['rd', '読み取り']];
+var US_UN_MIN = 3;
+function usUnM(k) { if (_ud.um === k) _ud.udir = -(_ud.udir || -1); else { _ud.um = k; _ud.udir = -1; } usRender(); }
+function usUnT(t) { _ud.ut = t; usRender(); }
+function _udUnRows() {
+  var keep = _ud.un; _ud.un = '';
+  var P = _udPeople(); _ud.un = keep;
+  if (!P) return null;
+  var byId = {}; P.forEach(function(p) { byId[p.u.id] = p; });
+  var R = {};
+  _usOk().forEach(function(u) {
+    if (u.deleted || !u.union) return;
+    var r = R[u.union] || (R[u.union] = { un: u.union, ok: 0, used: 0, often: 0, sec: 0, start: 0, days: 0, rd: 0, noRec: 0, ppl: [] });
+    var p = byId[u.id]; r.ok++;
+    if (!p) return;
+    r.ppl.push(p);
+    if (p.days > 0) { r.used++; if (!p.a.hasOp) r.noRec++; }
+    if (_udSegOf(p) === 'often') r.often++;
+    r.sec += p.a.sec || 0; r.start += p.a.start || 0; r.days += p.days || 0; r.rd += p.a.n || 0;
+  });
+  return Object.keys(R).map(function(k) { var r = R[k]; r.rate = r.ok ? r.used / r.ok : 0; return r; });
+}
+function _udUnVal(r, k, per) { if (k === 'rate') return r.rate; var v = r[k] || 0; return per ? (r.ok ? v / r.ok : 0) : v; }
+function _udUnFmt(r, k, per) {
+  var v = _udUnVal(r, k, per);
+  if (k === 'rate') return Math.round(v * 100) + '%';
+  if (k === 'sec') return _usrDur(Math.round(v));
+  if (k === 'days') return (Math.round(v * 10) / 10) + '日';
+  if (k === 'start') return (per ? Math.round(v * 10) / 10 : _usNf(v)) + '回';
+  return _usNf(Math.round(v)) + '回';
+}
+function _udUn() {
+  if (_ud.app === 'ck') return '<div class="usd-b"><div class="nt">受付・会員証は、ログインせずに会員証を開く人が多いので「人」ではなく「端末」で数えています。そのため、ユニオンごとには出せません。上で NAVIGATOR か ATTACK LIST を選んでください。</div></div>';
+  var D = _usData(); if (!Array.isArray(D)) return _udWait(D);
+  var L = _udUnRows() || [], k = _ud.um || 'rate', per = _ud.ut !== 'sum', dir = _ud.udir || -1;
+  L.sort(function(a, b) { return dir * (_udUnVal(a, k, per) - _udUnVal(b, k, per)) || b.ok - a.ok || a.un.localeCompare(b.un, 'ja'); });
+  var main = L.filter(function(r) { return r.ok >= US_UN_MIN; }), few = L.filter(function(r) { return r.ok < US_UN_MIN; });
+  var mx = Math.max.apply(null, [k === 'rate' ? 1 : 1e-9].concat(L.map(function(r) { return _udUnVal(r, k, per); })));
+  var tot = { ok: 0, used: 0 }; L.forEach(function(r) { tot.ok += r.ok; tot.used += r.used; });
+  var noRec = L.reduce(function(s2, r) { return s2 + r.noRec; }, 0), mName = US_UN_M.filter(function(x) { return x[0] === k; })[0][1];
+  var h = '<div class="usd-k4"><div><b>' + L.length + '</b><small>ユニオン</small></div><div><b>' + (tot.ok ? Math.round(tot.used / tot.ok * 100) : 0) + '%</b><small>全体の利用%（' + tot.used + '／' + tot.ok + '人）</small></div>'
+    + '<div><b>' + (main[0] ? evEsc(main[0].un) : '—') + '</b><small>' + mName + (k === 'rate' ? '' : (per ? '（1人あたり）' : '（合計）')) + 'の1位</small></div></div>'
+    + '<div class="usd-ctl usd-unc"><div class="usd-ch" style="flex-wrap:wrap">' + US_UN_M.map(function(x) { return '<span class="' + (k === x[0] ? 'on' : '') + '" onclick="usUnM(\'' + x[0] + '\')">' + x[1] + (k === x[0] ? (dir < 0 ? ' ▼' : ' ▲') : '') + '</span>'; }).join('') + '</div>'
+    + '<div class="usd-ch">' + [['per', '1人あたり'], ['sum', '合計']].map(function(x) { return '<span class="' + ((per ? 'per' : 'sum') === x[0] ? 'on' : '') + '" onclick="usUnT(\'' + x[0] + '\')">' + x[1] + '</span>'; }).join('') + '</div></div>';
+  if (!L.length) return h + '<div class="usd-b"><div class="nt">ユニオンが決まっている解放済みのアカウントがありません。</div></div>';
+  var bar = function(r, noTx) { return '<div class="usd-cell"><i style="width:' + Math.round(_udUnVal(r, k, per) / mx * 100) + '%"></i><span>' + (noTx ? '&nbsp;' : _udUnFmt(r, k, per)) + '</span></div>'; };
+  var rowsW = function(A, rank) {
+    return A.map(function(r, i) { return '<tr data-un="' + evEsc(r.un) + '" onclick="usUnWho(this.dataset.un)"><td>' + (rank ? '<b>' + (i + 1) + '</b>' : '—') + '</td><td><b>' + evEsc(r.un) + '</b></td><td style="min-width:140px">' + bar(r) + '</td><td>' + Math.round(r.rate * 100) + '%</td><td>' + r.used + '／' + r.ok + '人</td><td>' + r.often + '人</td>'
+      + ['sec', 'start', 'days', 'rd'].map(function(c) { return '<td' + (c === k ? ' class="on"' : '') + '>' + _udUnFmt(r, c, per) + '</td>'; }).join('') + '</tr>'; }).join('');
+  };
+  var rowsN = function(A, rank) {
+    return A.map(function(r, i) { return '<div class="usd-sc" data-un="' + evEsc(r.un) + '" onclick="usUnWho(this.dataset.un)"><div class="h"><i class="usd-rk">' + (rank ? i + 1 : '—') + '</i><b>' + evEsc(r.un) + '</b><em>' + _udUnFmt(r, k, per) + '</em></div>' + bar(r, true)
+      + '<small>利用 ' + Math.round(r.rate * 100) + '%（' + r.used + '／' + r.ok + '人）・よく使う ' + r.often + '人・' + (per ? '1人 ' : '') + _udUnFmt(r, 'sec', per) + '・' + _udUnFmt(r, 'start', per) + '・' + _udUnFmt(r, 'days', per) + '</small></div>'; }).join('');
+  };
+  var fewH = few.length ? '<div class="usd-st" style="margin-top:14px">参考（使える人が' + US_UN_MIN + '人未満のユニオン・順位なし）</div>' : '';
+  if (_udWide()) {
+    var th = function(c, lb) { return '<th' + (c ? ' onclick="usUnM(\'' + c + '\')" class="' + (k === c ? 'on' : '') + '"' : '') + '>' + lb + (c && k === c ? (dir < 0 ? ' ▼' : ' ▲') : '') + '</th>'; };
+    var head = '<tr>' + th('', '順位') + th('', 'ユニオン') + th('', mName) + th('rate', '利用%') + th('', '使った人／使える人') + th('', 'よく使う人') + th('sec', per ? '1人の時間' : '時間') + th('start', per ? '1人の回数' : '開いた回数') + th('days', per ? '1人の日数' : '日数') + th('rd', per ? '1人の読み取り' : '読み取り') + '</tr>';
+    h += '<div class="usd-b"><table class="usd-t">' + head + rowsW(main, true) + '</table>' + (few.length ? fewH + '<table class="usd-t">' + head + rowsW(few, false) + '</table>' : '') + '</div>';
+  } else {
+    h += '<div class="usd-b">' + rowsN(main, true) + fewH + rowsN(few, false) + '</div>';
+  }
+  return h + '<div class="nt" style="margin:0 14px 20px">利用%＝その期間に1日でも開いた人 ÷ そのユニオンの解放済みのアカウント（所属ユニオンで数えます）。1人あたり＝合計 ÷ 使える人（使っていない人も入れて割ります）。'
+    + 'よく使う人＝記録のある日の半分以上開いた人。ユニオンを押すと、そのユニオンの詳しい中身が出ます。' + (noRec ? '<br>🟡 開いたけれど回数・時間の記録が無い人（古い版のアプリなど）が ' + noRec + '人います。その人の回数・時間は 0 として数えています。' : '') + '</div>';
+}
+// v944: ユニオンの詳しい中身（重ねて出す）
+function usUnWho(un) {
+  var L = _udUnRows() || [], r = L.filter(function(x) { return x.un === un; })[0]; if (!r) return;
+  var D = _usData(); if (!Array.isArray(D)) return;
+  var ids = {}; r.ppl.forEach(function(p) { ids[p.u.id] = 1; });
+  var app = _ud.app, dl = []; for (var i = _ud.per - 1; i >= 0; i--) dl.push(_usDay(i).replace(/-/g, ''));
+  var day = {}, hr = {}, op = {}, ts = {};
+  D.forEach(function(x) {
+    if (x.app !== app || !x.uid || !ids[x.uid]) return;
+    var d = day[x._d] || (day[x._d] = { u: {}, sec: 0 }); d.u[x.uid] = 1; d.sec += +x.sec || 0;
+    Object.keys(x.hr || {}).forEach(function(hh) { hr[hh] = (hr[hh] || 0) + (+x.hr[hh] || 0); });
+    Object.keys(x.op || {}).forEach(function(kk) { if (kk !== '起動') op[kk] = (op[kk] || 0) + (+x.op[kk] || 0); });
+    Object.keys(x.ts || {}).forEach(function(kk) { ts[kk] = (ts[kk] || 0) + (+x.ts[kk] || 0); });
+  });
+  var mxp = Math.max.apply(null, [1].concat(dl.map(function(d) { return day[d] ? Object.keys(day[d].u).length : 0; })));
+  var mxs = Math.max.apply(null, [1].concat(dl.map(function(d) { return day[d] ? day[d].sec : 0; })));
+  var scr = Object.keys(op).concat(Object.keys(ts)).filter(function(kk, i, a) { return a.indexOf(kk) === i && kk && kk !== '-' && kk !== 'login' && kk !== 'start'; })
+    .sort(function(a, b) { return (op[b] || 0) - (op[a] || 0) || (ts[b] || 0) - (ts[a] || 0); }).slice(0, 5);
+  var P = r.ppl.slice().sort(function(a, b) { return b.days - a.days || (b.a.sec || 0) - (a.a.sec || 0); });
+  var top = P.filter(function(p) { return p.days > 0; }).slice(0, 5);
+  var usedIds = {}; P.forEach(function(p) { if (p.days > 0) usedIds[p.u.id] = 1; });
+  var idle = _usOk().filter(function(u) { return !u.deleted && u.union === un && !usedIds[u.id]; });
+  var per = function(v) { return r.ok ? v / r.ok : 0; };
+  var old = document.getElementById('usDr'); if (old) old.remove();
+  var o = document.createElement('div'); o.id = 'usDr'; o.className = 'usd-dr'; o.onclick = function(e) { if (e.target === o) o.remove(); };
+  o.innerHTML = '<div class="usd-dp"><div class="usd-top"><b>' + evEsc(un) + '<small> ' + _usSysName(app) + '・' + (_ud.per === 1 ? '今日' : _ud.per + '日') + '</small></b><span class="x" onclick="document.getElementById(\'usDr\').remove()">✕</span></div>'
+    + '<div class="usd-k4"><div><b>' + Math.round(r.rate * 100) + '%</b><small>利用%（' + r.used + '／' + r.ok + '人）</small></div><div><b>' + r.often + '人</b><small>よく使う人</small></div>'
+    + '<div><b>' + _usrDur(Math.round(per(r.sec))) + '</b><small>1人の時間（合計 ' + _usrDur(r.sec) + '）</small></div><div><b>' + (Math.round(per(r.start) * 10) / 10) + '回</b><small>1人の開いた回数（合計 ' + _usNf(r.start) + '回）</small></div>'
+    + '<div><b>' + (Math.round(per(r.days) * 10) / 10) + '日</b><small>1人の使った日数</small></div><div><b>' + _usNf(Math.round(per(r.rd))) + '</b><small>1人の読み取り（合計 ' + _usNf(r.rd) + '）</small></div></div>'
+    + (_ud.per > 1 ? '<div class="usd-st">日ごと（開いた人・使った時間）</div>' + dl.map(function(d) { var x = day[d], n = x ? Object.keys(x.u).length : 0, sc = x ? x.sec : 0;
+        return '<div class="us-r us-r3"><small>' + d.slice(4, 6) + '/' + d.slice(6) + '</small><div class="bar"><i style="width:' + Math.round(n / mxp * 100) + '%"></i></div><b>' + n + '人</b><div class="bar"><i class="tm" style="width:' + Math.round(sc / mxs * 100) + '%"></i></div><b>' + _usrDur(sc) + '</b></div>'; }).join('') : '')
+    + (Object.keys(hr).length ? _usrHourBars(hr, '使った時間帯') : '')
+    + '<div class="usd-st">よく使う画面</div>' + (scr.length ? '<table class="usd-t"><tr><th>画面</th><th>開いた</th><th>時間</th></tr>' + scr.map(function(kk) { return '<tr><td>' + evEsc(_usLabel(app, kk)) + '</td><td>' + _usNf(op[kk] || 0) + '回</td><td>' + _usrDur(ts[kk]) + '</td></tr>'; }).join('') + '</table>' : '<div class="nt">画面の記録はまだありません。</div>')
+    + '<div class="usd-st" style="margin-top:12px">よく使う人</div>' + (top.length ? top.map(function(p) { return '<div class="usr-s" style="font-size:12.5px;color:var(--text)">' + evEsc(p.u.name || '(名前未設定)') + '<small style="color:var(--text-dim)">・' + p.days + '日・' + _usrDur(p.a.sec) + (p.a.start ? '・' + p.a.start + '回' : '') + '</small></div>'; }).join('') : '<div class="nt">この期間に開いた人はいません。</div>')
+    + '<div class="usd-st" style="margin-top:12px">使っていない人（' + idle.length + '人）</div><div class="usr-s">' + (idle.length ? idle.slice(0, 30).map(function(u) { return evEsc(u.name || '(名前未設定)'); }).join('・') + (idle.length > 30 ? ' ほか' + (idle.length - 30) + '人' : '') : 'いません ✓') + '</div>'
+    + '<div class="usd-b usd-link" style="margin:14px 0 0" data-un="' + evEsc(un) + '" onclick="_ud.un=this.dataset.un;var d=document.getElementById(\'usDr\');if(d)d.remove();usTab(\'ppl\')">このユニオンの人を全員見る<span>人のタブへ ›</span></div></div>';
+  document.body.appendChild(o);
+}
 // 人の詳しい中身（重ねて出す。一覧の位置は動かない）
 function usWho(uid) {
   var P = _udPeople() || [], p = P.filter(function(x) { return x.u.id === uid; })[0]; if (!p) return;
@@ -4322,6 +4428,8 @@ function _udCss() {
     + '.usd-tag{font-style:normal;font-size:10.5px;font-weight:900;padding:1px 7px;border-radius:999px;white-space:nowrap}.usd-tag.often{background:color-mix(in srgb,var(--accent) 20%,transparent);color:var(--accent)}.usd-tag.some{background:var(--surface2);color:var(--text-mid)}.usd-tag.idle{background:rgba(255,107,127,.14);color:#FF6B7F}'
     + '.usr-row{border-top:1px solid var(--border);padding:9px 2px;cursor:pointer}.usr-row:first-child{border-top:0}.usr-h{display:flex;align-items:center;gap:6px}.usr-h b{font-size:14px;font-weight:900;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
     + '.usr-h small{font-size:11px;color:var(--text-dim);white-space:nowrap}.usr-h em{margin-left:auto;font-style:normal;font-size:12px;font-weight:900;white-space:nowrap}.usr-s{font-size:11.5px;color:var(--text-dim);line-height:1.5;margin-top:2px}'
+    + '.usd-unc{flex-wrap:wrap;margin:0 12px;justify-content:space-between}.usd-t td.on{font-weight:900;color:var(--accent)}.usd-rk{font-style:normal;flex:none;width:22px;height:22px;border-radius:7px;background:var(--surface2);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900}'
+    + '.us-r3{grid-template-columns:40px 1fr 40px 1fr 70px}.us-r .bar i.tm{background:color-mix(in srgb,var(--accent) 50%,#5AD7FF)}'
     + '.usr-d{display:flex;gap:3px;margin:2px 0 8px}.usr-d i{flex:1;height:10px;border-radius:3px;background:var(--surface2)}.usr-d i.on{background:var(--accent)}'
     + '.usr-hr{display:flex;align-items:flex-end;gap:2px;height:64px;padding:0 1px}.usr-hr>div{flex:1;height:100%;display:flex;align-items:flex-end;background:var(--surface2);border-radius:3px}.usr-hr i{display:block;width:100%;background:var(--accent);border-radius:3px;min-height:1px}'
     + '.usr-hl{display:flex;justify-content:space-between;font-size:10px;color:var(--text-dim);margin:2px 0 8px}'
@@ -5407,7 +5515,7 @@ function _evMarkIc(e) {
 
 // ── INIT ──
 function init() {
-  var DATA_VERSION = 'v943';
+  var DATA_VERSION = 'v944';
   populateUnionSelects(); // 登録フォームのユニオン選択肢を流し込む
   _unionCfgLoad(); // v838: オーナーが設定したユニオンとUPBD
   // localStorageを完全クリア（旧キャッシュ対策）
@@ -7588,6 +7696,7 @@ function gameRankPaint() {
 }
 // ── お知らせ（リリースノート）：新バージョンを出したらここに追記 ──
 var RELEASE_NOTES = [
+  { v:'v944', d:'2026-12-08', items:['📊 利用状況（オーナー）に「ユニオン」のタブを足しました。ユニオンごとの利用%・使った時間・開いた回数・使った日数・読み取りのランキングを、1人あたり／合計で比べられます','ユニオンを押すと、そのユニオンの日ごとの人数と時間・時間帯・よく使う画面・よく使う人・使っていない人が見られます','使える人が3人未満のユニオンは、順位に入れず「参考」に出します'] },
   { v:'v943', d:'2026-12-07', items:['予定の「繰り返し」に「毎年」を足しました（誕生日・記念日など）。毎年同じ月日に入ります（2/29 は、うるう年でない年は 2/28）','毎年を選ぶと「いつまで」は10年先になります（変えられます）'] },
   { v:'v942', d:'2026-12-07', items:['年の目標・ロードマップのマイルストーンで、「F」の表記を「フロント数」にしました','③ 今 → 必要 → ギャップの「⚙ 設定」を押すと、計算の設定（BR 1本に必要なフロントなど）が見出しのすぐ下に開くようにしました（今までは表の下に開いていて、押しても何も起きないように見えていました）'] },
   { v:'v941', d:'2026-12-07', items:['計画シートの行動の四角を押すと、✓ 完了・● 進行中・→ 先送り・× 削除 を選べるようになりました（PC・スマホ）','→ 先送りにすると、翌月の計画シートの同じ分野に同じ行動が自動で入ります（期日は空。翌月の行に「←○月から」）。今月には「→ ○月へ先送り」で残ります','× 削除は ToDo からも消えますが、計画シートには取り消し線で残ります。先送り・削除にした行動は今月の数に入りません。もう一度押すと元に戻せます'] },
