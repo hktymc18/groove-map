@@ -26,6 +26,7 @@ T.run(async () => {
     collection: (n) => ({ doc: (d) => ({ collection: (m) => { const q = (app) => ({ where: (k, op, v) => q(v), get: () => { reads.push(n + '/' + d + '/' + m); return Promise.resolve({ forEach: (f) => (R[d] || []).filter((x) => !app || x.app === app).forEach((x) => f({ data: () => JSON.parse(JSON.stringify(x)) })) }); } }); return q(''); } }) })
   });
   const bt = () => ($('#usBody') || {}).textContent || '';
+  w.US_UN_REF = 2; // v947 から参考は「10人以下」。この試験は少ない人数のユニオンなので、ここだけ「2人以下」にする（10人の決まりは usref947_test）
   w.usOpen(); await sleep(60);
   const tabs = $$('#usHd .usd-tabs span').map((x) => x.textContent).join();
   c('タブに「ユニオン」（概要・画面・人・ユニオン・費用）', tabs === '概要,画面,人,ユニオン,費用', tabs);
@@ -36,7 +37,7 @@ T.run(async () => {
   const order = () => $$('#usBody .usd-sc').map((x) => x.querySelector('.h b').textContent);
   console.log('=== 利用%（最初）＝しっかり使った日の割合 ===');
   // 記録のある日は3日。見本A：a1 が2日しっかり（画面8回・4回）→ 2／(4人×3日)＝17%。見本B：3人とも画面2回の日だけ → 0%
-  c('利用%の高い順：見本A（17%）→ 見本B（0%）。見本C（1人）は順位なしの「参考」', order().join() === '見本A,見本B,見本C' && /参考（使える人が3人未満/.test(bt()) && $$('#usBody .usd-sc')[2].querySelector('.usd-rk').textContent === '—', order().join());
+  c('利用%の高い順：見本A（17%）→ 見本B（0%）。見本C（1人）は順位なしの「参考」', order().join() === '見本A,見本B,見本C' && /参考（使える人が2人以下/.test(bt()) && $$('#usBody .usd-sc')[2].querySelector('.usd-rk').textContent === '—', order().join());
   c('ちらっと開いた日（画面2回）は利用%に入らないが、開いた人の割合には入る：見本B 利用0%・開いた人100%', /利用 0%・開いた人 100%（3／3人）/.test(bt()), bt().slice(0, 400));
   c('見本A：利用17%・開いた人50%（解放前の人は数えない）', /利用 17%・開いた人 50%（2／4人）/.test(bt()));
   c('全体の利用%（しっかり使った日 3／24）・開いた人の割合（6／8人）', /13%全体の利用%（しっかり使った日 3／24）/.test(bt()) && /75%開いた人の割合（6／8人）/.test(bt()), bt().slice(0, 300));
