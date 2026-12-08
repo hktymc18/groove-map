@@ -38,6 +38,45 @@ try {
   });
 } catch (e) {}
 
+/* v946: 届いた通知を、この端末の IndexedDB（gmInbox）にためる。アプリのベルの「届いた通知」で後から見られる。
+ *   FCM の表示とは別に push を受ける（両方動く）。アプリを開いている時に届いて OS に出なかった通知も入る。
+ *   30日より古い物・50件を超えた分は消す。開いているページには postMessage で知らせる（ベルの印をすぐ付ける） */
+function _ibDb() {
+  return new Promise(function (res, rej) {
+    var rq = indexedDB.open('gmInbox', 1);
+    rq.onupgradeneeded = function () { var db = rq.result; if (!db.objectStoreNames.contains('n')) db.createObjectStore('n', { keyPath: 'id', autoIncrement: true }); };
+    rq.onsuccess = function () { res(rq.result); };
+    rq.onerror = function () { rej(rq.error); };
+  });
+}
+function _ibAdd(rec) {
+  return _ibDb().then(function (db) {
+    return new Promise(function (res) {
+      var tx = db.transaction('n', 'readwrite'), st = tx.objectStore('n');
+      st.add(rec);
+      var all = st.getAll();
+      all.onsuccess = function () {
+        var L = (all.result || []).filter(function (x) { return x && x.id; }), cut = Date.now() - 30 * 86400000;
+        L.sort(function (a, b) { return b.at - a.at; });
+        L.forEach(function (x, i) { if (x.at < cut || i >= 50) st.delete(x.id); });
+      };
+      tx.oncomplete = function () { res(); }; tx.onerror = function () { res(); }; tx.onabort = function () { res(); };
+    });
+  }).catch(function () {});
+}
+self.addEventListener('push', function (e) {
+  var p = null;
+  try { p = e.data ? e.data.json() : null; } catch (x) { return; }
+  if (!p) return;
+  var n = p.notification || {}, d = p.data || {}, fo = p.fcmOptions || {};
+  var rec = { at: Date.now(), title: String(d.title || n.title || '').slice(0, 200), body: String(d.body || n.body || '').slice(0, 1000),
+    tag: String(n.tag || d.tag || ''), url: String(d.url || fo.link || n.click_action || ''), eventId: String(d.eventId || ''), todo: d.todo ? 1 : 0 };
+  if (!rec.title && !rec.body) return;
+  e.waitUntil(_ibAdd(rec).then(function () {
+    return clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (list) { list.forEach(function (c) { try { c.postMessage({ type: 'gmInbox' }); } catch (x) {} }); });
+  }));
+});
+
 self.addEventListener('notificationclick', function (e) {
   e.notification.close();
   // v307: 通知タップ→アプリを開き、該当予定の詳細シートを表示
@@ -82,8 +121,8 @@ self.addEventListener('notificationclick', function (e) {
   );
 });
 
-var CACHE = 'groove-map-v945';
-var APP_JS = './app.js?v=v945'; // v512: アプリ本体（index.htmlの<script src>と同じURL）
+var CACHE = 'groove-map-v946';
+var APP_JS = './app.js?v=v946'; // v512: アプリ本体（index.htmlの<script src>と同じURL）
 var ASSETS = [
   './',
   './index.html',
