@@ -1,5 +1,5 @@
 // v512: アプリ本体（index.htmlから分離。ブラウザがコンパイル結果を保存でき、2回目以降の起動が速くなる）
-var APP_JS_VERSION = 'v946';
+var APP_JS_VERSION = 'v947';
 // index.htmlとapp.jsの版ズレ検知：アップロード途中や古いキャッシュで組み合わせが食い違ったら
 // app.jsのキャッシュを捨てて1回だけ読み直す。それでも合わなければ案内を出して起動を止める（壊れた組み合わせで保存させない）
 (function() {
@@ -4257,10 +4257,10 @@ function _udPplList() {
 }
 // ── ⑤ v944: ユニオン（ランキング）。読み取りは増やさない（「人」タブと同じ記録をユニオンごとにまとめる）──
 //   分母＝そのユニオンの解放済みのアカウント（所属ユニオンで数える・兼務で2回数えない）。1人あたり＝合計 ÷ 使える人
-//   使える人が3人未満のユニオンは、順位から外して「参考」に
+//   使える人が10人以下のユニオンは、順位から外して「参考」に（v947。前は3人未満）
 // v945: 利用%＝しっかり使った日の合計 ÷（使える人 × 記録のある日数）。開いた人の割合（1日でも開いた人 ÷ 使える人）は別の列に
 var US_UN_M = [['rate', '利用%'], ['ops', '画面を開いた総回数'], ['open', '開いた人の割合'], ['days', '使った日数'], ['sec', '使った時間'], ['start', 'アプリを開いた回数'], ['rd', '読み取り']];
-var US_UN_MIN = 3, US_ACT_MIN = 3;
+var US_UN_REF = 10, US_ACT_MIN = 3; // v947: 使える人が10人以下のユニオンは、参考（順位の外）
 function usUnM(k) { if (_ud.um === k) _ud.udir = -(_ud.udir || -1); else { _ud.um = k; _ud.udir = -1; } usRender(); }
 function usUnT(t) { _ud.ut = t; usRender(); }
 function _udUnRows() {
@@ -4295,7 +4295,7 @@ function _udUn() {
   var D = _usData(); if (!Array.isArray(D)) return _udWait(D);
   var L = _udUnRows() || [], k = _ud.um || 'rate', per = _ud.ut !== 'sum', dir = _ud.udir || -1;
   L.sort(function(a, b) { return dir * (_udUnVal(a, k, per) - _udUnVal(b, k, per)) || b.ok - a.ok || a.un.localeCompare(b.un, 'ja'); });
-  var main = L.filter(function(r) { return r.ok >= US_UN_MIN; }), few = L.filter(function(r) { return r.ok < US_UN_MIN; });
+  var main = L.filter(function(r) { return r.ok > US_UN_REF; }), few = L.filter(function(r) { return r.ok <= US_UN_REF; });
   var mx = Math.max.apply(null, [k === 'rate' ? 1 : 1e-9].concat(L.map(function(r) { return _udUnVal(r, k, per); })));
   var tot = { ok: 0, used: 0, act: 0 }; L.forEach(function(r) { tot.ok += r.ok; tot.used += r.used; tot.act += r.actDays; }); var av = L.length ? L[0].av : _udAvail();
   var noRec = L.reduce(function(s2, r) { return s2 + r.noRec; }, 0), mName = US_UN_M.filter(function(x) { return x[0] === k; })[0][1];
@@ -4315,7 +4315,7 @@ function _udUn() {
     return A.map(function(r, i) { return '<div class="usd-sc" data-un="' + evEsc(r.un) + '" onclick="usUnWho(this.dataset.un)"><div class="h"><i class="usd-rk">' + (rank ? i + 1 : '—') + '</i><b>' + evEsc(r.un) + '</b><em>' + _udUnFmt(r, k, per) + '</em></div>' + bar(r, true)
       + '<small>利用 ' + Math.round(r.rate * 100) + '%・開いた人 ' + Math.round(r.open * 100) + '%（' + r.used + '／' + r.ok + '人）・よく使う ' + r.often + '人・' + (per ? '1人 ' : '') + '画面 ' + _udUnFmt(r, 'ops', per) + '・' + _udUnFmt(r, 'sec', per) + '・' + _udUnFmt(r, 'days', per) + '</small></div>'; }).join('');
   };
-  var fewH = few.length ? '<div class="usd-st" style="margin-top:14px">参考（使える人が' + US_UN_MIN + '人未満のユニオン・順位なし）</div>' : '';
+  var fewH = few.length ? '<div class="usd-st" style="margin-top:14px">参考（使える人が' + US_UN_REF + '人以下のユニオン・順位の外）</div>' : '';
   if (_udWide()) {
     var th = function(c, lb) { return '<th' + (c ? ' onclick="usUnM(\'' + c + '\')" class="' + (k === c ? 'on' : '') + '"' : '') + '>' + lb + (c && k === c ? (dir < 0 ? ' ▼' : ' ▲') : '') + '</th>'; };
     var head = '<tr>' + th('', '順位') + th('', 'ユニオン') + th('', mName) + th('rate', '利用%') + th('open', '開いた人の割合') + th('', 'よく使う人') + th('ops', per ? '1人の画面の回数' : '画面の回数') + th('sec', per ? '1人の時間' : '時間') + th('days', per ? '1人の日数' : '日数') + th('start', per ? '1人のアプリを開いた回数' : 'アプリを開いた回数') + th('rd', per ? '1人の読み取り' : '読み取り') + '</tr>';
@@ -5524,7 +5524,7 @@ function _evMarkIc(e) {
 
 // ── INIT ──
 function init() {
-  var DATA_VERSION = 'v946';
+  var DATA_VERSION = 'v947';
   populateUnionSelects(); // 登録フォームのユニオン選択肢を流し込む
   _unionCfgLoad(); // v838: オーナーが設定したユニオンとUPBD
   // localStorageを完全クリア（旧キャッシュ対策）
@@ -7705,6 +7705,7 @@ function gameRankPaint() {
 }
 // ── お知らせ（リリースノート）：新バージョンを出したらここに追記 ──
 var RELEASE_NOTES = [
+  { v:'v947', d:'2026-12-08', items:['📊 利用状況のユニオンのランキング：使える人が10人以下のユニオンは、順位の外の「参考」に出すようにしました（前は3人未満）'] },
   { v:'v946', d:'2026-12-08', items:['🔔 届いたプッシュ通知を、ベルの「届いた通知」から後で見られるようにしました（この端末に届いた分・30日まで）。押すと、通知を押した時と同じ画面が開きます','ベルの赤い数字は、まだ見ていない通知の数です','📊 稼働：‹ › と日付で、ほかの日も見られるようにしました。イベントが無い日は「来ていない人」を出しません'], pop: { t: '通知を見逃しても大丈夫になりました', items: ['届いた通知は、右上のベル 🔔 の「届いた通知」にたまります','押すと、通知を押した時と同じ画面が開きます','📊 稼働は、ほかの日も見られます'], go: ['届いた通知を見る', 'openBell()'] } },
   { v:'v945', d:'2026-12-08', items:['📊 利用状況のユニオンの「利用%」を、実際に使っている度合いに近い出し方にしました：しっかり使った日（その日に画面を3回以上開いた日）の合計 ÷（使える人 × 日数）。ちらっと開いて閉じただけの日は入りません','前の「1日でも開いた人の割合」は「開いた人の割合」として残しました','「画面を開いた総回数」で比べられるようにしました（ほかのアプリから戻っただけ・開いたまま置いた時は増えません）。前の「開いた回数」は「アプリを開いた回数」と呼び方を変えました'] },
   { v:'v944', d:'2026-12-08', items:['📊 利用状況（オーナー）に「ユニオン」のタブを足しました。ユニオンごとの利用%・使った時間・開いた回数・使った日数・読み取りのランキングを、1人あたり／合計で比べられます','ユニオンを押すと、そのユニオンの日ごとの人数と時間・時間帯・よく使う画面・よく使う人・使っていない人が見られます','使える人が3人未満のユニオンは、順位に入れず「参考」に出します'] },
