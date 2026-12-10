@@ -355,6 +355,8 @@ body.easy-rec .tile.tap:hover{border-color:var(--line);}
 .trsex{display:flex;gap:8px;margin:4px 0 10px;}
 /* 📊 v191: 稼働のお知らせ・稼働の画面 */
 .kd-p{border-bottom:1px solid var(--line);padding:0 0 8px;} .kd-p .st-sw{border-bottom:0;} .kd-g{margin:0 0 4px;} .kd-g small{font-weight:400;opacity:.7;}
+/* 🧾 v197: 領収書の発行状況の表 */
+table.rc-t th:nth-child(1){width:auto;} table.rc-t th:nth-child(2){width:64px;text-align:right;} table.rc-t td.kd-tm{text-align:right;} table.rc-t th:nth-child(3){width:46%;} table.rc-t td{font-size:12.5px;} table.rc-t td:nth-child(3){white-space:normal;overflow:visible;line-height:1.4;}
 /* v194: 稼働の表（来ていない人が上） */
 .kd-nav{display:flex;align-items:center;gap:6px;margin:0 0 8px;}.kd-nav button{min-width:40px;padding:6px 10px;font-size:18px;line-height:1;}.kd-nav button.td{font-size:13px;}.kd-nav label{position:relative;flex:0 1 auto;display:flex;align-items:baseline;gap:6px;padding:6px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer;}.kd-nav label b{font-size:15px;}.kd-nav label small{font-size:11.5px;color:var(--green);font-weight:700;}.kd-nav input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;font-size:16px;}
 .kd-t{width:100%;min-width:0;border-collapse:collapse;font-size:13.5px;margin:4px 0 2px;table-layout:fixed;}
@@ -3124,6 +3126,17 @@ function ckEvRcptOn(ev, unionDoc){
   if(unionDoc) return unionDoc.rcptDefault !== false;
   return gRcptDef[(ev && ev.hostUnion) || ''] !== false;
 }
+// 出席1件の会員証のトークン（領収書の入る先）。出席の cardToken／rcptToken → 名簿（読める時）→ 🧾 v197: cardClaims（ほかのユニオンの人。名簿は読めないため）
+function ckRcptTokOf(a, no){
+  if(a.cardToken || a.rcptToken) return Promise.resolve(a.cardToken || a.rcptToken);
+  if(a.guest || String(no).charAt(0) === 'g') return Promise.resolve('');
+  return db.collection('checkinMembers').doc(no).get()
+    .then(function(sn){ return sn.exists ? (sn.data().cardToken || '') : ''; }, function(){ return ''; })
+    .then(function(t){
+      if(t) return t;
+      return db.collection('cardClaims').doc(no).get().then(function(c){ return c.exists ? (c.data().t || '') : ''; }, function(){ return ''; });
+    });
+}
 // このイベントの出席者の会員証（領収書の入る先）: [{ t: トークン, a: 出席記録 }]
 function ckEvRcptTargets(evId){
   return db.collection('checkinEvents').doc(evId).collection('attendance').get().then(function(qs){
@@ -3131,12 +3144,7 @@ function ckEvRcptTargets(evId){
     qs.forEach(function(d){
       var a = d.data(), no = a.no || d.id;
       a._id = d.id;
-      if(a.cardToken || a.rcptToken) jobs.push(Promise.resolve({ t: a.cardToken || a.rcptToken, a: a }));
-      else if(!a.guest && no.charAt(0) !== 'g'){
-        jobs.push(db.collection('checkinMembers').doc(no).get()
-          .then(function(sn){ return { t: sn.exists ? (sn.data().cardToken || '') : '', a: a }; })
-          .catch(function(){ return { t: '', a: a }; }));
-      }
+      jobs.push(ckRcptTokOf(a, no).then(function(t){ return { t: t, a: a }; }));
     });
     return Promise.all(jobs);
   }).then(function(L){ return L.filter(function(x){ return x.t; }); });
@@ -3172,6 +3180,74 @@ function ckEvRcptIssueAll(ev){
       })).then(function(){ return n; });
     });
   });
+}
+// 🧾 v197: イベントの「領収書の発行状況」。出席者1人ずつ、発行済みか・出せない理由を出し、未発行の人にまとめて発行する
+//   （合同イベントで、主催の管理者がほかのユニオンの人の名簿を読めず、まとめての発行から漏れていたため）
+function ckRcptWhy(a, t){
+  if(a.status === 'pending' || a.status === 'rejected') return 'オンラインの申請中・却下';
+  if(!t && (a.guest || String(a.no || a._id).charAt(0) === 'g')) return 'ゲスト（会員証なし）。その場QRで渡す';
+  if(!((a.fee || 0) > 0)) return '0円・徴収なし';
+  if(a.paid === false) return '未徴収';
+  if(a.rcptNone) return '「領収書なし」にした';
+  if(!t) return '会員証が見つからない';
+  return '';
+}
+function ckEvRcptCheck(ev){
+  modal('<h2>🧾 領収書の発行状況</h2><div id="rcBox"><p style="font-size:13px;color:var(--sub);">確かめています…</p></div><div class="btns"><button id="rcClose">閉じる</button><button class="primary hide" id="rcGo"></button></div>', true);
+  $('rcClose').onclick = closeModal;
+  var hostDoc = null;
+  db.collection('checkinUnions').doc(ev.hostUnion || '').get().then(function(s){
+    hostDoc = s.exists ? s.data() : {};
+    return db.collection('checkinEvents').doc(ev.id).collection('attendance').get();
+  }).then(function(qs){
+    var L = [];
+    qs.forEach(function(d){ var a = d.data(); a._id = d.id; L.push(a); });
+    return Promise.all(L.map(function(a){
+      var no = a.no || a._id;
+      return ckRcptTokOf(a, no).then(function(t){
+        if(!t) return { a: a, t: '', has: false };
+        return db.collection('cards').doc(t).get().then(function(c){ return { a: a, t: t, has: !!(c.exists && c.data()['rcpt_' + ev.id]) }; }, function(){ return { a: a, t: t, has: false }; });
+      });
+    }));
+  }).then(function(R){
+    var on = ckEvRcptOn(ev, hostDoc), issuer = hostDoc && hostDoc.issuer;
+    R.forEach(function(r){ r.why = r.has ? '' : ckRcptWhy(r.a, r.t); r.can = !r.has && !r.why; });
+    var todo = R.filter(function(r){ return r.can; });
+    var byU = {};
+    R.forEach(function(r){ var u = r.a.union || r.a.uUnion || 'ほか'; (byU[u] = byU[u] || []).push(r); });
+    var stop = !on ? 'このイベントは「領収書を発行しない」設定です（イベントの編集で変えられます）。'
+      : !issuer ? '主催（' + esc(ev.hostUnion || '') + '）の発行者名が未設定です（会計タブの「⚙ ユニオン設定」）。' : '';
+    $('rcBox').innerHTML = '<p style="font-size:13px;margin:0 0 8px;"><b>' + esc(ev.date || '') + ' ' + esc(ev.name || '') + '</b>（発行者：' + esc(ev.hostUnion || '') + '）<br>'
+      + '発行済み ' + R.filter(function(r){ return r.has; }).length + '人・<b style="color:var(--accent,#e5484d);">未発行で出せる ' + todo.length + '人</b>・出せない ' + R.filter(function(r){ return !r.has && r.why; }).length + '人</p>'
+      + (stop ? '<p class="mc-err">' + stop + '</p>' : '')
+      + Object.keys(byU).sort(function(x, y){ return x === ev.hostUnion ? -1 : y === ev.hostUnion ? 1 : (x < y ? -1 : 1); }).map(function(u){
+          var rs = byU[u].slice().sort(function(x, y){ return (x.can ? 0 : x.has ? 2 : 1) - (y.can ? 0 : y.has ? 2 : 1) || (String(x.a.no || x.a._id) < String(y.a.no || y.a._id) ? -1 : 1); });
+          return '<div class="st-card"><h3 style="color:var(--ink);font-size:14.5px;">' + esc(u) + '　' + rs.length + '人</h3><table class="kd-t rc-t"><thead><tr><th>氏名</th><th>金額</th><th>状態</th></tr></thead><tbody>'
+            + rs.map(function(r){
+                var st = r.has ? '<span style="color:var(--sub);">✓ 発行済み</span>' : r.can ? '<b style="color:var(--accent,#e5484d);">未発行</b>' : '<span style="color:var(--sub);">' + esc(r.why) + '</span>';
+                return '<tr class="' + (r.can ? 'no' : 'ok') + '"><td class="kd-nm">' + esc(r.a.name || r.a.no || r.a._id) + '</td><td class="kd-tm">' + yen(((r.a.fee || 0) - (r.a.refund || 0))) + '</td><td>' + st + '</td></tr>';
+              }).join('') + '</tbody></table></div>';
+        }).join('');
+    var go = $('rcGo');
+    if(stop || !todo.length) return;
+    go.textContent = '未発行の人に発行する（' + todo.length + '人）';
+    go.classList.remove('hide');
+    go.onclick = function(){
+      go.disabled = true;
+      var info = ckRcptInfo(hostDoc);
+      Promise.all(todo.map(function(r){
+        var a = r.a, u = {};
+        u['rcpt_' + ev.id] = ckRcptWith({ d: ev.date || '', ev: ev.name || '', amt: (a.fee || 0) - (a.refund || 0), no: a.no || a._id, at: Date.now(),
+          pm: (a.payMethod === 'paypay' || a.method === 'online') ? 'PayPay' : '現金' }, info);
+        return db.collection('cards').doc(r.t).set(u, { merge: true }).then(function(){ return 1; }, function(){ return 0; });
+      })).then(function(ok){
+        var n = ok.filter(function(x){ return x; }).length;
+        auditLog(ev.id, '領収書まとめ発行', n + '人', todo.map(function(r){ return r.a.name || r.a.no || r.a._id; }).join('、').slice(0, 300));
+        toast(n + '人に領収書を発行しました。本人の会員証に表示されます' + (n < todo.length ? '（' + (todo.length - n) + '人は書けませんでした）' : ''));
+        ckEvRcptCheck(ev);
+      });
+    };
+  }).catch(function(e){ $('rcBox').innerHTML = '<p class="mc-err">' + esc(permMsg(e, '読み込めませんでした（主催・参加ユニオンの管理者だけ）')) + '</p>'; });
 }
 function ckEasyForced(){ return !!gHideMoney[gUnion] && !isCoreAdmin(gUnion); }
 function ckEasyLocal(){ try{ return localStorage.getItem(CK_EASY_KEY) === '1'; }catch(e){ return false; } }
@@ -3394,10 +3470,11 @@ if(gByMode) document.documentElement.classList.add('bym');   // 💜 v195: Beaut
    checkin/index.html を変更したら APP_VER を上げ、CHANGELOG の先頭に
    ユーザー向けの変更点を追記する（CLAUDE.md の規約参照）。
    未読の更新があると📣の横に赤丸が付き、開くと既読になる */
-var APP_VER = 'v196';
+var APP_VER = 'v197';
 // 🙈 お知らせ（更新履歴）の表示を一時停止中（ネタバレ防止・オーナーの指示）。再開するときは false に
 var CHANGELOG_OFF = true;
 var CHANGELOG = [
+  { v: 'v197', d: '2026/12/09', items: ['🧾 イベントに「🧾 領収書」ボタンを追加：出席者1人ずつ、電子領収書が出ているか・出せない理由（ゲスト・0円・未徴収など）を確かめて、出ていない人にまとめて発行できます', '🐛 合同イベントで、主催のユニオンからまとめて発行した時に、ほかのユニオンの人に領収書が出ないことがあったのを直しました'] },
   { v: 'v196', d: '2026/12/08', items: ['📊 稼働の画面で、‹ › と日付を押して、ほかの日の「来た人・来ていない人」も見られるようにしました（NAVIGATOR の「今日の稼働」からも）', 'イベントが無い日は、「来ていない人」の一覧を出さないようにしました（来ようがないので紛らわしかったため）'] },
   { v: 'v195', d: '2026/12/07', items: ['💜 Beauty スタッフ：受付のTOPに入らずに、Beauty のことだけを開ける入口（…/checkin/#beauty）を作りました。ホーム画面に置くと専用のアイコンになります', '💜 リーダーも、DAY HOST と同じことと、DAY HOST・相談を受けるスタッフを決めることができるようになりました'] },
   { v: 'v194', d: '2026/12/07', items: ['📊 稼働の画面の「来た人・来ていない人」を、ボタンのような並びから表にしました（番号・氏名・受付の時刻・状態。来ていない人が上）'] },
@@ -12182,6 +12259,7 @@ function renderEvents(){
       + (ev.online && canRec ? '<button data-a="online" data-id="' + esc(ev.id) + '">💻 オンライン<span id="obCt_' + esc(ev.id) + '"></span></button>' : '')
       + (ev.rsvp && canRec ? '<button data-a="rsvps" data-id="' + esc(ev.id) + '">🎟 予約<span id="rvCt_' + esc(ev.id) + '"></span><span id="rcCt_' + esc(ev.id) + '"></span></button>' : '')
       + (canFinEv(ev) ? '<button data-a="fin" data-id="' + esc(ev.id) + '">会計</button>' : '')
+      + (canFinEv(ev) && ev.rcpt !== false ? '<button data-a="rcpt" data-id="' + esc(ev.id) + '" title="出席者の電子領収書が出ているか確かめる・漏れた人にまとめて発行する">🧾 領収書</button>' : '')
       + (canRec ? '<button data-a="imp" data-id="' + esc(ev.id) + '">📥 取込</button>' : '')
       + (canDel && ev.recClosed && ev.date === t ? '<button data-a="unclose" data-id="' + esc(ev.id) + '" title="押し間違いで終了したイベントを、受付前の状態に戻す（集計の分母から外れる）">↩ 終了を取り消す</button>' : '')
       + (canDel ? '<button data-a="editev" data-id="' + esc(ev.id) + '">編集</button>' : '')
@@ -12333,6 +12411,7 @@ $('evList').addEventListener('click', function(e){
   if(!ev) return;
   if(a === 'rec'){ startReception(ev); }
   if(a === 'fin'){ financeModal(ev); }
+  if(a === 'rcpt'){ ckEvRcptCheck(ev); }
   if(a === 'imp'){ importModal(ev); }
   if(a === 'online'){ onlineModal(ev); }
   if(a === 'rsvps'){ rsvpListModal(ev); }
