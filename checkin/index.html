@@ -3470,10 +3470,11 @@ if(gByMode) document.documentElement.classList.add('bym');   // 💜 v195: Beaut
    checkin/index.html を変更したら APP_VER を上げ、CHANGELOG の先頭に
    ユーザー向けの変更点を追記する（CLAUDE.md の規約参照）。
    未読の更新があると📣の横に赤丸が付き、開くと既読になる */
-var APP_VER = 'v197';
+var APP_VER = 'v198';
 // 🙈 お知らせ（更新履歴）の表示を一時停止中（ネタバレ防止・オーナーの指示）。再開するときは false に
 var CHANGELOG_OFF = true;
 var CHANGELOG = [
+  { v: 'v198', d: '2026/12/11', items: ['💜 相談を出す会員番号をオーナーが足したら、お客さんがアプリを開き直すとすぐ出るようにしました'] },
   { v: 'v197', d: '2026/12/09', items: ['🧾 イベントに「🧾 領収書」ボタンを追加：出席者1人ずつ、電子領収書が出ているか・出せない理由（ゲスト・0円・未徴収など）を確かめて、出ていない人にまとめて発行できます', '🐛 合同イベントで、主催のユニオンからまとめて発行した時に、ほかのユニオンの人に領収書が出ないことがあったのを直しました'] },
   { v: 'v196', d: '2026/12/08', items: ['📊 稼働の画面で、‹ › と日付を押して、ほかの日の「来た人・来ていない人」も見られるようにしました（NAVIGATOR の「今日の稼働」からも）', 'イベントが無い日は、「来ていない人」の一覧を出さないようにしました（来ようがないので紛らわしかったため）'] },
   { v: 'v195', d: '2026/12/07', items: ['💜 Beauty スタッフ：受付のTOPに入らずに、Beauty のことだけを開ける入口（…/checkin/#beauty）を作りました。ホーム画面に置くと専用のアイコンになります', '💜 リーダーも、DAY HOST と同じことと、DAY HOST・相談を受けるスタッフを決めることができるようになりました'] },
@@ -18276,8 +18277,16 @@ function ckCsUi(c){
   c = c || (gUa && gUa.c) || {};
   return g.open === true || (g.nos || []).map(function(x){ return String(x).toUpperCase(); }).indexOf(String(c.no || '').toUpperCase()) >= 0;
 }
-function ckCsCfgLoad(){
-  try{ var o = JSON.parse(localStorage.getItem('bci_cs_cfg') || 'null'); if(o && Date.now() - o.at < 30 * 60000){ gCsCfg = o.g; return Promise.resolve(gCsCfg); } }catch(e){}
+// 💜 v198: お客さんのアプリでは、相談がもう出ている人は30分覚える。まだ出ていない人は1分で読み直す（オーナーが番号を足したら、開き直すとすぐ出るように）
+function ckCsCfgLoad(c){
+  try{
+    var o = JSON.parse(localStorage.getItem('bci_cs_cfg') || 'null');
+    if(o && o.g){
+      var no = c && c.no ? String(c.no).toUpperCase() : '';
+      var on = !c || o.g.open === true || (o.g.nos || []).map(function(x){ return String(x).toUpperCase(); }).indexOf(no) >= 0;
+      if(Date.now() - o.at < (on ? 30 * 60000 : 60000)){ gCsCfg = o.g; return Promise.resolve(gCsCfg); }
+    }
+  }catch(e){}
   return ckAnonDb().collection('checkinConfig').doc('beauty').get().then(function(s){
     var d = s.exists ? (s.data() || {}) : {};
     gCsCfg = { open: d.csOpen === true, nos: d.csNos || [] };
@@ -18323,7 +18332,7 @@ function ckBindEnsure(token){
   }).catch(function(){ return 'na'; });
 }
 function ckBindStart(c, token){
-  Promise.all([ckBindEnsure(token), ckCsCfgLoad()]).then(function(r){
+  Promise.all([ckBindEnsure(token), ckCsCfgLoad(c)]).then(function(r){
     var st = r[0];
     if(!gUa || gUa.token !== token) return;
     gUa.bind = st;
@@ -18659,7 +18668,7 @@ function btCsCfgBind(){
     var d = { csOpen: !!$('csOpen').checked, csNos: $('csNos').value.split(/[、,，\s]+/).map(function(x){ return x.trim(); }).filter(Boolean).slice(0, 100), by: gUser.uid, at: FV.serverTimestamp() };
     db.collection('checkinConfig').doc('beauty').set(d, { merge: true }).then(function(){
       gCsCfg = { open: d.csOpen, nos: d.csNos }; try{ localStorage.removeItem('bci_cs_cfg'); }catch(e){}
-      toast('保存しました。お客さんのアプリには30分ほどで出ます');
+      toast('保存しました。お客さんがアプリを開き直すと出ます');
     }).catch(function(e){ toast(permMsg(e, '保存できませんでした。ルールの反映を確認してください')); });
   };
 }
