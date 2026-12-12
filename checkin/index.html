@@ -1353,7 +1353,7 @@ body.uapp #vCard .cardwrap{max-width:520px;margin:0 auto;padding:calc(env(safe-a
 .cs-chat{display:flex;flex-direction:column;gap:8px;max-height:50vh;overflow-y:auto;padding:4px 2px;margin:8px 0;}
 .cs-msg{max-width:82%;border-radius:16px;padding:9px 12px;font-size:14px;line-height:1.7;white-space:pre-wrap;word-break:break-word;}
 .cs-msg.me{align-self:flex-end;background:var(--ua-vio,#6a3fd1);color:#fff;border-bottom-right-radius:4px;}
-.cs-msg.you{align-self:flex-start;background:var(--bg,#f2f2f5);border:1px solid var(--line);border-bottom-left-radius:4px;}
+.cs-msg.you{align-self:flex-start;background:var(--chip);color:var(--ink);border:1px solid var(--line);border-bottom-left-radius:4px;}
 .cs-msg img.cs-img{display:block;max-width:100%;max-height:300px;border-radius:10px;margin:2px 0;cursor:zoom-in;}
 .cs-phrow{display:flex;align-items:center;gap:10px;margin:6px 0 0;flex-wrap:wrap;}
 .cs-phbtn{display:inline-flex;align-items:center;gap:4px;padding:8px 12px;border:1px solid var(--line);border-radius:999px;font-size:13.5px;cursor:pointer;background:var(--card);}
@@ -3474,7 +3474,7 @@ var APP_VER = 'v198';
 // 🙈 お知らせ（更新履歴）の表示を一時停止中（ネタバレ防止・オーナーの指示）。再開するときは false に
 var CHANGELOG_OFF = true;
 var CHANGELOG = [
-  { v: 'v198', d: '2026/12/11', items: ['💜 相談を出す会員番号をオーナーが足したら、お客さんがアプリを開き直すとすぐ出るようにしました'] },
+  { v: 'v198', d: '2026/12/11', items: ['💜 相談を出す会員番号をオーナーが足したら、お客さんがアプリを開き直すとすぐ出るようにしました', '🐛 ダークモードの相談で、スタッフの返事の吹き出しが白地に白い文字で読めなかったのを直しました'] },
   { v: 'v197', d: '2026/12/09', items: ['🧾 イベントに「🧾 領収書」ボタンを追加：出席者1人ずつ、電子領収書が出ているか・出せない理由（ゲスト・0円・未徴収など）を確かめて、出ていない人にまとめて発行できます', '🐛 合同イベントで、主催のユニオンからまとめて発行した時に、ほかのユニオンの人に領収書が出ないことがあったのを直しました'] },
   { v: 'v196', d: '2026/12/08', items: ['📊 稼働の画面で、‹ › と日付を押して、ほかの日の「来た人・来ていない人」も見られるようにしました（NAVIGATOR の「今日の稼働」からも）', 'イベントが無い日は、「来ていない人」の一覧を出さないようにしました（来ようがないので紛らわしかったため）'] },
   { v: 'v195', d: '2026/12/07', items: ['💜 Beauty スタッフ：受付のTOPに入らずに、Beauty のことだけを開ける入口（…/checkin/#beauty）を作りました。ホーム画面に置くと専用のアイコンになります', '💜 リーダーも、DAY HOST と同じことと、DAY HOST・相談を受けるスタッフを決めることができるようになりました'] },
