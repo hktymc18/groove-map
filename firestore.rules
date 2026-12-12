@@ -990,7 +990,9 @@ service cloud.firestore {
       allow list: if false;
       // 💜 受付v119: 準備中のユーザー機能を見られる確認メンバー（オーナーだけが指定）
       allow create, update: if isOwnerUid() && id == 'beauty'
-        && request.resource.data.keys().hasOnly(['testers', 'cardNos', 'csOpen', 'csNos', 'instant', 'by', 'at'])
+        // 受付v199: un＝ユニオンごとの Beauty の設定（{ ユニオン: { on, inv, cs, instant } }）
+        && request.resource.data.keys().hasOnly(['testers', 'cardNos', 'csOpen', 'csNos', 'instant', 'un', 'by', 'at'])
+        && request.resource.data.get('un', {}) is map && request.resource.data.get('un', {}).size() <= 100
         && request.resource.data.get('testers', []) is list && request.resource.data.get('testers', []).size() <= 100
         && request.resource.data.get('csOpen', false) is bool
         && request.resource.data.get('instant', false) is bool

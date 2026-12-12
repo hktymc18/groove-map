@@ -66,7 +66,7 @@ const st = (ev, p) => ev(`JSON.parse(JSON.stringify(window.__FBDATA[${JSON.strin
     // オーナーだけ
     await ev(`document.querySelector('#setBody [data-st="top"]').click()`); await wt(300);
     await ev(`document.querySelector('#setBody [data-st="owner"]').click()`); await wt(300);
-    c('オーナーだけ：9つ', (await ev(`document.querySelectorAll('.modal .st-menu.own').length`)) === 9);
+    c('オーナーだけ：10（v199: ユニオンごとの Beauty）', (await ev(`document.querySelectorAll('.modal .st-menu.own').length`)) === 10);
     c('横にはみ出さない', (await ev(`document.documentElement.scrollWidth`)) === 390);
     c('エラーなし（オーナー）', !errs.length, errs.join('/'));
     await ctx.close();

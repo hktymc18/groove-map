@@ -1,5 +1,5 @@
 // v512: アプリ本体（index.htmlから分離。ブラウザがコンパイル結果を保存でき、2回目以降の起動が速くなる）
-var APP_JS_VERSION = 'v947';
+var APP_JS_VERSION = 'v948';
 // index.htmlとapp.jsの版ズレ検知：アップロード途中や古いキャッシュで組み合わせが食い違ったら
 // app.jsのキャッシュを捨てて1回だけ読み直す。それでも合わなければ案内を出して起動を止める（壊れた組み合わせで保存させない）
 (function() {
@@ -5524,7 +5524,7 @@ function _evMarkIc(e) {
 
 // ── INIT ──
 function init() {
-  var DATA_VERSION = 'v947';
+  var DATA_VERSION = 'v948';
   populateUnionSelects(); // 登録フォームのユニオン選択肢を流し込む
   _unionCfgLoad(); // v838: オーナーが設定したユニオンとUPBD
   // localStorageを完全クリア（旧キャッシュ対策）
@@ -7705,6 +7705,7 @@ function gameRankPaint() {
 }
 // ── お知らせ（リリースノート）：新バージョンを出したらここに追記 ──
 var RELEASE_NOTES = [
+  { v:'v948', d:'2026-12-12', items:['🛠 細かい修正をしました'] },
   { v:'v947', d:'2026-12-08', items:['📊 利用状況のユニオンのランキング：使える人が10人以下のユニオンは、順位の外の「参考」に出すようにしました（前は3人未満）'] },
   { v:'v946', d:'2026-12-08', items:['🔔 届いたプッシュ通知を、ベルの「届いた通知」から後で見られるようにしました（この端末に届いた分・30日まで）。押すと、通知を押した時と同じ画面が開きます','ベルの赤い数字は、まだ見ていない通知の数です','📊 稼働：‹ › と日付で、ほかの日も見られるようにしました。イベントが無い日は「来ていない人」を出しません'], pop: { t: '通知を見逃しても大丈夫になりました', items: ['届いた通知は、右上のベル 🔔 の「届いた通知」にたまります','押すと、通知を押した時と同じ画面が開きます','📊 稼働は、ほかの日も見られます'], go: ['届いた通知を見る', 'openBell()'] } },
   { v:'v945', d:'2026-12-08', items:['📊 利用状況のユニオンの「利用%」を、実際に使っている度合いに近い出し方にしました：しっかり使った日（その日に画面を3回以上開いた日）の合計 ÷（使える人 × 日数）。ちらっと開いて閉じただけの日は入りません','前の「1日でも開いた人の割合」は「開いた人の割合」として残しました','「画面を開いた総回数」で比べられるようにしました（ほかのアプリから戻っただけ・開いたまま置いた時は増えません）。前の「開いた回数」は「アプリを開いた回数」と呼び方を変えました'] },
@@ -25080,10 +25081,12 @@ function umAddSave() {
 var UM_PRYSM = [['レッド', 0, '#e5484d'], ['オレンジ', 250, '#f28c28'], ['イエロー', 350, '#e8c21c'], ['グリーン', 450, '#3fb950'], ['ブルー', 550, '#3e8bf0'], ['パープル', 700, '#9b5de5'], ['プラチナメダリオン', 1100, '#c9ced8']]; // 受付の CK_PRYSM と同じ
 function umPrysmBand(v) { v = +v || 0; var b = UM_PRYSM[0]; UM_PRYSM.forEach(function(x) { if (v >= x[1]) b = x; }); return { n: b[0], c: b[2] }; }
 var _bxTesters = null, _umCkBusy = false, _umCkUn = '';
-function _bxOn() { return !!currentUser && (isOwnerUid(currentUser.uid) || (_bxTesters || []).indexOf(currentUser.uid) >= 0 || (typeof featOn === 'function' && featOn('bxall'))); } // v876: 新機能のテスト「bxall」で全員に
+var _bxUn = {}; // v948: ユニオンごとの Beauty（受付 checkinConfig/beauty.un）。自分のユニオンが「Beauty を使う」なら使える
+function _bxUnOn() { var my = _ckNorm((currentUser && currentUser.union) || ''); if (!my) return false; return Object.keys(_bxUn || {}).some(function(k) { var n = _ckNorm(k); return n && (_bxUn[k] || {}).on === true && (my === n || my.indexOf(n) === 0); }); }
+function _bxOn() { return !!currentUser && (isOwnerUid(currentUser.uid) || (_bxTesters || []).indexOf(currentUser.uid) >= 0 || _bxUnOn() || (typeof featOn === 'function' && featOn('bxall'))); } // v876: 新機能のテスト「bxall」で全員に
 function _bxLoad() {
   if (_bxTesters || !db) return Promise.resolve(_bxTesters || []);
-  return db.doc('checkinConfig/beauty').get().then(function(d) { _bxTesters = (d.exists && (d.data() || {}).testers) || []; return _bxTesters; }).catch(function() { _bxTesters = []; return []; });
+  return db.doc('checkinConfig/beauty').get().then(function(d) { _bxTesters = (d.exists && (d.data() || {}).testers) || []; _bxUn = (d.exists && (d.data() || {}).un) || {}; return _bxTesters; }).catch(function() { _bxTesters = []; _bxUn = {}; return []; });
 }
 // v903: NAVIGATOR Beauty のアプリの活動（受付から取り込む時にマイプランを読む）。uAct = { co, st, wk, last, start } または null（まだプランなし）
 var UM_ACT_CO = { diet: 'ダイエット編', yuragi: 'ゆらぎ肌ケア編', inner: '体内編' };
