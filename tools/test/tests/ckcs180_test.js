@@ -1,5 +1,5 @@
 // 受付 v180：相談の守りの土台（架空データ）
-//   お客さん：REVE の会員証を開くと、この端末にひもづく（匿名ログイン）。別の端末にひもづいている時はマイページに案内。ほかのユニオンは何もしない
+//   お客さん：相談が出る会員証（v199: 試す番号・ユニオンの全員）を開くと、この端末にひもづく（匿名ログイン）。別の端末にひもづいている時はマイページに案内。相談が出ない人は何もしない
 //   スタッフ：「💜 Beauty」タブの「💬 相談を受けるスタッフ」（足す・分野・ひとこと・受付を休む・外す）と「📱 端末の付け替え」
 const path = require('path'), fs = require('fs');
 const P = require('../lib/ckpage.js');
@@ -8,7 +8,7 @@ const c = (n, ok, info) => { console.log((ok ? 'PASS' : 'FAIL') + ': ' + n + (ok
 const OUT = path.join(__dirname, '../out');
 const TA = '0123456789abcdef0123456789abcdef', UA = 'u17620000000001';
 const card = (x) => Object.assign({ kind: 'user', no: UA, name: '見本 はなこ', union: 'REVE', active: true, visits: 2 }, x || {});
-const base = (x) => Object.assign({ ['cards/' + TA]: card(), ['cardClaims/' + UA]: { t: TA } }, x || {});
+const base = (x) => Object.assign({ ['cards/' + TA]: card(), ['cardClaims/' + UA]: { t: TA }, 'checkinConfig/beauty': { csNos: [UA] } }, x || {});   // v199: 相談が出る人だけひもづく
 (async () => {
   const b = await P.browser();
   // ① 最初の端末がひもづく
@@ -22,7 +22,7 @@ const base = (x) => Object.assign({ ['cards/' + TA]: card(), ['cardClaims/' + UA
   }
   // ② 別の端末にひもづいている
   {
-    const o = await P.open(b, { hash: '#c=' + TA, data: base({ ['ckBind/' + TA]: { uids: ['dev-1'], by: 'self', at: 1 } }), wait: 2800, init: 'window.__FBANON = "dev-2";', evalHook: true });
+    const o = await P.open(b, { hash: '#c=' + TA, data: base({ ['ckBind/' + TA]: { uids: ['dev-1'], by: 'self', at: 1 }, 'checkinConfig/beauty': {} }), wait: 2800, init: 'window.__FBANON = "dev-2";', evalHook: true });
     c('別の端末では上書きしない', (await o.ev(`window.__FBDATA['ckBind/${TA}'].uids.join()`)) === 'dev-1');
     c('相談の画面を出すまでは、案内も出さない', (await o.ev(`document.getElementById('dvArea').innerText.trim()`)) === '');
     await o.ev(`window.__ckCsUi = true; window.__ckEval("ckBindStart(gUa.c, gUa.token);")`); await o.wt(300);
@@ -37,8 +37,8 @@ const base = (x) => Object.assign({ ['cards/' + TA]: card(), ['cardClaims/' + UA
     const o = await P.open(b, { hash: '#c=' + TA, data: base({ ['ckBind/' + TA]: { uids: [], by: 'host1', at: 1 } }), wait: 2800, init: 'window.__FBANON = "dev-3";' });
     c('付け替えのあとは、新しい端末がひもづく', (await o.ev(`window.__FBDATA['ckBind/${TA}'].uids.join()`)) === 'dev-3');
     await o.ctx.close();
-    const o2 = await P.open(b, { hash: '#c=' + TA, data: base({ ['cards/' + TA]: card({ union: 'ANTARES' }) }), wait: 2600 });
-    c('ほかのユニオン（まだ試さない）は、ひもづけをしない', !(await o2.ev(`!!window.__FBDATA['ckBind/${TA}']`)));
+    const o2 = await P.open(b, { hash: '#c=' + TA, data: base({ ['cards/' + TA]: card({ union: 'ANTARES' }), 'checkinConfig/beauty': {} }), wait: 2600 });
+    c('（v199）相談が出ない人（番号もユニオンの全員も無い）は、ひもづけをしない', !(await o2.ev(`!!window.__FBDATA['ckBind/${TA}']`)));
     await o2.ctx.close();
   }
   // ④ スタッフ：相談を受けるスタッフ・端末の付け替え
@@ -86,7 +86,7 @@ const base = (x) => Object.assign({ ['cards/' + TA]: card(), ['cardClaims/' + UA
     const o = await P.open(b, { uid: 'day2', data: { 'checkinUnions/ANTARES': { name: 'ANTARES', dayStaff: ['day2'] }, 'checkinConfig/beauty': { testers: ['day2'] }, 'users/day2': user('見本 に', 'ANTARES') }, wait: 2600 });
     await o.page.addStyleTag({ content: '#toast,#rnPopOv,#gxHint{display:none!important}' });
     await o.page.click('nav button[data-pane="pBeauty"]'); await o.wt(600);
-    c('ANTARES のスタッフには、相談の欄は出ない', (await o.ev(`document.getElementById('btCs').innerText.trim()`)) === '' && (await o.ev(`document.getElementById('btDv').innerText.trim()`)) === '');
+    c('（v199）ANTARES の DAY HOST にも、相談の欄が出る（相談は REVE だけに固定しない）', (await o.ev(`document.getElementById('btCs').innerText.trim()`)) !== '');
     await o.ctx.close();
   }
   await b.close();

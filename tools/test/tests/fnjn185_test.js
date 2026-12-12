@@ -66,6 +66,14 @@ function fakeDb(store) {
     c('上限は10人', J.LIMIT === 10);
   }
   {
+    // v199：ユニオンごと（un.{ユニオン}.instant）が全体のスイッチより先
+    const s1 = base({ 'checkinConfig/beauty': { instant: true, un: { REVE: { instant: false } } }, 'ckApply/b1': ap('r_aaaa') });
+    const r1 = await J.onApply(fakeDb(s1), 'b1', s1['ckApply/b1'], now, TS);
+    const s2 = base({ 'checkinConfig/beauty': { instant: false, un: { REVE: { instant: true } } }, 'ckApply/b2': ap('r_aaaa') });
+    const r2 = await J.onApply(fakeDb(s2), 'b2', s2['ckApply/b2'], now, TS);
+    c('（v199）ユニオンでオフなら作らない・ユニオンでオンなら全体がオフでも作る', r1.skip === 'off' && !!r2.uid, JSON.stringify([r1, r2]));
+  }
+  {
     const store = base({ 'ckApply/a5': Object.assign(ap('r_aaaa'), { st: 'done' }) });
     const r = await J.onApply(fakeDb(store), 'a5', store['ckApply/a5'], now, TS);
     c('待ちでない登録は何もしない', r.skip === 'not wait');

@@ -2,7 +2,7 @@
 //   ① オーナーが「すぐ使える」をオン → 登録ページの説明・登録すると「カードを作っています」→ サーバーが作ったらカードに変わる
 //   ② 1日の上限をこえた時の案内（受付で読めば登録できる）
 //   ③ 受付：アプリで登録した人（来場0回）の、はじめての来場（来場1回目・最初のイベント・招待した人に「来てくれた」）
-//   ④ 名簿に「アプリで登録・来場前」 ／ ⑤ オーナーの「🆕 はじめての方の登録」のスイッチ
+//   ④ 名簿に「アプリで登録・来場前」 ／ ⑤ オーナーの「💜 ユニオンごとの Beauty」（v199: すぐカードはユニオンごと）
 const path = require('path');
 const P = require('../lib/ckpage.js');
 let fails = 0;
@@ -81,9 +81,14 @@ const join = { ['ckJoin/' + RK]: { kind: 'ref', union: 'ANTARES', refNo: 'P004',
     await ev(`document.getElementById('ueCancel').click()`);
     await ev(`document.querySelector('nav button[data-pane="pBeauty"]').click()`); await wt(900);
     const jt = await ev(`document.getElementById('btJn').innerText`);
-    c('オーナー：「🆕 はじめての方の登録」のスイッチ（いまはオフ）', /はじめての方の登録/.test(jt) && /受付で受付票を読んでから使える/.test(jt), jt);
-    await ev(`document.getElementById('jnInst').click()`); await wt(500);
-    c('オンにすると保存される（確認つき）', (await ev(`window.__FBDATA['checkinConfig/beauty'].instant`)) === true && /すぐ使える/.test(await ev(`document.getElementById('btJn').innerText`)));
+    c('オーナー：「💜 ユニオンごとの Beauty」（いまはすぐカードがオフ）', /ユニオンごとの Beauty/.test(jt) && /すぐカード オフ/.test(jt), jt);
+    await ev(`document.getElementById('btBunGo').click()`); await wt(600);
+    const ix = await ev(`[].map.call(document.querySelectorAll('.bun-t tbody th'), function(t){ return t.textContent; }).indexOf('GRANT')`);
+    await ev(`document.getElementById('bun_${ix}_instant').click()`);
+    await page.locator('.modal').screenshot({ path: OUT + '/ckjn185_bun.png' });
+    await ev(`document.getElementById('bunGo').click()`); await wt(500);
+    const un = JSON.parse(await ev(`JSON.stringify(window.__FBDATA['checkinConfig/beauty'].un || null)`));
+    c('表で GRANT の「すぐカード」をオンにして保存 → ユニオンごとに入る', un && un.GRANT && un.GRANT.instant === true && /すぐカード オン/.test(await ev(`document.getElementById('btJn').innerText`)), JSON.stringify(un));
     await page.locator('#btJn').screenshot({ path: OUT + '/ckjn185_switch.png' });
     c('エラーなし（名簿・スイッチ）', !errs.length, errs.join(' / '));
     await ctx.close();

@@ -16,7 +16,9 @@ const dayStartJst = (now) => { const j = now + 9 * 3600000; return j - (j % 8640
 async function onApply(db, id, a, now, ts) {
   if (!a || a.st !== 'wait') return { skip: 'not wait' };
   const cfg = await db.collection('checkinConfig').doc('beauty').get();
-  if (!cfg.exists || (cfg.data() || {}).instant !== true) return { skip: 'off' };
+  // 受付 v199：ユニオンごと（un.{ユニオン}.instant）。ユニオンに決めていない時は、前の全体のスイッチ（instant）
+  const cd = cfg.exists ? cfg.data() || {} : {}, uc = (cd.un || {})[a.union || ''] || {};
+  if (!(typeof uc.instant === 'boolean' ? uc.instant : cd.instant === true)) return { skip: 'off' };
   const ref = db.collection('ckApply').doc(id);
   const ng = async (why) => { await ref.set({ st: 'ng', ng: why, ngAt: now }, { merge: true }); return { ng: why }; };
   const js = await db.collection('ckJoin').doc(String(a.join || '_')).get();
