@@ -83,7 +83,7 @@ const join = { ['ckJoin/' + RK]: { kind: 'ref', union: 'ANTARES', refNo: 'P004',
     const jt = await ev(`document.getElementById('btJn').innerText`);
     c('オーナー：「💜 ユニオンごとの Beauty」（いまはすぐカードがオフ）', /ユニオンごとの Beauty/.test(jt) && /すぐカード オフ/.test(jt), jt);
     await ev(`document.getElementById('btBunGo').click()`); await wt(600);
-    const ix = await ev(`[].map.call(document.querySelectorAll('.bun-t tbody th'), function(t){ return t.textContent; }).indexOf('GRANT')`);
+    const ix = await ev(`[].map.call(document.querySelectorAll('.bun-n'), function(t){ return t.textContent; }).indexOf('GRANT')`);
     await ev(`document.getElementById('bun_${ix}_instant').click()`);
     await page.locator('.modal').screenshot({ path: OUT + '/ckjn185_bun.png' });
     await ev(`document.getElementById('bunGo').click()`); await wt(500);

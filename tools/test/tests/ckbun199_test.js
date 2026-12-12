@@ -43,7 +43,7 @@ const TM = '0123456789abcdef0123456789abcdef', TU = 'abcdefabcdefabcdefabcdefabc
     const o = await P.open(b, { data, wait: 2600 });
     await o.page.addStyleTag({ content: '#toast,#rnPopOv,#gxHint{display:none!important}' });
     await o.ev(`document.getElementById('btnBeautyUn').onclick()`); await o.wt(600);
-    const rows = await o.ev(`[].map.call(document.querySelectorAll('.bun-t tbody th'), function(t){ return t.textContent; })`);
+    const rows = await o.ev(`[].map.call(document.querySelectorAll('.bun-n'), function(t){ return t.textContent; })`);
     c('④ 表に全部のユニオン', rows.indexOf('ANTARES') >= 0 && rows.indexOf('REVE') >= 0, JSON.stringify(rows));
     const iR = rows.indexOf('REVE'), iA = rows.indexOf('ANTARES');
     c('④ 前の決め方を始めの値に（REVE の相談は全員・すぐカードは全体のスイッチ）', await o.ev(`document.getElementById('bun_${iR}_cs').checked && document.getElementById('bun_${iR}_instant').checked && !document.getElementById('bun_${iA}_cs').checked`));

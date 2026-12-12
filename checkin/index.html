@@ -1509,11 +1509,13 @@ body.uapp #toast{bottom:calc(96px + env(safe-area-inset-bottom, 0px));}
 .pz-type b{font-size:16px;color:var(--pz);}
 .pz-type span{font-size:12.5px;color:var(--sub);}
 .pz-type button{justify-self:start;margin-top:8px;}
-/* 💜 v199: ユニオンごとの Beauty の表 */
-.bun-t{border-collapse:collapse;width:100%;font-size:13.5px;}
-.bun-t th,.bun-t td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:center;white-space:nowrap;}
-.bun-t th:first-child{text-align:left;}
-.bun-t input{width:20px;height:20px;}
+/* 💜 v199: ユニオンごとの Beauty（ユニオンごとに4つのチェック・スマホでも横にはみ出さない） */
+.bun-l{display:flex;flex-direction:column;gap:10px;margin:10px 0;}
+.bun-u{border:1px solid var(--line);border-radius:12px;padding:10px 12px;}
+.bun-n{display:block;font-size:15px;margin-bottom:6px;}
+.bun-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:6px 12px;}
+.bun-g label{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:400;color:var(--ink);margin:0;cursor:pointer;min-height:32px;}
+.bun-g input{width:20px;height:20px;flex:none;}
 /* 💜 v194: Beauty スタッフ（#beauty）：受付のタブ・使い方・オンラインの帯をしまい、下にタブ */
 html.bym .topbar nav button[data-pane], html.bym #guideBtn, html.bym #olAlert, html.bym #unionBadge, html.bym #unionSel{display:none !important;}
 html.bym #pBeauty .panehead{position:static;}
@@ -18806,9 +18808,9 @@ function ckBunModal(){
     // 前の決め方（REVE の相談の全員・全体のすぐカード）を、表の始めの値にする
     uns.forEach(function(un){ var u = U[un] = U[un] || {}; if(un === 'REVE' && d.csOpen === true && !u.cs) u.cs = 'all'; if(typeof u.instant !== 'boolean') u.instant = d.instant === true; });
     modal('<h2>💜 ユニオンごとの Beauty</h2><p class="bt-note">チェックを入れて「保存」。確認メンバー・試す会員番号の人は、オフのユニオンでも先に試せます。お客さんのアプリ（今日・プラン・マイページ）は、どのユニオンでも使えます。</p>'
-      + '<div style="overflow-x:auto;"><table class="bun-t"><thead><tr><th>ユニオン</th>' + BUN_COLS.map(function(c){ return '<th title="' + esc(c[2]) + '">' + esc(c[1]) + '</th>'; }).join('') + '</tr></thead><tbody>'
-      + uns.map(function(un, i){ return '<tr><th>' + esc(un) + '</th>' + BUN_COLS.map(function(c){ return '<td><input type="checkbox" id="bun_' + i + '_' + c[0] + '" aria-label="' + esc(un + ' ' + c[1]) + '"' + (ckBunVal(U[un], c[0]) ? ' checked' : '') + '></td>'; }).join('') + '</tr>'; }).join('')
-      + '</tbody></table></div>'
+      + '<div class="bun-l">' + uns.map(function(un, i){ return '<div class="bun-u"><b class="bun-n">' + esc(un) + '</b><div class="bun-g">'
+          + BUN_COLS.map(function(c){ return '<label title="' + esc(c[2]) + '"><input type="checkbox" id="bun_' + i + '_' + c[0] + '"' + (ckBunVal(U[un], c[0]) ? ' checked' : '') + '> ' + esc(c[1]) + '</label>'; }).join('') + '</div></div>'; }).join('')
+      + '</div>'
       + '<div class="btns"><button id="bunX">キャンセル</button><button class="primary" id="bunGo">保存</button></div>', true);
     $('bunX').onclick = closeModal;
     $('bunGo').onclick = function(){
