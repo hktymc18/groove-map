@@ -78,10 +78,10 @@ const on = (o) => o.ev(`document.querySelector('#uaApp .ua-pg.on').getAttribute(
       await o.ev(`document.querySelector('#uaToday [data-uq="am"]').click()`); await o.wt(500);
       c('「今日」でその場でチェック・キャラのことばが変わる', /1\/3/.test(await o.ev(`document.getElementById('uaToday').innerText`)) && /あと2こ|のこり2こ/.test(await o.ev(`document.querySelector('#uaToday .td-bub').textContent`)));
       await o.page.click('#uaTabs [data-tab="friends"]'); await o.wt(300);
-      c('なかま：ラウンジはまだ（チェックした日3日・7日まで あと4日）・🔒', /ラウンジは、あと4日で開くよ/.test(await o.ev(`document.getElementById('uaLock').innerText`)) && !(await o.ev(`document.getElementById('uaLock').hidden`)));
+      c('（v200）なかま：ラウンジは最初から使える（ロックなし・🔒なし）', (await o.ev(`document.getElementById('uaLock').hidden`)) && (await o.ev(`[].every.call(document.querySelectorAll('#uaApp .ua-seg .ua-lk'), function(x){ return x.hidden; })`)));
       await o.page.screenshot({ path: OUT + '/ckob172_lock.png' });
       await o.ev(`document.querySelector('#uaApp .ua-seg [data-seg="buddy"]').click()`); await o.wt(200);
-      c('バディは3日で開いている（ロックなし）', await o.ev(`document.getElementById('uaLock').hidden`));
+      c('（v200）バディも最初から使える（ロックなし）', await o.ev(`document.getElementById('uaLock').hidden`));
       await o.ev(`document.querySelector('#uaApp .ua-seg [data-seg="invite"]').click()`); await o.wt(200);
       c('友だちの招待はいつでも使える', await o.ev(`document.getElementById('uaLock').hidden`));
       await o.page.click('#uaQrTop'); await o.wt(300);

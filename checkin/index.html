@@ -3486,10 +3486,11 @@ if(gByMode) document.documentElement.classList.add('bym');   // 💜 v195: Beaut
    checkin/index.html を変更したら APP_VER を上げ、CHANGELOG の先頭に
    ユーザー向けの変更点を追記する（CLAUDE.md の規約参照）。
    未読の更新があると📣の横に赤丸が付き、開くと既読になる */
-var APP_VER = 'v199';
+var APP_VER = 'v200';
 // 🙈 お知らせ（更新履歴）の表示を一時停止中（ネタバレ防止・オーナーの指示）。再開するときは false に
 var CHANGELOG_OFF = true;
 var CHANGELOG = [
+  { v: 'v200', d: '2026/12/14', items: ['💜 お客さんのアプリの「なかま」の「ラウンジ」「バディ」を、最初から使えるようにしました（前はクエストをチェックした日が3日・7日になると開いていました）'] },
   { v: 'v199', d: '2026/12/12', items: ['💜 Beauty の機能を、ユニオンごとに使えるようにしました（Beauty を使う・INVITATION と相談を全員に・登録したらすぐカード。オーナーが「⚙ 設定」で決めます）'] },
   { v: 'v198', d: '2026/12/11', items: ['💜 相談を出す会員番号をオーナーが足したら、お客さんがアプリを開き直すとすぐ出るようにしました', '🐛 ダークモードの相談で、スタッフの返事の吹き出しが白地に白い文字で読めなかったのを直しました'] },
   { v: 'v197', d: '2026/12/09', items: ['🧾 イベントに「🧾 領収書」ボタンを追加：出席者1人ずつ、電子領収書が出ているか・出せない理由（ゲスト・0円・未徴収など）を確かめて、出ていない人にまとめて発行できます', '🐛 合同イベントで、主催のユニオンからまとめて発行した時に、ほかのユニオンの人に領収書が出ないことがあったのを直しました'] },
@@ -5231,8 +5232,9 @@ function mpQs(plan){
   return qs.length ? qs : co.q.slice(0, 3);
 }
 /* 💜 v172: はじめの7日（準備をした人＝plan.ob がある人）。1日ずつ小さな出来事。
-   バディはチェックした日が3日・ラウンジは7日で開く（友だちの招待はいつでも） */
-var MP_UNLOCK = { buddy: 3, lounge: 7 };
+   v172: バディはチェックした日が3日・ラウンジは7日で開いていた → 💜 v200: ロックはやめて、最初から全部使える（オーナーの判断）。
+   ロックを戻す時は MP_UNLOCK に { buddy: 3, lounge: 7 } のように日数を入れる */
+var MP_UNLOCK = {};
 function mpDayN(plan){ return plan && plan.ob && plan.start ? ckYmdDays(plan.start, todayStr()) + 1 : 0; }
 function mpLockLeft(plan, seg){
   if(!plan || !plan.ob || !MP_UNLOCK[seg]) return 0;
@@ -5244,11 +5246,11 @@ function mp7Event(plan){
   var ev = [
     { t: 'はじめの一歩', d: '今日の1つめにチェックしたら、1日目クリア！' },
     { t: '時間帯ごとに', d: '今の時間のクエストが上に出るよ。いつやるか決めておくと続けやすい' },
-    { t: 'バディが開く日', d: mpLockLeft(plan, 'buddy') ? 'チェックした日が3日になると「バディ」が使えるよ（あと' + mpLockLeft(plan, 'buddy') + '日）' : '「バディ」が使えるようになったよ。会場で会った人とつながろう', go: mpLockLeft(plan, 'buddy') ? '' : 'buddy' },
+    { t: 'バディとつながろう', d: mpLockLeft(plan, 'buddy') ? 'チェックした日が3日になると「バディ」が使えるよ（あと' + mpLockLeft(plan, 'buddy') + '日）' : '「バディ」で、会場で会った人とつながろう', go: mpLockLeft(plan, 'buddy') ? '' : 'buddy' },
     { t: 'すぐ開けるように', d: ckIsStandalone() ? 'ホーム画面から開けているね。ばっちり！' : 'ホーム画面に追加すると、毎日すぐ開けるよ', a2: !ckIsStandalone() },
     { t: '次のDAYを楽しみに', d: 'DAYで測るPRYSMiOで、続けた成果を答え合わせしよう' },
     { t: '夜のお知らせ', d: 'まだチェックしていない日は、夜8時ごろにお知らせできるよ', push: true },
-    { t: 'ラウンジが開く日', d: mpLockLeft(plan, 'lounge') ? 'チェックした日が7日になると「ラウンジ」が開くよ（あと' + mpLockLeft(plan, 'lounge') + '日）' : '「ラウンジ」が開いたよ。みんなのひとことを見てみよう', go: mpLockLeft(plan, 'lounge') ? '' : 'lounge' }
+    { t: 'ラウンジをのぞこう', d: mpLockLeft(plan, 'lounge') ? 'チェックした日が7日になると「ラウンジ」が開くよ（あと' + mpLockLeft(plan, 'lounge') + '日）' : '「ラウンジ」で、みんなのひとことを見てみよう', go: mpLockLeft(plan, 'lounge') ? '' : 'lounge' }
   ][n - 1];
   var dots = [];
   for(var i = 0; i < 7; i++){ var d = mpAddDays(plan.start, i); dots.push(((plan.days || {})[d] || []).length ? 'on' : d === todayStr() ? 'td' : d < todayStr() ? 'miss' : ''); }

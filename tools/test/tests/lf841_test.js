@@ -90,5 +90,5 @@ T.run(async () => {
   // 担当者の画面（hwSummaryHtml を編集なしで）
   const vw = W.eval('hwSummaryHtml(__sent.ans)');
   c('担当者の画面にも「大事にしたいこと」と「いらない」（足すボタンは出ない）', /大事にしたいこと/.test(vw) && /推し活/.test(vw) && /いらない：美容/.test(vw) && !/hwExAdd/.test(vw));
-  c('受付 APP_VER v106・お知らせ', /var APP_VER = 'v1(0[6-9]|[1-9]\d)';/.test(H) && /\{ v: 'v106', d: '2026\/10\/27'/.test(H));
+  c('受付 APP_VER v106 以上・お知らせ', (+((H.match(/var APP_VER = 'v(\d+)';/) || [0, 0])[1])) >= 106 && /\{ v: 'v106', d: '2026\/10\/27'/.test(H));   // v200: 3けたの v199 までしか通らなかった
 });
