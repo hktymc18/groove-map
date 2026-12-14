@@ -1,5 +1,5 @@
 // v512: アプリ本体（index.htmlから分離。ブラウザがコンパイル結果を保存でき、2回目以降の起動が速くなる）
-var APP_JS_VERSION = 'v948';
+var APP_JS_VERSION = 'v949';
 // index.htmlとapp.jsの版ズレ検知：アップロード途中や古いキャッシュで組み合わせが食い違ったら
 // app.jsのキャッシュを捨てて1回だけ読み直す。それでも合わなければ案内を出して起動を止める（壊れた組み合わせで保存させない）
 (function() {
@@ -5524,7 +5524,7 @@ function _evMarkIc(e) {
 
 // ── INIT ──
 function init() {
-  var DATA_VERSION = 'v948';
+  var DATA_VERSION = 'v949';
   populateUnionSelects(); // 登録フォームのユニオン選択肢を流し込む
   _unionCfgLoad(); // v838: オーナーが設定したユニオンとUPBD
   // localStorageを完全クリア（旧キャッシュ対策）
@@ -7705,6 +7705,7 @@ function gameRankPaint() {
 }
 // ── お知らせ（リリースノート）：新バージョンを出したらここに追記 ──
 var RELEASE_NOTES = [
+  { v:'v949', d:'2026-12-14', items:['研修の記録でタイトルが進んだ時（例：マケ → PA）、理想MAPのその人のタイトルが前のまま残ることがあったのを直しました。理想MAPも同じタイトル・研修の記録になります（理想の方が先に進めてある人・LOI などにしてある人は、そのまま）'] },
   { v:'v948', d:'2026-12-12', items:['🛠 細かい修正をしました'] },
   { v:'v947', d:'2026-12-08', items:['📊 利用状況のユニオンのランキング：使える人が10人以下のユニオンは、順位の外の「参考」に出すようにしました（前は3人未満）'] },
   { v:'v946', d:'2026-12-08', items:['🔔 届いたプッシュ通知を、ベルの「届いた通知」から後で見られるようにしました（この端末に届いた分・30日まで）。押すと、通知を押した時と同じ画面が開きます','ベルの赤い数字は、まだ見ていない通知の数です','📊 稼働：‹ › と日付で、ほかの日も見られるようにしました。イベントが無い日は「来ていない人」を出しません'], pop: { t: '通知を見逃しても大丈夫になりました', items: ['届いた通知は、右上のベル 🔔 の「届いた通知」にたまります','押すと、通知を押した時と同じ画面が開きます','📊 稼働は、ほかの日も見られます'], go: ['届いた通知を見る', 'openBell()'] } },
@@ -11071,7 +11072,27 @@ function _idealSyncNames() {
   (state.idealMembers || []).forEach(function(m) {
     var c = cur[m.id]; if (!c || m.idealNew) return;
     ['lastName', 'firstName', 'gender'].forEach(function(k) { if (c[k] !== undefined && m[k] !== c[k]) { m[k] = c[k]; ch = true; } });
+    if (_idealSyncTr(m, c)) ch = true;
   });
+  return ch;
+}
+// v949: 研修のステップ（研修生のタイトルと記録）は起きたこと。現状で進んだら、理想MAPの同じ人も進める
+//   （研修生のタイトルを記録で直しても、理想MAPのカードが「マケ」のまま残っていた）
+//   理想の方が先（理想 PA・現状 マケ）や、理想で研修生より上（LOI など）にしてある人はそのまま
+function _idealSyncTr(m, c) {
+  var it = String(m.title || '').trim(), ct = String(c.title || '').trim(), ch = false;
+  if (it && detectCategory(it) !== '研修生') return false;
+  var ccat = detectCategory(ct);
+  if (!ct || ct === 'OUT' || it === 'OUT' || !ccat) return false;
+  if (ccat === '研修生') {
+    var TR = TITLE_OPTIONS['研修生'] || [], ci = TR.indexOf(ct), ii = TR.indexOf(it);
+    if (ci < 0) return false;
+    if (ct !== it && ci > ii) { m.title = ct; ch = true; }
+    ['traineeHistory', 'traineeStatus', 'traineeResult', 'nextDate', 'aSan'].forEach(function(k) {
+      if (c[k] === undefined) return;
+      if (JSON.stringify(m[k]) !== JSON.stringify(c[k])) { m[k] = JSON.parse(JSON.stringify(c[k])); ch = true; }
+    });
+  } else if (ct !== it) { m.title = ct; ch = true; } // 現状で研修生を卒業（B1・LOI など）
   return ch;
 }
 function membersForMap(mapType) {
