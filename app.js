@@ -1,5 +1,5 @@
 // v512: アプリ本体（index.htmlから分離。ブラウザがコンパイル結果を保存でき、2回目以降の起動が速くなる）
-var APP_JS_VERSION = 'v948';
+var APP_JS_VERSION = 'v949';
 // index.htmlとapp.jsの版ズレ検知：アップロード途中や古いキャッシュで組み合わせが食い違ったら
 // app.jsのキャッシュを捨てて1回だけ読み直す。それでも合わなければ案内を出して起動を止める（壊れた組み合わせで保存させない）
 (function() {
@@ -5524,7 +5524,7 @@ function _evMarkIc(e) {
 
 // ── INIT ──
 function init() {
-  var DATA_VERSION = 'v948';
+  var DATA_VERSION = 'v949';
   populateUnionSelects(); // 登録フォームのユニオン選択肢を流し込む
   _unionCfgLoad(); // v838: オーナーが設定したユニオンとUPBD
   // localStorageを完全クリア（旧キャッシュ対策）
@@ -7705,6 +7705,7 @@ function gameRankPaint() {
 }
 // ── お知らせ（リリースノート）：新バージョンを出したらここに追記 ──
 var RELEASE_NOTES = [
+  { v:'v949', d:'2026-12-14', items:['年の目標・ロードマップ ③：下の「必要なフロント」を、自分で入れられるようにしました（組織の人数に関係なく、だれでも）。空にすると自動の数に戻ります','④ フロントのペース：今月から12か月、どの月も入れられるようにしました。点線までがフロントを出す締め切りで、「合計」は締め切りまでの数。その先の月は「その先 ○人」として別に出ます'] },
   { v:'v948', d:'2026-12-12', items:['🛠 細かい修正をしました'] },
   { v:'v947', d:'2026-12-08', items:['📊 利用状況のユニオンのランキング：使える人が10人以下のユニオンは、順位の外の「参考」に出すようにしました（前は3人未満）'] },
   { v:'v946', d:'2026-12-08', items:['🔔 届いたプッシュ通知を、ベルの「届いた通知」から後で見られるようにしました（この端末に届いた分・30日まで）。押すと、通知を押した時と同じ画面が開きます','ベルの赤い数字は、まだ見ていない通知の数です','📊 稼働：‹ › と日付で、ほかの日も見られるようにしました。イベントが無い日は「来ていない人」を出しません'], pop: { t: '通知を見逃しても大丈夫になりました', items: ['届いた通知は、右上のベル 🔔 の「届いた通知」にたまります','押すと、通知を押した時と同じ画面が開きます','📊 稼働は、ほかの日も見られます'], go: ['届いた通知を見る', 'openBell()'] } },
@@ -45078,11 +45079,12 @@ function p2ShPvPrint() { // この画面の上に印刷用の層を置いて印�
 }
 // ════ v717: 年の目標・ロードマップ（①マイルストーン ②直近の目標 ③今→必要→ギャップ ④フロントのペース ⑤戦略のメモ）════
 var P2_YR_LOCK = 15;
+var P2_YR_PACE_N = 12; // v949: ④フロントのペースは今月から12か月（締め切りより先も入れられる）
 // v722: 説明は (i) に
 UX_INFO.yr1 = { t: 'マイルストーン', h: '月を押すと「直近の目標をこの月にする」や、イベント（例：SA早期達成）を書けます。<br><b>逆算</b>：直近の目標の月から LOI → Q2 → Q3 → Q4 → BR。<br><b>フロント数</b>：その月のフロント（計画シート・月の目標と同じ数字）。フロントを出す締め切りより右は薄い帯です' };
 UX_INFO.yr2 = { t: '直近の目標', h: '最終目標までの通過点（1年前後）。ここから「必要な数」と「フロントを出す締め切り」が決まります。BRを目指す時は、月収の代わりにファーストボーナスの目標です' };
-UX_INFO.yr3 = { t: '今 → 必要 → ギャップ', h: '薄い数字は自動です。違う時はその場で書きかえられます（空にすると自動に戻る）。<br><b>今</b>：MAPから（フロントBR＝自分から下で最初に出てくるBR、流通＝チームPT、Qルビー＝ルビーの人数、候補＝優先度「高」の人）<br><b>必要</b>：直近の目標から（フロントBR＝タイトルの条件、Qルビー＝月収÷1Qルビーあたりの月収、環境＝月収÷1環境あたりの月収、ルビー候補＝Qルビー×倍率）<br><b>エキスパート</b>：流通のプロ・アカデミーを卒業したメンバー<br>計算のもとは「⚙ 設定」で変えられます。組織が' + P2_YR_LOCK + '人（自分をのぞく）になると表が使えます' };
-UX_INFO.yr4 = { t: 'フロントのペース', h: '今月から、フロントを出す締め切りの月まで。数字は計画シート・月の目標と同じです。<br>「均等に割り振る」で必要なフロントを月に分けます。シミュレーションの「ロードマップのペースに入れる」からも入ります' };
+UX_INFO.yr3 = { t: '今 → 必要 → ギャップ', h: '薄い数字は自動です。違う時はその場で書きかえられます（空にすると自動に戻る）。<br><b>今</b>：MAPから（フロントBR＝自分から下で最初に出てくるBR、流通＝チームPT、Qルビー＝ルビーの人数、候補＝優先度「高」の人）<br><b>必要</b>：直近の目標から（フロントBR＝タイトルの条件、Qルビー＝月収÷1Qルビーあたりの月収、環境＝月収÷1環境あたりの月収、ルビー候補＝Qルビー×倍率）<br><b>エキスパート</b>：流通のプロ・アカデミーを卒業したメンバー<br>計算のもとは「⚙ 設定」で変えられます。組織が' + P2_YR_LOCK + '人（自分をのぞく）になると表が使えます<br><b>必要なフロント</b>（下の数字）：押すと自分で入れられます。空にすると自動の数に戻ります' };
+UX_INFO.yr4 = { t: 'フロントのペース', h: '今月から12か月。点線までがフロントを出す締め切りの月で、「合計」は締め切りまでの数です。その先の月も入れられます（次の目標に向けて）。数字は計画シート・月の目標と同じです。<br>「均等に割り振る」で必要なフロントを月に分けます。シミュレーションの「ロードマップのペースに入れる」からも入ります' };
 UX_INFO.yk = { t: '立案', h: '月間、中期、長期のタスクを管理するページです。書いた後にToDo、カレンダーに追加することもできます。<br><br><b>期日</b>を押すと「✅ ToDoに入れる／📅 予定に入れる」を選べます。<br><b>月間</b>＝今月、<b>中期</b>＝来月〜6ヶ月先、<b>長期</b>＝それより先・いつか', ok: 'OK' };
 UX_INFO.yr5 = { t: '戦略・戦術', h: '戦略の下に戦術、戦術の下にタスクを、思いつくまま何個でも書けます。<br>行を押すと、期日・対象者（名前で探す）・数値を入れられます。<br>あとから「→ 入れる先」で、立案（数値があれば数値の目標）・計画シートの行動・予定・メンバーのメモに入れます。入れた先は札で出て、済んだら ✓。<br>組織が' + P2_YR_LOCK + '人（自分をのぞく）になると使えます' };
 var _p2YrSetOn = false; // v721: ③の計算の設定（ふだんは隠す）
@@ -45127,7 +45129,10 @@ function _p2YrCalc() {
     needFr = Math.ceil(needBR * Y.ratio - 1e-9); dlF = loi; // v728: 1.5人で1本なども（小数は切り上げ）
   }
   var months = []; for (var ym = cur, i = 0; ym <= dlF && i < 36; ym = _p2YmAdd(ym, 1), i++) months.push(ym);
-  return { nx: nx, Y: Y, cur: cur, isBR: isBR, dl: dl, loi: loi, dlF: dlF, needBR: needBR, needFr: needFr, months: months, rows: rows, ratio: Y.ratio, minNear: isBR ? _p2BrMin() : _p2YmAdd(cur, 4) };
+  // v949: 必要なフロントは自分で入れられる（空なら自動）。④は締め切りの先も、今月から12か月は入れられる
+  var needFrA = needFr, nfr = num(Y.nfr); if (nfr !== null) needFr = Math.max(0, nfr);
+  var monthsX = months.slice(); for (var ym2 = months.length ? _p2YmAdd(months[months.length - 1], 1) : cur; monthsX.length < P2_YR_PACE_N; ym2 = _p2YmAdd(ym2, 1)) monthsX.push(ym2);
+  return { nx: nx, Y: Y, cur: cur, isBR: isBR, dl: dl, loi: loi, dlF: dlF, needBR: needBR, needFr: needFr, needFrA: needFrA, nfrMan: nfr !== null, months: months, monthsX: monthsX, rows: rows, ratio: Y.ratio, minNear: isBR ? _p2BrMin() : _p2YmAdd(cur, 4) };
 }
 // ペース：理想MAPで決まる月はそのまま、残りを均等に
 function _p2YrEven(C) {
@@ -45149,6 +45154,11 @@ function p2YrF(ym, v) {
   var rm = _p2Rm(); if (!rm.rows.front) rm.rows.front = {};
   var n = String(v).trim() === '' ? '' : Math.max(0, parseInt(String(v).replace(/[^0-9]/g, ''), 10) || 0);
   rm.rows.front[ym] = n; _p2M(ym).front = n; saveGoals(); renderPlan();
+}
+function p2YrNfr(v) { // v949: 必要なフロント（空にすると自動に戻る）
+  if (_p2ShRo()) return; var Y = _p2Yr(), t = String(v == null ? '' : v).trim();
+  if (t === '') delete Y.nfr; else Y.nfr = Math.max(0, parseInt(t.replace(/[^0-9]/g, ''), 10) || 0);
+  saveGoals(); renderPlan();
 }
 function p2YrSet(k, v) { if (_p2ShRo()) return; var Y = _p2Yr(), n = _p2Dec(v); if (n > 0) Y[k] = n; saveGoals(); renderPlan(); }
 function _p2Dec(v) { var n = parseFloat(String(v == null ? '' : v).replace(/[，、,]/g, '.').replace(/[０-９．]/g, function(ch) { return ch === '．' ? '.' : String.fromCharCode(ch.charCodeAt(0) - 0xFEE0); })); return isNaN(n) ? 0 : Math.round(n * 100) / 100; } // v728: 小数（全角・カンマも）
@@ -45222,6 +45232,8 @@ function _p2YrCss() {
     + '.yr-calc{margin-top:12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.yr-calc>div{padding:10px 12px;border-radius:12px;background:var(--surface2);border:1px solid var(--border)}.yr-calc small{display:block;font-size:11.5px;color:var(--text-dim);font-weight:800}.yr-calc b{font:900 22px Inter,sans-serif}.yr-calc b i{font-style:normal;font-size:12px;color:var(--text-mid);margin-left:2px}.yr-calc .or{color:var(--red)}.yr-calc .gd{color:var(--gold)}'
     + '.yr-gear{margin-left:auto;font-size:12px;font-weight:800;color:var(--text-mid);cursor:pointer;padding:4px 10px;border-radius:9px;border:1px solid var(--border);white-space:nowrap}.yr-gear.on{color:var(--accent);border-color:var(--accent)}.yr-sp{margin:12px 0;border-radius:14px;background:var(--surface2);border:1px solid var(--border);padding:4px 14px 6px}.yr-sp .hd{display:flex;align-items:center;font-size:12.5px;font-weight:900;color:var(--text-mid);padding:8px 0 6px}.yr-sp .hd span{margin-left:auto;font-size:12px;color:var(--accent);cursor:pointer}.yr-sr{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--border);cursor:text}.yr-sr>span{flex:1;min-width:0;font-size:13.5px;font-weight:800}.yr-sr small{display:block;font-size:11px;color:var(--text-dim);font-weight:700;margin-top:1px}.yr-sr input{width:64px;flex:none;text-align:right;background:transparent;border:0;border-bottom:1.5px solid var(--border);border-radius:0;color:var(--text);font:900 17px Inter,sans-serif;padding:3px 2px;-moz-appearance:textfield}.yr-sr input::-webkit-inner-spin-button{-webkit-appearance:none}.yr-sr input:focus{outline:none;border-color:var(--accent)}.yr-sr em{flex:none;width:30px;font-style:normal;font-size:12px;color:var(--text-mid);font-weight:800}.yr-set{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;font-size:12px;color:var(--text-dim);font-weight:800;align-items:center}.yr-set .yr-in{font-size:14px;padding:4px 8px;width:56px;text-align:center}.yr-set>span{white-space:nowrap;display:inline-flex;align-items:center;gap:5px;margin-right:6px}'
     + '.yr-pace{display:flex;flex-wrap:wrap;gap:8px}.yr-pace>div{width:84px;padding:8px;border-radius:12px;background:var(--surface2);border:1px solid var(--border);text-align:center;box-sizing:border-box}.yr-pace small{display:block;font-size:11.5px;color:var(--text-mid);font-weight:800;margin-bottom:4px}.yr-pace .yr-in{width:100%;text-align:center;box-sizing:border-box}.yr-pace .yr-in::placeholder{color:var(--text-dim)}.yr-pace>div.ng{border-color:#FF6B7F;background:color-mix(in srgb,#FF6B7F 10%,var(--surface2))}.yr-pace>div.ng .yr-in,.yr-pace>div.ng b{color:#FF6B7F}.yr-pace>div b{font:900 18px Inter,sans-serif;display:block;padding:5px 0}.yr-pace>div.fx b{color:var(--purple)}.yr-pace>div i{display:block;font-style:normal;font-size:10px;color:var(--purple);font-weight:800;cursor:pointer}'
+    + '.yr-pace>div.af{opacity:.62}.yr-pace .yr-pdl{width:100%;flex-basis:100%;padding:2px 0;border:0;border-radius:0;background:none;text-align:left;font-size:12px;font-weight:800;color:var(--text-dim);border-top:2px dashed var(--border2,var(--border));padding-top:6px}'
+    + '.yr-nfr{display:flex;align-items:baseline;gap:3px}.yr-nfr .yr-in{width:72px;font-size:20px;color:#C98A1B;text-align:center;padding:4px 6px}.yr-nfr i{font-style:normal;font-size:12px;color:var(--text-dim);font-weight:800}.yr-nfa{display:block;margin-top:4px;font-size:11px;font-weight:800;color:var(--accent);cursor:pointer}.yr-paft{margin-top:4px;color:var(--text-mid)}'
     + '.yr-psum{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font-size:14px;font-weight:800}.yr-psum .ok{color:var(--accent)}.yr-psum .ngt{color:#FF6B7F}.yr-psum small{color:var(--text-dim);font-size:12px}'
     + '.yr-warn{margin-top:10px;padding:10px 12px;border-radius:12px;border:1px solid #FF6B7F;background:color-mix(in srgb,#FF6B7F 8%,transparent);font-size:13px;font-weight:800;display:flex;align-items:center;gap:10px;flex-wrap:wrap}'
     + '.yr-lock{display:block;line-height:1.7;padding:14px;border-radius:12px;border:1px dashed var(--border);text-align:center;font-size:14px;font-weight:900;color:var(--text-mid)}.yr-lock small{display:block;font-size:12px;color:var(--text-dim);font-weight:700}.yr-lock b{color:var(--gold)}'
@@ -45269,7 +45281,7 @@ function _p2YrTlHtml(C, ro, sum) {
   g += '<div class="rl">フロント数</div>'; // v942: F → フロント数
   yms.forEach(function(ym) {
     if (ym < cur) { g += '<div></div>'; return; }
-    if (ym > C.dlF) { g += '<div class="' + (ym <= C.dl ? 'dz' : '') + '"><span class="fv dm">' + (ym <= C.dl ? '–' : '') + '</span></div>'; return; }
+    if (ym > C.dlF) { var va = _p2FrontTgt(ym), ha = va !== '' && va != null; g += '<div class="' + (ym <= C.dl ? 'dz' : '') + '"><span class="fv dm">' + (ha ? va : (ym <= C.dl ? '–' : '')) + '</span></div>'; return; } // v949: 締め切りの先に入れた数も薄く
     var v = _p2FrontTgt(ym), fx = _p2FrontIdeal(ym) !== null, has = v !== '' && v != null;
     g += '<div><span class="fv ' + (!has ? 'dm' : (fx ? 'fx' : 'ok')) + '">' + (has ? v : '·') + '</span></div>';
   });
@@ -45310,9 +45322,12 @@ function _p2YrGapHtml(C, ro, lk, on) {
     return '<tr><td class="n">' + r.lb + (r.sub ? '<small>' + r.sub + '</small>' : '') + '</td><td>' + now + '</td><td>' + need + '</td>' + gp + '</tr>';
   }).join('') + '</table>';
   var lkH = '<div class="yr-lock" style="margin-bottom:10px">🔒 今・必要な数・ギャップの表は、組織が<b>' + P2_YR_LOCK + '人</b>になると使えます<small>今 ' + on + '人（自分をのぞく）。必要なフロントと締め切りだけ下に出します</small></div>';
+  var nfrH = ro ? '<b class="gd">' + C.needFr + '<i>人</i></b>' // v949: 誰でも手で入れられる（空なら自動の数を薄く）
+    : '<label class="yr-nfr"><input class="yr-in" type="number" inputmode="numeric" value="' + (C.nfrMan ? C.needFr : '') + '" placeholder="' + C.needFrA + '" onfocus="edSelAll(this)" onchange="p2YrNfr(this.value)"><i>人</i></label>'
+      + (C.nfrMan ? '<span class="yr-nfa" onclick="p2YrNfr(\'\')">自動（' + C.needFrA + '人）に戻す</span>' : '');
   var calc = C.isBR
-    ? '<div><small>BRになる月</small><b class="gd">' + parseInt(C.dl.slice(5), 10) + '<i>月</i></b></div><div><small>必要なフロント（シミュレーション）</small><b class="gd">' + C.needFr + '<i>人</i></b></div><div><small>フロントの締め切り</small><b class="or">' + (C.months.length ? parseInt(C.dlF.slice(5), 10) + '月' : '過ぎた') + '</b></div>'
-    : '<div><small>必要なフロントBR</small><b>' + C.needBR + '<i>本</i></b></div><div><small>必要なフロント（' + C.ratio + '人で1本）</small><b class="gd">' + C.needFr + '<i>人</i></b></div><div><small>フロントを出す締め切り（LOIの月）</small><b class="or">' + (C.months.length ? parseInt(C.dlF.slice(5), 10) + '月' : '過ぎた') + '</b></div>';
+    ? '<div><small>BRになる月</small><b class="gd">' + parseInt(C.dl.slice(5), 10) + '<i>月</i></b></div><div><small>必要なフロント（' + (C.nfrMan ? '手入力' : 'シミュレーション') + '）</small>' + nfrH + '</div><div><small>フロントの締め切り</small><b class="or">' + (C.months.length ? parseInt(C.dlF.slice(5), 10) + '月' : '過ぎた') + '</b></div>'
+    : '<div><small>必要なフロントBR</small><b>' + C.needBR + '<i>本</i></b></div><div><small>必要なフロント（' + (C.nfrMan ? '手入力' : C.ratio + '人で1本') + '）</small>' + nfrH + '</div><div><small>フロントを出す締め切り（LOIの月）</small><b class="or">' + (C.months.length ? parseInt(C.dlF.slice(5), 10) + '月' : '過ぎた') + '</b></div>';
   var gr = _p2Gap().rates, row = function(lb, sub, val, on, u) { return '<label class="yr-sr"><span>' + lb + (sub ? '<small>' + sub + '</small>' : '') + '</span><input type="text" inputmode="decimal" autocomplete="off" value="' + val + '" onfocus="edSelAll(this)" onchange="' + on + '"><em>' + u + '</em></label>'; };
   var set = lk || ro || !_p2YrSetOn ? '' : '<div class="yr-sp"><div class="hd">計算の設定<span onclick="p2YrSetTgl()">閉じる</span></div>' // v721: ふだんは隠す（⚙で開く）
     + row('BR 1本に必要なフロント', '', C.ratio, 'p2YrSet(\'ratio\',this.value)', '人')
@@ -45324,16 +45339,19 @@ function _p2YrGapHtml(C, ro, lk, on) {
 }
 function _p2YrPaceHtml(C, ro) {
   var ev = _p2YrEven(C), tot = 0;
-  var box = C.months.map(function(ym) {
-    var v = _p2FrontTgt(ym), fx = _p2FrontIdeal(ym) !== null, has = v !== '' && v != null, ng = false; tot += has ? +v : 0;
-    var mo = parseInt(ym.slice(5), 10);
-    if (fx || ro) return '<div class="' + (ng ? 'ng' : '') + (fx ? ' fx' : '') + '"><small>' + mo + '月</small><b>' + (has ? v : '—') + '</b>' + (fx ? '<i onclick="_p2IdealGo()">理想MAP ›</i>' : '') + '</div>';
-    return '<div class="' + (ng ? 'ng' : '') + '"><small>' + mo + '月</small><input class="yr-in" type="number" inputmode="numeric" value="' + (has ? v : '') + '" placeholder="' + (ev[ym] === undefined ? '' : ev[ym]) + '" onfocus="edSelAll(this)" onchange="p2YrF(\'' + ym + '\',this.value)"></div>';
+  var aft = 0, dlLine = C.months.length ? '<div class="yr-pdl">ここまでが締め切り（' + parseInt(C.dlF.slice(5), 10) + '月）・この先は次の目標に向けて</div>' : '<div class="yr-pdl">締め切りは過ぎました・この先は次の目標に向けて</div>';
+  var box = (C.months.length ? '' : dlLine) + C.monthsX.map(function(ym) { // v949: 締め切りより先も、今月から12か月入れられる
+    var v = _p2FrontTgt(ym), fx = _p2FrontIdeal(ym) !== null, has = v !== '' && v != null, ng = false, af = ym > C.dlF;
+    if (af) aft += has ? +v : 0; else tot += has ? +v : 0;
+    var mo = parseInt(ym.slice(5), 10), cl = (ng ? 'ng' : '') + (fx ? ' fx' : '') + (af ? ' af' : ''), tail = !af && C.months.length && ym === C.dlF ? dlLine : '';
+    if (fx || ro) return '<div class="' + cl + '"><small>' + mo + '月</small><b>' + (has ? v : '—') + '</b>' + (fx ? '<i onclick="_p2IdealGo()">理想MAP ›</i>' : '') + '</div>' + tail;
+    return '<div class="' + cl + '"><small>' + mo + '月</small><input class="yr-in" type="number" inputmode="numeric" value="' + (has ? v : '') + '" placeholder="' + (ev[ym] === undefined ? '' : ev[ym]) + '" onfocus="edSelAll(this)" onchange="p2YrF(\'' + ym + '\',this.value)"></div>' + tail;
   }).join('');
   var late = C.needFr > 0 && !C.months.length;
   var sum = C.months.length ? '<div class="yr-psum">合計 <b class="' + (tot >= C.needFr ? 'ok' : 'ngt') + '">' + tot + ' / ' + C.needFr + '人</b>' + (tot >= C.needFr ? '<span class="ok">✓ 足りています</span>' : '<span class="ngt">あと ' + (C.needFr - tot) + '人</span>') + '</div>' : '';
+  if (aft) sum += '<div class="yr-psum yr-paft">その先（' + parseInt(_p2YmAdd(C.dlF, 1).slice(5), 10) + '月〜）<b>' + aft + '人</b></div>';
   var warn = late && !ro ? '<div class="yr-warn">⚠ フロントを出す月が残っていません。直近の目標を後ろにずらしてください <span class="yr-btn go" onclick="p2YrShift()">直近の目標を1ヶ月ずらす →</span></div>' : '';
-  return '<div class="yr-sec"><div class="yr-h"><span class="st">4</span>フロントのペース' + _uxIb('yr4') + '' + (ro || !C.months.length ? '' : '<span class="r" onclick="p2YrEven()">均等に割り振る</span>') + '</div>'
+  return '<div class="yr-sec"><div class="yr-h"><span class="st">4</span>フロントのペース' + _uxIb('yr4') + '' + (ro || !C.months.length || !C.needFr ? '' : '<span class="r" onclick="p2YrEven()">均等に割り振る</span>') + '</div>'
     + (box ? '<div class="yr-pace">' + box + '</div>' : '') + sum + warn + '</div>';
 }
 // ════ v724: ⑤ 戦略・戦術（戦略 → 戦術 → タスクを何個でも。期日・対象者・数値。入れる先は後から選ぶ）════
