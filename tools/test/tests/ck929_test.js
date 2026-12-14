@@ -40,7 +40,9 @@ T.run(async () => {
   w.ckNewTrAuto(); await sleep(60);
   c('受付の名簿を「自分のユニオン・最近登録された人」だけで読む', Q.length === 1 && Q[0].n === 'checkinMembers' && Q[0].w[0][0] === 'union' && Q[0].w[0][2] === 'REVE' && Q[0].w[1][0] === 'createdAt' && Q[0].w[1][1] === '>=', JSON.stringify(Q));
   const since = Q[0].w[1][2].ms;
-  c('読むのは v929 を出した日から・14日以内', since >= w.CK_NEWTR_FROM && since >= now - 14 * 86400000 - 60000);
+  // ページの中の時計（テストでは日付を固定している）で比べる（前は実際の今日で比べていて、日がたつと落ちた）
+  const wnow = w.Date.now();
+  c('読むのは v929 を出した日から・14日以内', since >= w.CK_NEWTR_FROM && since >= wnow - 14 * 86400000 - 60000 && since === Math.max(w.CK_NEWTR_FROM, since), JSON.stringify([since, w.CK_NEWTR_FROM, wnow]));
   c('研修生だけ入れる（正規メンバー・無効の人は入れない）', w.state.members.some((m) => m.checkinNo === '11') && !w.state.members.some((m) => m.checkinNo === '13' || m.checkinNo === '14'));
   c('入れたらお知らせ（名前と「紹介者の下」）', toasts.some((t) => /研修生を MAP に入れました：架空 十一（紹介者の下）/.test(t)), toasts.join(' / '));
   await sleep(3700);
