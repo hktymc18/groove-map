@@ -1315,6 +1315,8 @@ body.light .ev-cell.alt{background:rgba(0,0,0,.04)}
 .ev-cell-num,.wkv-days span,.ev-bar b,.ev-i-meta,.td-due,.ev-cal-daylabel{font-family:'Inter','Noto Sans JP',sans-serif} /* v363: 0に点が入るPlex Mono→MAPと同じInterへ */
 /* v302: マス内を10スロットの時間帯グリッドに（18時≒中央。空きスロット＝空き時間が見える） */
 .ev-cell-bars{display:flex;flex-direction:column;flex:1;min-height:0;gap:0;margin-top:0;width:100%}
+/* v951: 手帳の線（新機能のテスト calrule）。予定の段（.ev-slot・スマホ8／PC6）の境目に薄い線。段の高さに合わせて伸び縮みするので5週・6週の月でもそろう */
+.ev-cal-grid.ruled .ev-cell-bars{background-image:linear-gradient(to bottom,transparent calc(100% - 1px),color-mix(in srgb,var(--text-dim) 28%,transparent) calc(100% - 1px));background-size:100% calc(100% / var(--rn,8));background-repeat:repeat-y}
 .ev-slot{flex:1 1 0;min-height:0;overflow:visible;display:flex;align-items:stretch;padding-bottom:1px} /* v350: 連日帯が罫線の上まで塗れるようvisible（文字は.ev-bar側でクリップ） */
 .ev-slot .ev-bar{height:auto;display:flex;align-items:center;line-height:1;min-width:0;max-width:100%} /* v353: slotをvisibleにした副作用で文字幅に広がるのを防止 */
 .ev-slot .ev-bar.bar-tall{height:calc(100% - 1px);align-items:flex-start;padding-top:2px;white-space:normal;line-height:1.25;overflow:hidden} /* v386: 長時間予定の縦伸び帯 */
@@ -3199,7 +3201,7 @@ body .sm1-r .fb .fbr,body .p2fb .fbr{filter:drop-shadow(0 1px 0 rgba(140,90,0,.2
     </div>
     <div id="sharedMapBtn" style="display:none;font-size:11px;padding:4px 10px;border-radius:12px;cursor:pointer;font-family:'Inter','IBM Plex Mono',monospace;border:1px solid var(--purple);color:var(--purple);background:var(--purple-dim);white-space:nowrap" onclick="openSharedDashboard()">共有MAP <span id="sharedMapCount"></span></div>
     <div class="user-dot" id="userDot" title=""></div>
-    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:1px"><div id="versionTag" onclick="openReleaseNotes()" style="font-size:9px;color:var(--text-dim);font-family:Inter,IBM Plex Mono,monospace;opacity:0.5;letter-spacing:0.5px;cursor:pointer" title="お知らせ（アップデート情報）">v950</div><div id="lastSavedTag" style="font-size:9px;color:var(--text-dim);font-family:Inter,IBM Plex Mono,monospace;opacity:0.5"></div></div>
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:1px"><div id="versionTag" onclick="openReleaseNotes()" style="font-size:9px;color:var(--text-dim);font-family:Inter,IBM Plex Mono,monospace;opacity:0.5;letter-spacing:0.5px;cursor:pointer" title="お知らせ（アップデート情報）">v951</div><div id="lastSavedTag" style="font-size:9px;color:var(--text-dim);font-family:Inter,IBM Plex Mono,monospace;opacity:0.5"></div></div>
   </div>
 </header>
 
@@ -4156,7 +4158,7 @@ body .sm1-r .fb .fbr,body .p2fb .fbr{filter:drop-shadow(0 1px 0 rgba(140,90,0,.2
   </div>
 </div>
 
-<script>window.GM_EXPECT_JS='v950';</script>
-<script src="app.js?v=v950"></script>
+<script>window.GM_EXPECT_JS='v951';</script>
+<script src="app.js?v=v951"></script>
 </body>
 </html>
