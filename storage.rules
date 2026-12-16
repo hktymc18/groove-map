@@ -1,0 +1,28 @@
+rules_version = '2';
+// Cloud Storage のルール（GROOVE MAP のプロジェクト hotlist-21865）
+// ・今使っているのは 🎧 NAVIGATOR pod の音声（pod/…）だけ。ほかの場所はだれも読み書きできない
+// ・Storage のルールから Firestore を読めるのは、本番では1回の判定で2つまで（KomugiPicks で本番だけ起きた）。
+//   なので、読む判定は users/{uid}（退会・無効）と podAccess/{uid}（聞ける人）の2つだけを見る。
+//   名簿で無効にした人（firestore.rules の rosterOff）は、Firestore 側で回の一覧（音声の場所）が読めないので聞けない。
+//   音声の場所には毎回ちがう乱数を入れるので、当てずっぽうでは取れない
+// ・デプロイは firestore.rules と同じく、main に入ると Actions が行う（.github/workflows/deploy-firestore.yml）
+service firebase.storage {
+  match /b/{bucket}/o {
+    function owner() {
+      return request.auth != null && request.auth.uid in ['j2DPDAccCygHmR9i5K3bTvHnH0V2', 'E4WT7EHai5c6WANUgASz42Euu1y1'];
+    }
+    function acc() {
+      return firestore.get(/databases/(default)/documents/podAccess/$(request.auth.uid));
+    }
+    match /pod/{file} {
+      allow read: if owner() || (request.auth != null
+        && firestore.exists(/databases/(default)/documents/podAccess/$(request.auth.uid))
+        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.get('status', 'active') != 'disabled');
+      // 入れられるのは運ぶ人だけ。音声（m4a・mp3）で 60MB まで
+      allow create, update: if (owner() || (request.auth != null && acc().data.get('mgr', false) == true))
+        && request.resource.size < 60 * 1024 * 1024
+        && request.resource.contentType.matches('audio/.*');
+      allow delete: if owner() || (request.auth != null && acc().data.get('mgr', false) == true);
+    }
+  }
+}

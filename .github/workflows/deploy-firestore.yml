@@ -4,6 +4,8 @@
 #   Google が確かめて、デプロイ専用のサービスアカウントで動く（Workload Identity 連携）。
 #   最初の1回だけ、オーナーが tools/deploy/setup_wif.sh を Cloud Shell で実行して、この連携を作る
 # ・索引の削除はしない（--force を付けない。Cloud Shell で「No」と答えていたのと同じ）
+# ・2026/12 から Storage のルール（storage.rules。🎧 NAVIGATOR pod の音声）も一緒にデプロイする。
+#   Storage のルールが Firestore を読むための権限は、最初の1回だけ tools/deploy/setup_pod_storage.sh（オーナーが Cloud Shell）
 # ・手で動かす時は Actions › Deploy Firestore rules › Run workflow（Claude からも動かせる）
 name: Deploy Firestore rules
 
@@ -13,6 +15,7 @@ on:
     paths:
       - firestore.rules
       - firestore.indexes.json
+      - storage.rules
   workflow_dispatch:
 
 permissions:
@@ -36,13 +39,13 @@ jobs:
         with:
           workload_identity_provider: projects/565556414915/locations/global/workloadIdentityPools/github/providers/groove-map
           service_account: github-deploy-rules@hotlist-21865.iam.gserviceaccount.com
-      - name: ルールと索引をデプロイ
-        run: npx --yes firebase-tools@13 deploy --only firestore:rules,firestore:indexes --project hotlist-21865 --non-interactive
+      - name: ルールと索引をデプロイ（Firestore・Storage）
+        run: npx --yes firebase-tools@13 deploy --only firestore:rules,firestore:indexes,storage --project hotlist-21865 --non-interactive
       - name: 結果
         if: always()
         run: |
           if [ "${{ job.status }}" = "success" ]; then
-            echo "### ✅ Firestore のルールと索引をデプロイしました（$(git log -1 --format=%h)）" >> "$GITHUB_STEP_SUMMARY"
+            echo "### ✅ Firestore のルールと索引・Storage のルールをデプロイしました（$(git log -1 --format=%h)）" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "### ❌ デプロイできませんでした。上のログを見てください（最初の設定が済んでいない時は tools/deploy/setup_wif.sh）" >> "$GITHUB_STEP_SUMMARY"
           fi
