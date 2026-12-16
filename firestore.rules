@@ -2013,8 +2013,7 @@ service cloud.firestore {
     //   podProg/{uid}_{eid}：記録（uid, eid, sid, pos, far, dur, heardAt, passedAt, tries, score, ans, at）
     //     ・点数（score）は、ルールが正解と照らして合っている時だけ書ける（アプリは正解を知らない）
     //     ・合格（passedAt）は 5問全部正解の時だけ。聞き終わり（heardAt）の後だけ。一度付いたら消せない
-    //     ・次の回が開く条件：前の回に問題がある（qn==5）なら合格、問題が無いなら聞き終わり（第1回は最初から開いている）
-    //     ・開いていない回は、新しく記録を作れない。もう記録がある回（聞き始めた回）は、あとから前の回に問題が足されても続けられる
+    //     ・鍵はない：公開した回は最初から全部聞ける（2026/12 オーナーの判断。前は「前の回の合格・聞き終わりで次が開く」だった）
     function podOk() {
       return signedIn() && notDisabled(request.auth.uid)
         && (isOwnerUid() || exists(/databases/$(database)/documents/podAccess/$(request.auth.uid)));
@@ -2047,18 +2046,6 @@ service cloud.firestore {
     }
     match /podProg/{pid} {
       function podEp(eid) { return get(/databases/$(database)/documents/podEps/$(eid)).data; }
-      function podPassed(eid) {
-        let p = /databases/$(database)/documents/podProg/$(request.auth.uid + '_' + eid);
-        return exists(p) && get(p).data.get('passedAt', null) != null;
-      }
-      function podHeardNoTest(eid) {
-        let p = /databases/$(database)/documents/podProg/$(request.auth.uid + '_' + eid);
-        return exists(/databases/$(database)/documents/podEps/$(eid)) && podEp(eid).get('qn', 0) != 5
-          && exists(p) && get(p).data.get('heardAt', null) != null;
-      }
-      function podOpen(eid) {
-        return podEp(eid).get('prev', '') == '' || podPassed(podEp(eid).prev) || podHeardNoTest(podEp(eid).prev);
-      }
       function podScore(a, k) {
         return (a[0] == k[0] ? 1 : 0) + (a[1] == k[1] ? 1 : 0) + (a[2] == k[2] ? 1 : 0)
           + (a[3] == k[3] ? 1 : 0) + (a[4] == k[4] ? 1 : 0);
@@ -2083,7 +2070,7 @@ service cloud.firestore {
           && d.get('ans', null) == o.get('ans', null);
       }
       allow read: if signedIn() && (resource.data.uid == request.auth.uid || podMgr());
-      allow create: if podOk() && podShape(request.resource.data) && podOpen(request.resource.data.eid)
+      allow create: if podOk() && podShape(request.resource.data)
         && request.resource.data.get('passedAt', null) == null
         && request.resource.data.get('heardAt', null) in [null, request.time]
         && podNoTry(request.resource.data, {});
