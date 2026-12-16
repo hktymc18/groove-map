@@ -3,15 +3,15 @@
  * ・聞ける人＝オーナー、または podAccess/{uid} がある人。退会（users.status=='disabled'）・名簿で無効の人はルールで読めない
  * ・1回目は早送り・速さの変更ができない（戻す・止めるはOK）。9割聞くと「聞き終わり」（podProg.heardAt）
  * ・音声が主。問題（確認テスト）は、あとから回ごとに足す（無い回もある）
- *   問題の無い回：聞き終わると次の回が開く／問題のある回：確認テスト（5問・3択。毎回シャッフル）に5問全部正解（podProg.passedAt）で次の回が開く
- *   もう聞き始めた回は、あとから前の回に問題が足されても続けられる
+ *   鍵はない：公開した回は、最初から全部聞ける（2026/12 オーナーの判断）
+ *   問題のある回は、聞き終わると確認テスト（5問・3択。毎回シャッフル）を受けられる。5問全部正解で合格（podProg.passedAt）
  *   アプリは正解を知らない。点数は「ルールが正解と照らして合っている時だけ書ける」ので、5点から順に書いてみて通った点が点数
  * ・データの形と権限は firestore.rules の「NAVIGATOR pod」と storage.rules
  * ・運ぶ人（オーナー・podAccess.mgr）は ⚙ から：音声を入れる（ファイル名からシリーズ・回・タイトル）・シリーズと回の編集と並べ替え・
  *   回ごとの問題づくり・問題CSV（任意）・公開・聞ける人・記録
  */
 'use strict';
-const APP_VER = 'pod v2';
+const APP_VER = 'pod v3';
 const OWNERS = ['j2DPDAccCygHmR9i5K3bTvHnH0V2', 'E4WT7EHai5c6WANUgASz42Euu1y1'];
 const HEARD_RATIO = 0.9;      // 9割聞いたら聞き終わり
 const SAVE_EVERY = 60000;     // 再生中、記録を書く間隔（ミリ秒）
@@ -64,7 +64,6 @@ const hasTest = (ep) => !!ep && (ep.qn === 5 || (ep.qn == null && Array.isArray(
 // その回を終えた＝問題があれば合格、無ければ聞き終わり
 const isDone = (ep) => !!ep && (hasTest(ep) ? isPassed(ep.id) : isHeard(ep.id));
 // 開いている＝第1回／前の回を終えた／もう聞き始めた（firestore.rules の podOpen と同じ）
-const isOpen = (ep) => !ep.prev || isPassed(ep.prev) || (isHeard(ep.prev) && !hasTest(epById(ep.prev)) && !!epById(ep.prev)) || !!st.prog[ep.id];
 function epLabel(ep) { const s = serById(ep.sid); return (s ? s.title + ' ' : '') + '第' + ep.no + '回'; }
 function localPos(eid) { return Number(recall('pod-pos-' + eid) || 0); }
 function resumePos(ep) {
@@ -160,7 +159,6 @@ function render() {
 window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
 
 function epState(ep) {
-  if (!isOpen(ep)) return { tag: '<span class="tag">🔒</span>', txt: lockText(ep), lock: true };
   if (!hasAudio(ep)) return { tag: '<span class="tag">準備中</span>', txt: '音声の準備中です' };
   if (isPassed(ep.id)) return { tag: '<span class="tag ok">合格</span>', txt: '聞き終わり・テスト合格' };
   if (isHeard(ep.id) && !hasTest(ep)) return { tag: '<span class="tag ok">聞いた</span>', txt: '聞き終わり' };
@@ -169,15 +167,11 @@ function epState(ep) {
   if (pos > 0) return { tag: '<span class="tag new">途中</span>', txt: '続きから ' + fmt(pos) + (ep.dur ? ' / ' + fmt(ep.dur) : ''), pct: ep.dur ? Math.min(100, (P(ep.id).far || pos) / ep.dur * 100) : 0 };
   return { tag: '<span class="tag new">NEW</span>', txt: ep.dur ? fmt(ep.dur) : '未再生' };
 }
-function lockText(ep) {
-  const pv = epById(ep.prev);
-  return pv && hasTest(pv) ? '前の回のテストに合格すると開きます' : '前の回を聞き終わると開きます';
-}
-// 次に聞く回：最後に聞いた回が途中ならそれ。でなければ、シリーズ順で最初の「開いていて合格していない」回
+// 次に聞く回：最後に聞いた回が途中ならそれ。でなければ、シリーズ順で最初の「まだ終わっていない」回
 function nextEp() {
   const last = epById(recall('pod-last') || '');
-  if (last && isOpen(last) && hasAudio(last) && !isHeard(last.id) && resumePos(last) > 0) return { ep: last, resume: true };
-  for (const s of st.series) for (const e of epsOf(s.id)) if (isOpen(e) && hasAudio(e) && !isDone(e)) return { ep: e, resume: resumePos(e) > 0 };
+  if (last && hasAudio(last) && !isHeard(last.id) && resumePos(last) > 0) return { ep: last, resume: true };
+  for (const s of st.series) for (const e of epsOf(s.id)) if (hasAudio(e) && !isDone(e)) return { ep: e, resume: resumePos(e) > 0 };
   return null;
 }
 function viewHome() {
@@ -198,7 +192,7 @@ function viewHome() {
       + '<div class="bar"><i style="width:' + (L.length ? done / L.length * 100 : 0) + '%"></i></div>';
     L.forEach((e) => {
       const x = epState(e);
-      html += '<button class="ep' + (x.lock ? ' lock' : '') + (cur && cur.eid === e.id ? ' now' : '') + '" data-act="go" data-h="#/ep/' + encodeURIComponent(e.id) + '">'
+      html += '<button class="ep' + (cur && cur.eid === e.id ? ' now' : '') + '" data-act="go" data-h="#/ep/' + encodeURIComponent(e.id) + '">'
         + '<span class="no">' + e.no + '</span><span class="t"><b>' + esc(e.title) + '</b><span class="st">' + esc(x.txt) + '</span>'
         + (x.pct ? '<span class="prog" style="display:block"><i style="width:' + x.pct + '%"></i></span>' : '') + '</span>' + x.tag + '</button>';
     });
@@ -215,18 +209,17 @@ function viewEp(eid) {
     + '<div class="card"><div class="muted">' + esc(epLabel(ep)) + (ep.dur ? ' ・ ' + fmt(ep.dur) : '') + '</div>'
     + '<h2 style="margin:4px 0 8px;font-size:19px">' + esc(ep.title) + '</h2>'
     + '<div class="row2">' + x.tag + '<span class="muted">' + esc(x.txt) + '</span></div>';
-  if (x.lock) html += '<p class="muted">' + esc(lockText(ep)) + '。</p></div>';
-  else {
+  {
     if (hasAudio(ep)) {
       const pos = resumePos(ep), playing = cur && cur.eid === eid && !au.paused;
       html += '<div style="margin-top:14px" class="row2"><button class="btn" data-act="play" data-id="' + esc(eid) + '">' + (playing ? ICON_PAUSE.replace('<svg', '<svg width="18" height="18"') + ' 一時停止' : ICON_PLAY.replace('<svg', '<svg width="18" height="18"') + (pos > 0 ? ' 続きから再生（' + fmt(pos) + '）' : ' 再生')) + '</button>'
         + (pos > 0 && heard ? '<button class="btn sub" data-act="play" data-id="' + esc(eid) + '" data-from="0">最初から</button>' : '') + '</div>';
-      if (!heard) html += '<div class="rule">1回目は、早送り・速さの変更はできません（戻す・一時停止はできます）。9割聞くと「聞き終わり」になり、' + (hasTest(ep) ? '確認テストを受けられます。' : '次の回が開きます。') + '</div>';
+      if (!heard) html += '<div class="rule">1回目は、早送り・速さの変更はできません（戻す・一時停止はできます）。9割聞くと「聞き終わり」になり、' + (hasTest(ep) ? '確認テストを受けられます。' : '2回目から早送りと速さの変更ができます。') + '</div>';
       else html += '<p class="muted" style="margin-bottom:0">聞き終わった回は、早送りと速さの変更ができます。</p>';
     }
     html += '</div>';
     if (hasTest(ep)) {
-    html += '<div class="card"><b>確認テスト</b><p class="muted" style="margin:4px 0 10px">5問・3択。5問全部正解で、次の回が開きます。何回でもやり直せます。</p>';
+    html += '<div class="card"><b>確認テスト</b><p class="muted" style="margin:4px 0 10px">5問・3択。5問全部正解で合格です。何回でもやり直せます。</p>';
     if (!heard) html += '<button class="btn wide" disabled>聞き終わると受けられます</button>';
     else html += '<button class="btn wide" data-act="test" data-id="' + esc(eid) + '">' + (isPassed(eid) ? 'もう一度受ける' : (p.tries ? 'もう一度チャレンジ' : 'テストを受ける')) + '</button>';
     if (p.tries) html += '<p class="muted" style="margin:10px 0 0">受けた回数 ' + p.tries + ' 回 ・ 前回 ' + p.score + ' / 5' + (isPassed(eid) ? ' ・ 合格済み' : '') + '</p>';
@@ -254,7 +247,7 @@ function viewTest(eid) {
     if (r.score === 5) {
       const nx = epsOf(ep.sid).find((e) => e.prev === eid);
       html += '<div class="card result"><div style="font-size:42px">🎉</div><div class="big" style="color:var(--ok)">合格！</div><p>5問全部正解です。</p>'
-        + (nx ? '<p>次の回「' + esc(nx.title) + '」が開きました。</p><button class="btn wide" data-act="go" data-h="#/ep/' + encodeURIComponent(nx.id) + '">次の回へ</button>'
+        + (nx ? '<p>次は「' + esc(nx.title) + '」です。</p><button class="btn wide" data-act="go" data-h="#/ep/' + encodeURIComponent(nx.id) + '">次の回へ</button>'
           : '<p class="muted">このシリーズの最後の回です。</p><button class="btn wide" data-act="go" data-h="#/">一覧へ</button>') + '</div>';
     } else {
       html += '<div class="card result"><div class="muted">結果</div><div class="big">' + r.score + ' <span style="font-size:22px">/ 5</span></div>'
@@ -302,7 +295,7 @@ let cur = null;        // { eid, far, heard, wall, savedAt }
 const urlCache = {};
 async function playEp(eid, from) {
   const ep = epById(eid);
-  if (!ep || !hasAudio(ep) || !isOpen(ep)) return;
+  if (!ep || !hasAudio(ep)) return;
   if (cur && cur.eid === eid && from == null) { if (au.paused) au.play().catch(() => {}); else au.pause(); return; }
   if (cur && cur.eid !== eid) flush();
   const p = P(eid);
@@ -350,8 +343,8 @@ async function checkHeard() {
   try {
     await saveProg(eid, { heardAt: FV.serverTimestamp() });
     if (cur && cur.eid === eid) cur.heard = true;
-    const ep = epById(eid), nx = st.eps.find((e) => e.prev === eid);
-    toast(hasTest(ep) ? '聞き終わりました。確認テストを受けられます' : (nx ? '聞き終わりました。次の回が開きました' : '聞き終わりました'), 4000);
+    const ep = epById(eid);
+    toast(hasTest(ep) ? '聞き終わりました。確認テストを受けられます' : '聞き終わりました', 4000);
     updatePlayer(); setMediaSession(epById(eid)); render();
   } catch (e) { console.warn('heard', e); }
   if (cur) cur.marking = false;
@@ -467,8 +460,6 @@ async function relink(sids) {
   });
   if (n) await b.commit();
 }
-const anyPub = (sid) => epsOf(sid).some((e) => e.pub);
-const ORDER_WARN = '公開中の回の順番を変えると、聞いている人の「次に開く回」が変わります（もう聞き始めた回は、そのまま続けられます）。';
 
 function viewAdmin(tab) {
   const tabs = [['eps', '回'], ['people', '聞ける人'], ['rec', '記録']];
@@ -647,7 +638,6 @@ async function deleteSeries(sid) {
 async function saveReorder() {
   const R = st.adm.reord;
   if (!R) return;
-  if (anyPub(R.sid) && !confirm(ORDER_WARN + '\n\n保存しますか？')) return;
   const b = db.batch();
   R.ids.forEach((id, i) => { const e = epById(id); if (e.no !== i + 1) { e.no = i + 1; b.set(db.collection('podEps').doc(id), { no: i + 1 }, { merge: true }); } });
   try { await b.commit(); await relink([R.sid]); st.adm.reord = null; toast('順番を保存しました'); admEps(); }
@@ -674,9 +664,9 @@ function viewAdmEp(eid) {
     + '<span style="flex:1"></span><span class="muted">公開</span><button class="sw' + (ep.pub ? ' on' : '') + '" data-act="pub" data-id="' + esc(eid) + '" aria-label="公開" ' + (ep.path ? '' : 'disabled') + '></button></div></div>';
   html += '<div class="card"><b>確認テスト</b>';
   if (!editing) {
-    if (!hasTest(ep)) html += '<p class="muted" style="margin:6px 0 10px">この回には問題がありません。聞き終わると次の回が開きます。</p><button class="btn" data-act="qnew" data-id="' + esc(eid) + '">問題を作る（5問・3択）</button>';
+    if (!hasTest(ep)) html += '<p class="muted" style="margin:6px 0 10px">この回には問題がありません。問題を作ると、聞き終わった人が確認テストを受けられます。</p><button class="btn" data-act="qnew" data-id="' + esc(eid) + '">問題を作る（5問・3択）</button>';
     else {
-      html += '<p class="muted" style="margin:6px 0 10px">5問全部正解で次の回が開きます。会員には、問題と選択肢の順番を毎回入れ替えて出します。</p>'
+      html += '<p class="muted" style="margin:6px 0 10px">聞き終わった人が受けられます。5問全部正解で合格。会員には、問題と選択肢の順番を毎回入れ替えて出します。</p>'
         + ep.qs.map((q, i) => '<div style="margin-bottom:10px"><b>Q' + (i + 1) + '</b> ' + esc(q.q) + '<br>' + q.c.map((c, j) => '<span class="muted">' + (A.key && A.key[i] === j ? '<b style="color:var(--ok)">✓ ' + esc(c) + '</b>' : esc(c)) + '</span>').join(' ／ ') + '</div>').join('')
         + '<div class="row2"><button class="btn sm" data-act="qedit" data-id="' + esc(eid) + '">直す</button><button class="btn ng sm" data-act="qdel" data-id="' + esc(eid) + '">テストをやめる</button></div>';
     }
@@ -701,7 +691,6 @@ async function saveEpMeta(eid) {
   const data = { title };
   const moving = sid !== ep.sid, old = ep.sid;
   if (moving) {
-    if (ep.pub && !confirm(ORDER_WARN + '\n\nシリーズを移しますか？')) return;
     data.sid = sid; data.no = epsOf(sid).reduce((m, e) => Math.max(m, e.no), 0) + 1;
   }
   try {
@@ -729,7 +718,6 @@ async function saveQs(eid) {
   const ep = epById(eid), Q = st.adm.qed;
   const bad = Q.qs.findIndex((q) => !nm(q.q) || q.c.some((c) => !nm(c)) || ![0, 1, 2].includes(q.a));
   if (bad >= 0) { $('q-err').textContent = 'Q' + (bad + 1) + '：問題文・選択肢3つ・正解（左の丸）を入れてください'; return; }
-  if (!hasTest(ep) && ep.pub && !confirm('公開中の回に問題を足すと、まだ次の回へ進んでいない人は、テストに合格するまで次の回が開かなくなります（もう次の回を聞き始めた人は、そのまま続けられます）。\n\n保存しますか？')) return;
   const qs = Q.qs.map((q) => ({ q: tx(q.q), c: q.c.map(tx) })), a = Q.qs.map((q) => q.a);
   try {
     const b = db.batch();
@@ -741,7 +729,7 @@ async function saveQs(eid) {
   } catch (e) { toast('保存できませんでした（' + (e.code || e.message) + '）'); }
 }
 async function deleteQs(eid) {
-  if (!confirm('この回の確認テストをやめますか？（問題を消します。聞き終わると次の回が開くようになります）')) return;
+  if (!confirm('この回の確認テストをやめますか？（問題を消します。受けた人の記録は残ります）')) return;
   try {
     const b = db.batch();
     b.set(db.collection('podEps').doc(eid), { qs: [], qn: 0 }, { merge: true });
@@ -818,7 +806,6 @@ async function onCsv(file) {
 async function csvGo() {
   const C = st.adm.csv;
   if (!C || !C.ok) return;
-  if (C.hit.some((h) => h.ep.pub && !hasTest(h.ep)) && !confirm('公開中の回に問題を足すと、まだ次の回へ進んでいない人は、テストに合格するまで次の回が開かなくなります。\n\n入れますか？')) { admEps(); return; }
   try {
     for (let i = 0; i < C.hit.length; i += 200) {
       const b = db.batch();

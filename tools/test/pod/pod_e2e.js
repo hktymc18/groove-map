@@ -1,7 +1,7 @@
 // 🎧 NAVIGATOR pod（/pod/）を、エミュレータ（Auth・Firestore・Storage）と本物のブラウザで通しで確かめる（架空のデータだけ）
 //   運ぶ人：音声だけで取り込む（ファイル名からシリーズ・回・タイトル）→ シリーズの名前・並び・回の並べ替え・移動・削除
 //           → 回の中で問題を作る → 問題CSV（任意。別名で合わせる）→ 聞ける人 → 記録
-//   会員：問題の無い回は聞き終わりで次が開く／問題のある回はテスト（間違い→点数だけ、全部正解→合格）で次が開く
+//   会員：鍵なし（どの回も最初から聞ける）／問題のある回は聞き終わるとテスト（間違い→点数だけ、全部正解→合格）
 //         1回目は早送り・速さの変更が戻される
 //   聞ける人でない人・退会の人：入口で止まる
 // 実行：bash tools/test/pod/run.sh e2e（画面写真は tools/test/out/pod/*.png）
@@ -127,7 +127,6 @@ async function signUp(email) {
   E = await eps();
   const g = (id) => E.find((e) => e.id === id);
   c('並べ替えで番号と前の回が付け直される（1→3→2）', g(t3.id).no === 2 && g(t2.id).no === 3 && g(t3.id).prev === t1.id && g(t2.id).prev === t3.id);
-  c('公開中の回の並べ替えは確認が出る', pg._dialogs >= 2);
   await pg.click('[data-act=reord][data-id="' + sidT + '"]');
   await pg.click('[data-act=rdown][data-i="1"]');
   await pg.click('[data-act=rsave]');
@@ -212,9 +211,21 @@ async function signUp(email) {
   pg = await open('me');
   const home = await pg.textContent('#app');
   c('会員：一覧に3回', (await pg.$$('.ep')).length === 3);
-  c('第1回だけ開いていて、第2回は「前の回を聞き終わると開きます」', (await pg.$$('.ep.lock')).length === 2 && /前の回を聞き終わると開きます/.test(home));
+  c('鍵なし：どの回にも鍵が付いていない', (await pg.$$('.ep.lock')).length === 0 && !/開きます|🔒/.test(home));
   await shot(pg, '30_home');
-  await pg.click('.resume .pbtn');
+  // 第3回から聞き始められる（ルールも通る＝記録が残る）
+  await pg.locator('.ep').nth(2).click();
+  await pg.waitForSelector('button.back');
+  await pg.click('.card [data-act=play]');
+  await pg.waitForFunction(() => /架空の回3/.test(document.getElementById('pl-ttl').textContent) && document.getElementById('au').currentTime > 1.5, null, { timeout: 15000 });
+  await pg.click('#pl-toggle');
+  let p3 = null;
+  for (let i = 0; i < 20 && !p3; i++) { await sleep(500); p3 = await adminGet(env, 'podProg/' + U.me + '_' + t3.id); }
+  c('鍵なし：第1回を聞く前に第3回を聞ける（記録も残る）', !!p3);
+  await pg.click('.back');
+  await pg.locator('.ep').nth(0).click();
+  await pg.waitForSelector('button.back');
+  await pg.click('.card [data-act=play]');
   await pg.waitForFunction(() => document.getElementById('au').currentTime > 2, null, { timeout: 15000 });
   await pg.evaluate(() => { document.getElementById('au').currentTime = 15; });
   await sleep(600);
@@ -225,15 +236,13 @@ async function signUp(email) {
   await pg.click('#pl-back');
   await sleep(300);
   c('巻き戻しはできる', await pg.evaluate(() => document.getElementById('au').currentTime < 3));
-  await pg.click('.ep:not(.lock)');
-  await pg.waitForSelector('button.back');
-  c('問題の無い回には確認テストの欄が無い', !/確認テスト/.test(await pg.textContent('#app')) && /次の回が開きます/.test(await pg.textContent('#app')));
+  c('問題の無い回には確認テストの欄が無い', !/確認テスト/.test(await pg.textContent('#app')));
   await shot(pg, '31_ep_notest');
-  await pg.waitForFunction(() => /聞き終わりました。次の回が開きました/.test(document.getElementById('toast').textContent), null, { timeout: 40000 });
-  c('問題の無い回：9割聞くと「次の回が開きました」', true);
+  await pg.waitForFunction(() => /^聞き終わりました$/.test(document.getElementById('toast').textContent.trim()), null, { timeout: 40000 });
+  c('問題の無い回：9割聞くと「聞き終わりました」', true);
   await pg.click('.back');
-  await pg.waitForFunction(() => document.querySelectorAll('.ep.lock').length === 1, null, { timeout: 5000 }).catch(() => {});
-  c('第2回が開く（第3回はまだ鍵）', (await pg.$$('.ep.lock')).length === 1);
+  await pg.waitForFunction(() => /架空の回2/.test((document.querySelector('.resume') || {}).textContent || ''), null, { timeout: 5000 }).catch(() => {});
+  c('次は第2回をすすめる', /架空の回2/.test(await pg.textContent('.resume')));
   await shot(pg, '32_home_after1');
 
   // 第2回（問題あり）
@@ -265,8 +274,8 @@ async function signUp(email) {
   c('記録に合格・回数（2回）・点数（5）が残る', p2 && p2.passedAt && p2.tries === 2 && p2.score === 5);
   await pg.click('[data-act=go]');
   await pg.click('.back');
-  await pg.waitForFunction(() => document.querySelectorAll('.ep').length === 3 && !document.querySelector('.ep.lock'), null, { timeout: 5000 }).catch(() => {});
-  c('合格すると第3回が開く', (await pg.$$('.ep')).length === 3 && (await pg.$$('.ep.lock')).length === 0);
+  await pg.waitForFunction(() => /合格/.test(document.getElementById('app').textContent), null, { timeout: 5000 }).catch(() => {});
+  c('一覧に「合格」が出る', /合格/.test(await pg.textContent('#app')));
   await shot(pg, '35_home_after2');
   await pg.close();
 
