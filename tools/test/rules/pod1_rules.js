@@ -18,8 +18,13 @@ const OWNER = 'j2DPDAccCygHmR9i5K3bTvHnH0V2';
     for (const u of ['me', 'off', 'roster']) await setDoc(doc(d, 'podAccess/' + u), { name: '見本', mgr: false });
     await setDoc(doc(d, 'podAccess/mgr'), { name: '見本 運ぶ人', mgr: true });
     await setDoc(doc(d, 'podSeries/s1'), { title: '架空シリーズ', order: 1 });
-    await setDoc(doc(d, 'podEps/s1-001'), { sid: 's1', no: 1, title: '第1回', prev: '', qs: [] });
-    await setDoc(doc(d, 'podEps/s1-002'), { sid: 's1', no: 2, title: '第2回', prev: 's1-001', qs: [] });
+    await setDoc(doc(d, 'podEps/s1-001'), { sid: 's1', no: 1, title: '第1回', prev: '', qs: [], qn: 5 });
+    await setDoc(doc(d, 'podEps/s1-002'), { sid: 's1', no: 2, title: '第2回', prev: 's1-001', qs: [], qn: 5 });
+    // 問題の無い回（音声だけ）：聞き終わると次が開く
+    await setDoc(doc(d, 'podEps/ea'), { sid: 's2', no: 1, title: '音声だけ1', prev: '', qs: [], qn: 0 });
+    await setDoc(doc(d, 'podEps/eb'), { sid: 's2', no: 2, title: '音声だけ2', prev: 'ea', qs: [], qn: 0 });
+    await setDoc(doc(d, 'podAccess/me2'), { name: '見本', mgr: false });
+    await setDoc(doc(d, 'users/me2'), { name: '見本 me2', status: 'active' });
     await setDoc(doc(d, 'podKeys/s1-001'), { a: [0, 1, 2, 0, 1] });
     await setDoc(doc(d, 'podKeys/s1-002'), { a: [2, 2, 2, 2, 2] });
   });
@@ -71,6 +76,21 @@ const OWNER = 'j2DPDAccCygHmR9i5K3bTvHnH0V2';
   c('運ぶ人は記録を読める（リーダー用の画面のため）', await ok(getDoc(doc(MGR, 'podProg/me_s1-001'))));
   const r = await getDoc(doc(MGR, 'podProg/me_s1-001')).catch(() => null);
   c('記録に、合格・回数・点数が残る', r && r.data().passedAt && r.data().tries === 2 && r.data().score === 5 && r.data().heardAt);
+  // 問題の無い回
+  const A = doc(ME, 'podProg/me_ea'), B = doc(ME, 'podProg/me_eb');
+  const b2 = (eid, x) => Object.assign({ uid: 'me', eid, sid: 's2', pos: 10, far: 10, dur: 360, at: T() }, x || {});
+  c('問題の無い回：聞き終わる前は次の回を記録できない', await ok(setDoc(A, b2('ea'))) && !(await ok(setDoc(B, b2('eb')))));
+  c('問題の無い回：聞き終わりを付けられる', await ok(updateDoc(A, { heardAt: T(), far: 330, at: T() })));
+  c('問題の無い回：聞き終わると次の回が開く', await ok(setDoc(B, b2('eb'))));
+  c('問題の無い回ではテストの点を書けない（正解が無い）', !(await ok(updateDoc(A, { ans: [0, 0, 0, 0, 0], score: 0, tries: 1, at: T() }))));
+  // あとから前の回に問題が足された
+  const ME2 = F('me2'), A2 = doc(ME2, 'podProg/me2_ea'), B2 = doc(ME2, 'podProg/me2_eb');
+  const b3 = (eid, x) => Object.assign({ uid: 'me2', eid, sid: 's2', pos: 10, far: 330, dur: 360, at: T() }, x || {});
+  await setDoc(A2, b3('ea')); await updateDoc(A2, { heardAt: T(), at: T() });
+  await setDoc(doc(MGR, 'podEps/ea'), { qn: 5 }, { merge: true }); await setDoc(doc(MGR, 'podKeys/ea'), { a: [0, 0, 0, 0, 0] });   // 運ぶ人が問題を足す
+  c('あとから問題が足された：聞き始めていた人は続けられる', await ok(updateDoc(B, { pos: 40, at: T() })));
+  c('あとから問題が足された：まだ次へ進んでいない人は、合格するまで開かない', !(await ok(setDoc(B2, b3('eb')))));
+  c('あとから問題が足された：合格すると開く', await ok(updateDoc(A2, { ans: [0, 0, 0, 0, 0], score: 5, tries: 1, passedAt: T(), at: T() })) && await ok(setDoc(B2, b3('eb'))));
   // 退会したら記録も書けない
   c('退会（無効）の人は記録を書けない', !(await ok(setDoc(doc(OFF, 'podProg/off_s1-001'), Object.assign(base('s1-001'), { uid: 'off' })))));
   await env.cleanup();

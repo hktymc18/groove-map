@@ -2006,13 +2006,15 @@ service cloud.firestore {
     // ============ 🎧 NAVIGATOR pod（勉強用の音声。/pod/）============
     //   聞ける人＝オーナー、または podAccess/{uid} がある人（無効化・名簿で無効の人は聞けない）
     //   運ぶ人（音声・問題を入れる・聞ける人を選ぶ）＝オーナー、または podAccess/{uid}.mgr == true
-    //   podSeries/{sid}：シリーズ（title, order）
-    //   podEps/{eid}：回（sid, no, title, prev＝前の回の eid（第1回は ''）, path, dur, pub, qs＝問題と選択肢（正解は入れない））
+    //   podSeries/{sid}：シリーズ（title, order, alias＝前の名前・ファイル名のシリーズ名）
+    //   podEps/{eid}：回（sid, no, title, prev＝前の回の eid（第1回は ''）, path, dur, pub, qs＝問題と選択肢（正解は入れない）, qn＝問題の数）
+    //     ・問題はあとから回ごとに足す（無い回もある）。eid は作った時に決まり、番号・シリーズを変えても変わらない
     //   podKeys/{eid}：正解（a＝問題ごとの正解の選択肢の番号 0〜2 を5つ）。会員は読めない（ルールの中だけで照合）
     //   podProg/{uid}_{eid}：記録（uid, eid, sid, pos, far, dur, heardAt, passedAt, tries, score, ans, at）
     //     ・点数（score）は、ルールが正解と照らして合っている時だけ書ける（アプリは正解を知らない）
     //     ・合格（passedAt）は 5問全部正解の時だけ。聞き終わり（heardAt）の後だけ。一度付いたら消せない
-    //     ・前の回に合格していない回は記録できない（第1回は最初から開いている）
+    //     ・次の回が開く条件：前の回に問題がある（qn==5）なら合格、問題が無いなら聞き終わり（第1回は最初から開いている）
+    //     ・開いていない回は、新しく記録を作れない。もう記録がある回（聞き始めた回）は、あとから前の回に問題が足されても続けられる
     function podOk() {
       return signedIn() && notDisabled(request.auth.uid)
         && (isOwnerUid() || exists(/databases/$(database)/documents/podAccess/$(request.auth.uid)));
@@ -2049,8 +2051,13 @@ service cloud.firestore {
         let p = /databases/$(database)/documents/podProg/$(request.auth.uid + '_' + eid);
         return exists(p) && get(p).data.get('passedAt', null) != null;
       }
+      function podHeardNoTest(eid) {
+        let p = /databases/$(database)/documents/podProg/$(request.auth.uid + '_' + eid);
+        return exists(/databases/$(database)/documents/podEps/$(eid)) && podEp(eid).get('qn', 0) != 5
+          && exists(p) && get(p).data.get('heardAt', null) != null;
+      }
       function podOpen(eid) {
-        return podEp(eid).get('prev', '') == '' || podPassed(podEp(eid).prev);
+        return podEp(eid).get('prev', '') == '' || podPassed(podEp(eid).prev) || podHeardNoTest(podEp(eid).prev);
       }
       function podScore(a, k) {
         return (a[0] == k[0] ? 1 : 0) + (a[1] == k[1] ? 1 : 0) + (a[2] == k[2] ? 1 : 0)
@@ -2060,7 +2067,7 @@ service cloud.firestore {
         return d.keys().hasOnly(['uid', 'eid', 'sid', 'pos', 'far', 'dur', 'heardAt', 'passedAt', 'tries', 'score', 'ans', 'at'])
           && d.uid == request.auth.uid && pid == request.auth.uid + '_' + d.eid
           && exists(/databases/$(database)/documents/podEps/$(d.eid))
-          && d.sid == podEp(d.eid).sid && podOpen(d.eid)
+          && d.sid == podEp(d.eid).sid
           && d.at == request.time
           && d.get('pos', 0) is number && d.get('far', 0) is number && d.get('dur', 0) is number;
       }
@@ -2076,7 +2083,7 @@ service cloud.firestore {
           && d.get('ans', null) == o.get('ans', null);
       }
       allow read: if signedIn() && (resource.data.uid == request.auth.uid || podMgr());
-      allow create: if podOk() && podShape(request.resource.data)
+      allow create: if podOk() && podShape(request.resource.data) && podOpen(request.resource.data.eid)
         && request.resource.data.get('passedAt', null) == null
         && request.resource.data.get('heardAt', null) in [null, request.time]
         && podNoTry(request.resource.data, {});

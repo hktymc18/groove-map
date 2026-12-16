@@ -104,6 +104,9 @@ table.t th{color:var(--sub);font-weight:600;font-size:12px}
 .sw::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s}
 .sw.on{background:var(--ok)}.sw.on::after{left:23px}
 .sw.mgr.on{background:var(--warn)}
+details.card summary{cursor:pointer}
+textarea.fld{resize:vertical}
+.uprow{padding:10px 0;border-bottom:1px solid var(--line)}
 pre.log{white-space:pre-wrap;font-size:12px;background:var(--card2);border-radius:10px;padding:10px;max-height:240px;overflow:auto}
 .center{text-align:center;padding:40px 10px}
 </style>
@@ -128,6 +131,6 @@ pre.log{white-space:pre-wrap;font-size:12px;background:var(--card2);border-radiu
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-storage-compat.js"></script>
-<script src="pod.js?v=1"></script>
+<script src="pod.js?v=2"></script>
 </body>
 </html>
