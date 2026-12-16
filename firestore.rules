@@ -2002,5 +2002,97 @@ service cloud.firestore {
       allow read: if isOwnerUid();
       allow write: if false;
     }
+
+    // ============ 🎧 NAVIGATOR pod（勉強用の音声。/pod/）============
+    //   聞ける人＝オーナー、または podAccess/{uid} がある人（無効化・名簿で無効の人は聞けない）
+    //   運ぶ人（音声・問題を入れる・聞ける人を選ぶ）＝オーナー、または podAccess/{uid}.mgr == true
+    //   podSeries/{sid}：シリーズ（title, order）
+    //   podEps/{eid}：回（sid, no, title, prev＝前の回の eid（第1回は ''）, path, dur, pub, qs＝問題と選択肢（正解は入れない））
+    //   podKeys/{eid}：正解（a＝問題ごとの正解の選択肢の番号 0〜2 を5つ）。会員は読めない（ルールの中だけで照合）
+    //   podProg/{uid}_{eid}：記録（uid, eid, sid, pos, far, dur, heardAt, passedAt, tries, score, ans, at）
+    //     ・点数（score）は、ルールが正解と照らして合っている時だけ書ける（アプリは正解を知らない）
+    //     ・合格（passedAt）は 5問全部正解の時だけ。聞き終わり（heardAt）の後だけ。一度付いたら消せない
+    //     ・前の回に合格していない回は記録できない（第1回は最初から開いている）
+    function podOk() {
+      return signedIn() && notDisabled(request.auth.uid)
+        && (isOwnerUid() || exists(/databases/$(database)/documents/podAccess/$(request.auth.uid)));
+    }
+    function podMgr() {
+      return isOwnerUid() || (podOk()
+        && get(/databases/$(database)/documents/podAccess/$(request.auth.uid)).data.get('mgr', false) == true);
+    }
+    match /podAccess/{uid} {
+      allow read: if isSelf(uid) || podMgr();
+      // 運ぶ人の印（mgr）を付け外しできるのはオーナーだけ
+      allow create: if podMgr() && request.resource.data.keys().hasOnly(['name', 'mgr', 'by', 'at'])
+        && (request.resource.data.get('mgr', false) == false || isOwnerUid())
+        && request.resource.data.at == request.time;
+      allow update: if podMgr() && request.resource.data.keys().hasOnly(['name', 'mgr', 'by', 'at'])
+        && (request.resource.data.get('mgr', false) == resource.data.get('mgr', false) || isOwnerUid())
+        && request.resource.data.at == request.time;
+      allow delete: if podMgr() && (resource.data.get('mgr', false) == false || isOwnerUid());
+    }
+    match /podSeries/{sid} {
+      allow read: if podOk();
+      allow write: if podMgr();
+    }
+    match /podEps/{eid} {
+      allow read: if podOk();
+      allow write: if podMgr();
+    }
+    match /podKeys/{eid} {
+      allow read, write: if podMgr();
+    }
+    match /podProg/{pid} {
+      function podEp(eid) { return get(/databases/$(database)/documents/podEps/$(eid)).data; }
+      function podPassed(eid) {
+        let p = /databases/$(database)/documents/podProg/$(request.auth.uid + '_' + eid);
+        return exists(p) && get(p).data.get('passedAt', null) != null;
+      }
+      function podOpen(eid) {
+        return podEp(eid).get('prev', '') == '' || podPassed(podEp(eid).prev);
+      }
+      function podScore(a, k) {
+        return (a[0] == k[0] ? 1 : 0) + (a[1] == k[1] ? 1 : 0) + (a[2] == k[2] ? 1 : 0)
+          + (a[3] == k[3] ? 1 : 0) + (a[4] == k[4] ? 1 : 0);
+      }
+      function podShape(d) {
+        return d.keys().hasOnly(['uid', 'eid', 'sid', 'pos', 'far', 'dur', 'heardAt', 'passedAt', 'tries', 'score', 'ans', 'at'])
+          && d.uid == request.auth.uid && pid == request.auth.uid + '_' + d.eid
+          && exists(/databases/$(database)/documents/podEps/$(d.eid))
+          && d.sid == podEp(d.eid).sid && podOpen(d.eid)
+          && d.at == request.time
+          && d.get('pos', 0) is number && d.get('far', 0) is number && d.get('dur', 0) is number;
+      }
+      // テストを受けた（tries が1つ増えた）時：聞き終わりの後で、点数が正解と合っていること
+      function podTry(d, oldTries) {
+        let k = get(/databases/$(database)/documents/podKeys/$(d.eid)).data.a;
+        return d.get('heardAt', null) != null && d.tries == oldTries + 1
+          && d.ans is list && d.ans.size() == 5 && k.size() == 5
+          && d.score == podScore(d.ans, k);
+      }
+      function podNoTry(d, o) {
+        return d.get('tries', 0) == o.get('tries', 0) && d.get('score', null) == o.get('score', null)
+          && d.get('ans', null) == o.get('ans', null);
+      }
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || podMgr());
+      allow create: if podOk() && podShape(request.resource.data)
+        && request.resource.data.get('passedAt', null) == null
+        && request.resource.data.get('heardAt', null) in [null, request.time]
+        && podNoTry(request.resource.data, {});
+      allow update: if podOk() && podShape(request.resource.data)
+        && resource.data.uid == request.auth.uid
+        // 聞き終わり：一度付いたら変えられない。新しく付ける時はサーバーの時刻
+        && (request.resource.data.get('heardAt', null) == resource.data.get('heardAt', null)
+            || (resource.data.get('heardAt', null) == null && request.resource.data.heardAt == request.time))
+        && ( ( podNoTry(request.resource.data, resource.data)
+               && request.resource.data.get('passedAt', null) == resource.data.get('passedAt', null) )
+          || ( resource.data.get('heardAt', null) != null
+               && podTry(request.resource.data, resource.data.get('tries', 0))
+               && ( request.resource.data.get('passedAt', null) == resource.data.get('passedAt', null)
+                    || ( resource.data.get('passedAt', null) == null && request.resource.data.score == 5
+                         && request.resource.data.passedAt == request.time ) ) ) );
+      allow delete: if false;
+    }
   }
 }

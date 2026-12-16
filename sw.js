@@ -121,8 +121,8 @@ self.addEventListener('notificationclick', function (e) {
   );
 });
 
-var CACHE = 'groove-map-v949';
-var APP_JS = './app.js?v=v949'; // v512: アプリ本体（index.htmlの<script src>と同じURL）
+var CACHE = 'groove-map-v950';
+var APP_JS = './app.js?v=v950'; // v512: アプリ本体（index.htmlの<script src>と同じURL）
 var ASSETS = [
   './',
   './index.html',
@@ -191,6 +191,8 @@ self.addEventListener('fetch', function (e) {
   }
   // 外部オリジン（Firestore通信/gstatic/fonts等）はそのままネットワークへ
   if (url.origin !== self.location.origin) return;
+  // v950: 🎧 NAVIGATOR pod（/pod/配下）は別のアプリ。ここでは何もせずネットワークへ（下のアプリシェルを返すと pod の代わりに MAP が出る）
+  if (/\/pod(\/|$)/.test(url.pathname)) return;
 
   var accept = req.headers.get('accept') || '';
   var isHTML = req.mode === 'navigate' || accept.indexOf('text/html') >= 0;
