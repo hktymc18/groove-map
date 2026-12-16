@@ -49,7 +49,7 @@
 
 ## 最初の1回だけの設定（オーナー）
 
-1. Firebase コンソールで Storage を使える状態にする（まだなら。場所は asia-northeast1）
+1. Firebase コンソールで Storage を使える状態にする（まだなら。場所は us-central1＝無料枠のあるアメリカ。2026/12 に馬越さんが us-central1 で作成済み）
 2. Cloud Shell で `bash ~/groove-map/tools/deploy/setup_pod_storage.sh`（Storage のルールが Firestore を読むための権限）
 3. このあと main に `storage.rules` が入ると、Actions「Deploy Firestore rules」が Firestore と Storage のルールをデプロイする
 
