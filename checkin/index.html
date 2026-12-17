@@ -1512,6 +1512,8 @@ body.uapp #toast{bottom:calc(96px + env(safe-area-inset-bottom, 0px));}
 /* 💜 v199: ユニオンごとの Beauty（ユニオンごとに4つのチェック・スマホでも横にはみ出さない） */
 .bun-l{display:flex;flex-direction:column;gap:10px;margin:10px 0;}
 .bun-u{border:1px solid var(--line);border-radius:12px;padding:10px 12px;}
+.bun1-c{display:flex;align-items:flex-start;gap:8px;margin:8px 0;font-weight:400;color:var(--ink);cursor:pointer;}.bun1-c input{margin-top:4px;}.bun1-c small{color:var(--sub);}
+.bun1-l{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:4px 8px;margin-top:6px;}.bun1-l label{display:flex;align-items:center;gap:6px;font-weight:400;color:var(--ink);margin:4px 0;font-size:14px;}
 .bun-n{display:block;font-size:15px;margin-bottom:6px;}
 .bun-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:6px 12px;}
 .bun-g label{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:400;color:var(--ink);margin:0;cursor:pointer;min-height:32px;}
@@ -3486,10 +3488,11 @@ if(gByMode) document.documentElement.classList.add('bym');   // 💜 v195: Beaut
    checkin/index.html を変更したら APP_VER を上げ、CHANGELOG の先頭に
    ユーザー向けの変更点を追記する（CLAUDE.md の規約参照）。
    未読の更新があると📣の横に赤丸が付き、開くと既読になる */
-var APP_VER = 'v200';
+var APP_VER = 'v201';
 // 🙈 お知らせ（更新履歴）の表示を一時停止中（ネタバレ防止・オーナーの指示）。再開するときは false に
 var CHANGELOG_OFF = true;
 var CHANGELOG = [
+  { v: 'v201', d: '2026/12/17', items: ['💜 ユニオン管理者・リーダーも、自分のユニオンの Beauty の設定（Beauty を使う・INVITATION と相談を全員に・すぐカード）を変えられるようにしました', '💜 INVITATION を試すメンバーと、相談を試すお客さんを、ユニオンごとに名簿から選べるようにしました（Beauty の「設定」）'] },
   { v: 'v200', d: '2026/12/14', items: ['💜 お客さんのアプリの「なかま」の「ラウンジ」「バディ」を、最初から使えるようにしました（前はクエストをチェックした日が3日・7日になると開いていました）'] },
   { v: 'v199', d: '2026/12/12', items: ['💜 Beauty の機能を、ユニオンごとに使えるようにしました（Beauty を使う・INVITATION と相談を全員に・登録したらすぐカード。オーナーが「⚙ 設定」で決めます）'] },
   { v: 'v198', d: '2026/12/11', items: ['💜 相談を出す会員番号をオーナーが足したら、お客さんがアプリを開き直すとすぐ出るようにしました', '🐛 ダークモードの相談で、スタッフの返事の吹き出しが白地に白い文字で読めなかったのを直しました'] },
@@ -16998,7 +17001,8 @@ function ckApplyRegister(id, a, o, method){
 function ckBeautyCardNos(cb, myNo, un){
   var c = null;
   try{ c = JSON.parse(localStorage.getItem('bci_bty_nos') || 'null'); }catch(e){}
-  var withMe = function(nos, uc){ var a = (nos || []).slice(); if(myNo && un && uc && uc[un] && uc[un].inv === 'all') a.push(String(myNo)); return a; };
+  // 💜 v201: ユニオンの「試す人」（un.{ユニオン}.nos。ユニオン管理者・リーダーが決める）に入っている時も出す
+  var withMe = function(nos, uc){ var a = (nos || []).slice(), u = (myNo && un && uc && uc[un]) || null; if(u && (u.inv === 'all' || (u.nos || []).map(function(x){ return String(x).toUpperCase(); }).indexOf(String(myNo).toUpperCase()) >= 0)) a.push(String(myNo)); return a; };
   // 💜 v189: 自分の番号が入っている時は6時間覚える。入っていない時は10分で読み直す（オーナーが足したら、開き直すとすぐ出るように）
   var mine = c && myNo && withMe(c.nos, c.un).map(function(x){ return String(x).toUpperCase(); }).indexOf(String(myNo).toUpperCase()) >= 0;
   if(c && c.at && Date.now() - c.at < (mine || !myNo ? 6 * 3600e3 : 10 * 60e3)){ cb(withMe(c.nos, c.un)); return; }
@@ -18298,18 +18302,20 @@ var gCsCfg = null;
 function ckCsUi(c){
   if(window.__ckCsUi === true) return true;
   var g = gCsCfg; if(!g) return false;
-  c = c || (gUa && gUa.c) || {};
-  // 💜 v199: ユニオンで「相談を全員に」（un.{ユニオン}.cs === 'all'）。前の csOpen は REVE の全員の意味
-  var u = (g.un || {})[c.union || ''] || {};
-  return u.cs === 'all' || (g.open === true && c.union === 'REVE') || (g.nos || []).map(function(x){ return String(x).toUpperCase(); }).indexOf(String(c.no || '').toUpperCase()) >= 0;
+  return ckCsHit(g, c || (gUa && gUa.c) || {});
+}
+// 💜 v199: ユニオンで「相談を全員に」（un.{ユニオン}.cs === 'all'）。前の csOpen は REVE の全員の意味
+// 💜 v201: ユニオンの「相談を試すお客さん」（un.{ユニオン}.csNos。ユニオン管理者・リーダーが決める）も
+function ckCsHit(g, c){
+  var u = (g.un || {})[c.union || ''] || {}, no = String(c.no || '').toUpperCase(), has = function(a){ return (a || []).map(function(x){ return String(x).toUpperCase(); }).indexOf(no) >= 0; };
+  return u.cs === 'all' || (g.open === true && c.union === 'REVE') || (!!no && (has(g.nos) || has(u.csNos)));
 }
 // 💜 v198: お客さんのアプリでは、相談がもう出ている人は30分覚える。まだ出ていない人は1分で読み直す（オーナーが番号を足したら、開き直すとすぐ出るように）
 function ckCsCfgLoad(c){
   try{
     var o = JSON.parse(localStorage.getItem('bci_cs_cfg') || 'null');
     if(o && o.g){
-      var no = c && c.no ? String(c.no).toUpperCase() : '';
-      var on = !c || ((o.g.un || {})[c.union || ''] || {}).cs === 'all' || (o.g.open === true && c.union === 'REVE') || (o.g.nos || []).map(function(x){ return String(x).toUpperCase(); }).indexOf(no) >= 0;
+      var on = !c || ckCsHit(o.g, c);
       if(Date.now() - o.at < (on ? 30 * 60000 : 60000)){ gCsCfg = o.g; return Promise.resolve(gCsCfg); }
     }
   }catch(e){}
@@ -18792,13 +18798,17 @@ function btDrOpen(th){
 function btJnDraw(){
   var box = $('btJn'), me = gBt;
   if(!box || !me) return;
-  if(!isOwner()){ box.classList.add('hide'); box.innerHTML = ''; return; }
+  if(!(isOwner() || isCoreAdmin(me.un) || isLeader(me.un))){ box.classList.add('hide'); box.innerHTML = ''; return; }   // 💜 v201: ユニオン管理者・リーダーも、自分のユニオンの分を
   box.classList.remove('hide');
   var u = ckBun(me.un), yn = function(v){ return v ? '<b>オン</b>' : 'オフ'; };
-  box.innerHTML = '<h3>💜 ユニオンごとの Beauty' + hq('ユニオンごとに、Beauty を使うか・INVITATION と相談を全員に出すか・登録したらすぐカードを使えるかを決めます（オーナーだけ）。確認メンバー・試す会員番号の人は、オフのユニオンでも先に試せます。') + '</h3>'
-    + '<p class="bt-note">' + esc(me.un) + '：Beauty を使う ' + yn(u.on === true) + ' ・ INVITATION を全員に ' + yn(u.inv === 'all') + ' ・ 相談を全員に ' + yn(u.cs === 'all') + ' ・ すぐカード ' + yn(u.instant === true) + '</p>'
-    + '<div class="btns" style="justify-content:flex-start;margin:6px 0 0;"><button type="button" id="btBunGo">ユニオンごとに決める</button></div>';
-  $('btBunGo').onclick = ckBunModal;
+  var nI = (u.nos || []).length, nC = (u.csNos || []).length;
+  box.innerHTML = '<h3>💜 ' + esc(me.un) + ' の Beauty の設定' + hq('Beauty を使うか・INVITATION と相談を全員に出すか・登録したらすぐカードを使えるか、と、先に試す人を決めます。決められるのは、このユニオンのユニオン管理者・リーダーとオーナーです。') + '</h3>'
+    + '<p class="bt-note">Beauty を使う ' + yn(u.on === true) + ' ・ INVITATION を全員に ' + yn(u.inv === 'all') + ' ・ 相談を全員に ' + yn(u.cs === 'all') + ' ・ すぐカード ' + yn(u.instant === true)
+    + '<br>INVITATION を試すメンバー：' + nI + '人 ・ 相談を試すお客さん：' + nC + '人</p>'
+    + '<div class="btns" style="justify-content:flex-start;margin:6px 0 0;"><button type="button" id="btBunOne">設定を変える</button>'
+    + (isOwner() ? '<button type="button" id="btBunGo">全部のユニオン（オーナー）</button>' : '') + '</div>';
+  $('btBunOne').onclick = function(){ ckBunOneModal(me.un); };
+  if($('btBunGo')) $('btBunGo').onclick = ckBunModal;
 }
 // 💜 v199: ユニオンごとの Beauty（オーナーだけ）。全部のユニオンを1つの表で
 var BUN_COLS = [['on', 'Beauty を使う', 'そのユニオンの DAY HOST・管理者・リーダーが Beauty を使える'], ['inv', 'INVITATION を全員に', 'ビジネスメンバー全員の会員証に紹介者のQR'], ['cs', '相談を全員に', 'お客さん全員のアプリに「相談」'], ['instant', 'すぐカード', '登録したら、受付なしでカードを使える']];
@@ -18822,6 +18832,78 @@ function ckBunModal(){
         gBeautyUn = U; try{ localStorage.removeItem('bci_cs_cfg'); localStorage.removeItem('bci_bty_nos'); }catch(e){}
         closeModal(); toast('保存しました。お客さん・メンバーがアプリを開き直すと変わります'); ckBtApply(); if(gBt) btDraw();
       }).catch(function(e){ $('bunGo').disabled = false; toast(permMsg(e, '保存できませんでした。ルールの反映を確かめてください')); });
+    };
+  }).catch(function(e){ toast(permMsg(e, '読めませんでした')); });
+}
+// 💜 v201: 1つのユニオンの Beauty の設定（ユニオン管理者・リーダー・オーナー）。4つのスイッチと、先に試す人
+//   nos＝INVITATION を出すメンバーの会員番号、csNos＝相談を出すお客さんの会員番号（どちらも un.{ユニオン} の中）
+function ckBunNos(v, max){ return String(v || '').split(/[\s,、，]+/).map(function(x){ return x.trim().toUpperCase(); }).filter(function(x, i, a){ return x && a.indexOf(x) === i; }).slice(0, max); }
+function ckBunOneModal(un){
+  if(!(isOwner() || isCoreAdmin(un) || isLeader(un))) return;
+  db.collection('checkinConfig').doc('beauty').get().then(function(sn){
+    var d = sn.exists ? (sn.data() || {}) : {}, U = JSON.parse(JSON.stringify(d.un || {})), u = U[un] || {};
+    if(un === 'REVE' && d.csOpen === true && !u.cs) u.cs = 'all';
+    if(typeof u.instant !== 'boolean') u.instant = d.instant === true;
+    var cb = function(k, t, sub){ return '<label class="bun1-c"><input type="checkbox" id="bun1_' + k + '"' + (ckBunVal(u, k) ? ' checked' : '') + '> <span><b>' + esc(t) + '</b><br><small>' + esc(sub) + '</small></span></label>'; };
+    modal('<h2>💜 ' + esc(un) + ' の Beauty の設定</h2>'
+      + '<p class="bt-note">チェックを入れて「保存」。オフの間も、下の「試す人」に入れた人は先に使えます。</p>'
+      + cb('on', 'Beauty を使う', 'このユニオンの DAY HOST・ユニオン管理者・リーダーが、Beauty スタッフを使える')
+      + cb('inv', 'INVITATION を全員に', 'ビジネスメンバー全員の会員証に、お客さんを招待するQR')
+      + cb('cs', '相談を全員に', 'お客さん全員のアプリに「相談」')
+      + cb('instant', 'すぐカード', 'お客さんが登録したら、受付なしでカードを使える')
+      + '<h3 style="margin-top:14px;">INVITATION を試すメンバー</h3><p class="bt-note">「INVITATION を全員に」がオフの間は、ここの会員番号の人にだけ出ます（例：GR0012）。</p>'
+      + '<textarea id="bun1Nos" rows="2" placeholder="会員番号を、で区切って">' + esc((u.nos || []).join(', ')) + '</textarea>'
+      + '<div class="btns" style="justify-content:flex-start;margin:4px 0 0;"><button type="button" id="bun1MemGo">名簿から選ぶ</button></div><div id="bun1Mem"></div>'
+      + '<h3 style="margin-top:14px;">相談を試すお客さん</h3><p class="bt-note">「相談を全員に」がオフの間は、ここのお客さんにだけ「相談」が出ます。</p>'
+      + '<textarea id="bun1Cs" rows="2" placeholder="お客さんの会員番号を、で区切って">' + esc((u.csNos || []).join(', ')) + '</textarea>'
+      + '<div class="btns" style="justify-content:flex-start;margin:4px 0 0;"><button type="button" id="bun1UsrGo">お客さんから選ぶ</button></div><div id="bun1Usr"></div>'
+      + '<div class="btns"><button id="bun1X">キャンセル</button><button class="primary" id="bun1Go">保存</button></div>', true);
+    // 名簿・お客さんの一覧から選ぶ（チェックで番号を足す・外す）
+    var picker = function(btn, boxId, taId, load){
+      $(btn).onclick = function(){
+        $(btn).disabled = true;
+        load().then(function(rows){
+          var box = $(boxId);
+          box.innerHTML = '<input type="text" id="' + boxId + 'Q" placeholder="名前で絞る" style="width:100%;margin-top:6px;"><div class="bun1-l" id="' + boxId + 'L"></div>';
+          var paint = function(){
+            var q = $(boxId + 'Q').value.replace(/[\s　]/g, ''), cur = ckBunNos($(taId).value, 300);
+            var hit = rows.filter(function(r){ return !q || r.name.replace(/[\s　]/g, '').indexOf(q) >= 0; }).slice(0, 60);
+            $(boxId + 'L').innerHTML = hit.length ? hit.map(function(r, i){ return '<label><input type="checkbox" data-no="' + esc(r.no) + '"' + (cur.indexOf(r.no) >= 0 ? ' checked' : '') + '> ' + esc(r.name) + ' <span class="pill n mono">' + esc(r.no) + '</span></label>'; }).join('') : '<p class="bt-note">いません。</p>';
+            Array.prototype.forEach.call($(boxId + 'L').querySelectorAll('[data-no]'), function(x){ x.onchange = function(){
+              var no = x.getAttribute('data-no'), a = ckBunNos($(taId).value, 300).filter(function(y){ return y !== no; });
+              if(x.checked) a.push(no);
+              $(taId).value = a.join(', ');
+            }; });
+          };
+          $(boxId + 'Q').oninput = paint; paint();
+        }).catch(function(e){ $(btn).disabled = false; toast(permMsg(e, '読めませんでした。番号を手で入れてください')); });
+      };
+    };
+    picker('bun1MemGo', 'bun1Mem', 'bun1Nos', function(){
+      return db.collection('checkinMembers').where('union', '==', un).get().then(function(qs){
+        var a = []; qs.forEach(function(x){ var m = x.data() || {}; if(m.active !== false && !m.trainee) a.push({ no: String(m.no || x.id).toUpperCase(), name: m.name || '' }); });
+        return a.sort(function(p, q){ return p.no < q.no ? -1 : 1; });
+      });
+    });
+    picker('bun1UsrGo', 'bun1Usr', 'bun1Cs', function(){
+      return db.collection('checkinUsers').where('union', '==', un).get().then(function(qs){
+        var a = []; qs.forEach(function(x){ var m = x.data() || {}; if(m.active !== false) a.push({ no: String(x.id).toUpperCase(), name: m.name || '' }); });
+        return a.sort(function(p, q){ return p.name < q.name ? -1 : 1; });
+      });
+    });
+    $('bun1X').onclick = closeModal;
+    $('bun1Go').onclick = function(){
+      var nu = {};
+      BUN_COLS.forEach(function(c){ var on = $('bun1_' + c[0]).checked; nu[c[0]] = c[0] === 'inv' || c[0] === 'cs' ? (on ? 'all' : 'test') : on; });
+      nu.nos = ckBunNos($('bun1Nos').value, 300); nu.csNos = ckBunNos($('bun1Cs').value, 100);
+      U[un] = nu;
+      $('bun1Go').disabled = true;
+      // オーナー以外は「自分のユニオンの分だけ」をルールで確かめる（eu＝変えたユニオン）
+      db.collection('checkinConfig').doc('beauty').update({ un: U, eu: un, by: gUser.uid, at: FV.serverTimestamp() }).then(function(){
+        gBeautyUn = U; if(gCsCfg) gCsCfg.un = U;
+        try{ localStorage.removeItem('bci_cs_cfg'); localStorage.removeItem('bci_bty_nos'); }catch(e){}
+        closeModal(); toast('保存しました。メンバー・お客さんがアプリを開き直すと変わります'); ckBtApply(); if(gBt) btDraw();
+      }).catch(function(e){ $('bun1Go').disabled = false; toast(permMsg(e, '保存できませんでした。ルールの反映をオーナーに確かめてください')); });
     };
   }).catch(function(e){ toast(permMsg(e, '読めませんでした')); });
 }
