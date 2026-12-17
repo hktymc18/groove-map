@@ -18,7 +18,9 @@ T.run(async () => {
   c('先に見られる人：最初からオンで線が出る', grid().classList.contains('ruled'));
   c('線の数＝予定の段の数（スマホ 8）', grid().style.getPropertyValue('--rn') === '8' && $$('#evCalGrid .ev-cell')[10].querySelectorAll('.ev-cell-bars > .ev-slot').length <= 8);
   const css = [...w.document.querySelectorAll('style')].map((s) => s.textContent).join('\n') + w.document.documentElement.innerHTML;
-  c('線は段の高さ（マス ÷ 段の数）ごとの薄い線', /\.ev-cal-grid\.ruled \.ev-cell-bars\{background-image:linear-gradient\(to bottom,transparent calc\(100% - 1px\)/.test(css) && /background-size:100% calc\(100% \/ var\(--rn,8\)\)/.test(css));
+  c('線は段の高さ（マス ÷ 段の数）ごとの薄い線', /\.ev-cal-grid\.ruled \.ev-cell-bars::before\{[^}]*background-image:linear-gradient\(to bottom,transparent calc\(100% - 1px\)/.test(css));
+  c('v953：一番下の段の線は引かない（線を引く所は、上から 段の数−1 段分・1段の高さはそのまま）', /height:calc\(100% \* \(var\(--rn,8\) - 1\) \/ var\(--rn,8\)\)/.test(css) && /background-size:100% calc\(100% \/ \(var\(--rn,8\) - 1\)\)/.test(css));
+  c('v953：線は予定の帯の下（帯が隠れない）', /\.ev-cal-grid\.ruled \.ev-cell-bars\{position:relative;z-index:0\}/.test(css) && /::before\{[^}]*z-index:-1/.test(css));
   w.openCalSettings(); await sleep(30);
   c('設定に「手帳の線」とテスト中の印', /手帳の線/.test($('#calSetOv').textContent) && /テスト中/.test($('#calSetOv').textContent));
   w.setCalRule(false); await sleep(30);
