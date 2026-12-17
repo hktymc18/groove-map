@@ -81,7 +81,7 @@ const join = { ['ckJoin/' + RK]: { kind: 'ref', union: 'ANTARES', refNo: 'P004',
     await ev(`document.getElementById('ueCancel').click()`);
     await ev(`document.querySelector('nav button[data-pane="pBeauty"]').click()`); await wt(900);
     const jt = await ev(`document.getElementById('btJn').innerText`);
-    c('オーナー：「💜 ユニオンごとの Beauty」（いまはすぐカードがオフ）', /ユニオンごとの Beauty/.test(jt) && /すぐカード オフ/.test(jt), jt);
+    c('オーナー：「💜 ユニオンごとの Beauty」（いまはすぐカードがオフ）', /の Beauty の設定/.test(jt) && /全部のユニオン/.test(jt) && /すぐカード オフ/.test(jt), jt);
     await ev(`document.getElementById('btBunGo').click()`); await wt(600);
     const ix = await ev(`[].map.call(document.querySelectorAll('.bun-n'), function(t){ return t.textContent; }).indexOf('GRANT')`);
     await ev(`document.getElementById('bun_${ix}_instant').click()`);
