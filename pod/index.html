@@ -86,7 +86,10 @@ label.l{font-size:13px;color:var(--sub)}
 #seekwrap{position:relative;flex:1;height:28px;display:flex;align-items:center}
 #seek{width:100%;margin:0;accent-color:var(--acc)}
 #farmark{position:absolute;top:50%;height:4px;margin-top:-2px;left:0;background:rgba(56,189,248,.25);border-radius:2px;pointer-events:none}
-#player .note{font-size:11px;color:var(--warn);margin-top:4px}
+#player .sub{display:flex;align-items:center;gap:8px;margin-top:4px}
+#player .note{font-size:11px;color:var(--warn);flex:1;min-width:0}
+#pl-auto{font-size:11px;font-weight:800;padding:4px 10px;border-radius:999px;background:var(--card2);color:var(--sub);flex-shrink:0}
+#pl-auto.on{color:var(--acc)}
 .rates{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .rates button{background:var(--card2);border-radius:999px;padding:5px 10px;font-size:12px;font-weight:700}
 .rates button.on{background:var(--acc);color:#04263a}
@@ -124,13 +127,13 @@ pre.log{white-space:pre-wrap;font-size:12px;background:var(--card2);border-radiu
     <button class="ctl" id="pl-rate" data-act="rate" aria-label="速さ">1x</button>
   </div>
   <div class="rates" id="pl-rates" hidden></div>
-  <div class="note" id="pl-note"></div>
+  <div class="sub"><div class="note" id="pl-note"></div><button id="pl-auto" data-act="auto" aria-label="連続再生">連続再生 ON</button></div>
 </div></div>
 <div id="toast" hidden></div>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-storage-compat.js"></script>
-<script src="pod.js?v=4"></script>
+<script src="pod.js?v=5"></script>
 </body>
 </html>

@@ -11,7 +11,7 @@
  *   回ごとの問題づくり・問題CSV（任意）・公開・聞ける人・記録
  */
 'use strict';
-const APP_VER = 'pod v4';
+const APP_VER = 'pod v5';
 const OWNERS = ['j2DPDAccCygHmR9i5K3bTvHnH0V2', 'E4WT7EHai5c6WANUgASz42Euu1y1'];
 const HEARD_RATIO = 0.9;      // 9割聞いたら聞き終わり
 const SAVE_EVERY = 60000;     // 再生中、記録を書く間隔（ミリ秒）
@@ -316,10 +316,32 @@ async function playEp(eid, from) {
       if (au.readyState >= 1) seek(); else au.addEventListener('loadedmetadata', seek, { once: true });
     }
     await au.play();
+    prefetchNext(ep);
   } catch (e) { console.warn('play', e); toast('再生できませんでした（' + ((e && (e.code || e.name)) || '不明') + '）。'); }
   setMediaSession(ep);
   updatePlayer();
   render();
+}
+// 連続再生：聞き終わったら、一覧の順（シリーズの順→回の順）で次の公開中の回へ。既定は ON（端末ごとに覚える）
+const autoOn = () => recall('pod-auto') !== '0';
+function nextInList(ep) {
+  const L = [];
+  st.series.forEach((s) => epsOf(s.id).forEach((e) => { if (hasAudio(e) && e.pub !== false) L.push(e); }));
+  const i = L.findIndex((e) => e.id === ep.id);
+  return i >= 0 ? L[i + 1] || null : null;
+}
+// 画面を消している間に次へ移れるよう、次の回の音声の URL を先に取っておく（取りに行く間に止められないように）
+function prefetchNext(ep) {
+  const nx = autoOn() && nextInList(ep);
+  if (nx && !urlCache[nx.path]) storage.ref(nx.path).getDownloadURL().then((u) => { urlCache[nx.path] = u; }).catch(() => {});
+}
+function playNextAuto() {
+  if (!cur || !autoOn()) return false;
+  const nx = nextInList(epById(cur.eid));
+  if (!nx) return false;
+  toast('次の回：' + nx.title);
+  playEp(nx.id);
+  return true;
 }
 function flush() {
   if (!cur) return;
@@ -374,7 +396,7 @@ au.addEventListener('timeupdate', () => {
 });
 au.addEventListener('play', () => { if (cur) cur.wall = performance.now(); updatePlayer(); refreshPlayButtons(); });
 au.addEventListener('pause', () => { flush(); updatePlayer(); refreshPlayButtons(); });
-au.addEventListener('ended', () => { if (cur) { const d = epDur(); if (d) cur.far = Math.max(cur.far, d); } checkHeard(); flush(); updatePlayer(); render(); });
+au.addEventListener('ended', () => { if (cur) { const d = epDur(); if (d) cur.far = Math.max(cur.far, d); } checkHeard(); flush(); if (playNextAuto()) return; updatePlayer(); render(); });
 au.addEventListener('loadedmetadata', updatePlayer);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
 window.addEventListener('pagehide', flush);
@@ -390,6 +412,8 @@ function updatePlayer() {
   $('pl-time').textContent = fmt(au.currentTime) + ' / ' + fmt(d);
   $('pl-rate').textContent = (au.playbackRate || 1) + 'x';
   $('pl-rate').disabled = !cur.heard;
+  $('pl-auto').textContent = '連続再生 ' + (autoOn() ? 'ON' : 'OFF');
+  $('pl-auto').classList.toggle('on', autoOn());
   $('pl-note').textContent = cur.heard ? '' : '1回目：早送り・速さの変更はできません（' + Math.round(HEARD_RATIO * 100) + '%で聞き終わり）';
 }
 function setMediaSession(ep) {
@@ -918,6 +942,7 @@ document.addEventListener('click', async (ev) => {
   if (act === 'toggle') { if (!cur) return; if (au.paused) au.play().catch(() => {}); else au.pause(); return; }
   if (act === 'back') { au.currentTime = Math.max(0, au.currentTime - 15); return; }
   if (act === 'rate') { toggleRates(); return; }
+  if (act === 'auto') { remember('pod-auto', autoOn() ? '0' : '1'); updatePlayer(); toast(autoOn() ? '連続再生：聞き終わったら次の回へ進みます' : '連続再生をやめました'); if (autoOn() && cur) prefetchNext(epById(cur.eid)); return; }
   if (act === 'setrate') { const r = Number(b.dataset.r); au.playbackRate = r; au.defaultPlaybackRate = r; remember('pod-rate', String(r)); toggleRates(false); updatePlayer(); return; }
   if (act === 'test') { startTest(id); return; }
   if (act === 'pick') { st.test.pick[Number(b.dataset.q)] = Number(b.dataset.c); const y = window.scrollY; viewTest(st.test.eid); window.scrollTo(0, y); return; }

@@ -256,11 +256,18 @@ async function signUp(email) {
   c('次は第2回をすすめる', /架空の回2/.test(await pg.textContent('.resume')));
   await shot(pg, '32_home_after1');
 
-  // 第2回（問題あり）
-  await pg.click('.resume .pbtn');
-  await pg.waitForFunction(() => /架空の回2/.test(document.getElementById('pl-ttl').textContent) && document.getElementById('au').currentTime > 1, null, { timeout: 15000 });
+  // 第2回（問題あり）：連続再生（既定は ON）で、第1回が終わると自動で始まる
+  c('連続再生のボタンは最初 ON', /連続再生 ON/.test(await pg.textContent('#pl-auto')));
+  await pg.waitForFunction(() => /架空の回2/.test(document.getElementById('pl-ttl').textContent) && !document.getElementById('au').paused && document.getElementById('au').currentTime > 1, null, { timeout: 20000 }).catch(() => {});
+  c('連続再生：第1回が終わると第2回が自動で始まる', await pg.evaluate(() => /架空の回2/.test(document.getElementById('pl-ttl').textContent) && !document.getElementById('au').paused));
+  await shot(pg, '36_autonext');
+  await pg.$eval('#pl-auto', (b) => b.click());   // 画面の下はエミュレータの注意書きが重なるので、直接押す
+  c('連続再生を OFF にできる（端末に覚える）', /連続再生 OFF/.test(await pg.textContent('#pl-auto')) && await pg.evaluate(() => localStorage.getItem('pod-auto') === '0'));
   await pg.waitForFunction(() => /確認テストを受けられます/.test(document.getElementById('toast').textContent), null, { timeout: 40000 });
   c('問題のある回：9割聞くと「確認テストを受けられます」', true);
+  await pg.waitForFunction(() => document.getElementById('au').ended, null, { timeout: 15000 }).catch(() => {});
+  await sleep(1500);
+  c('連続再生 OFF：終わっても次の回へ進まない', await pg.evaluate(() => /架空の回2/.test(document.getElementById('pl-ttl').textContent) && document.getElementById('au').paused));
   await pg.click('.ep:has-text("架空の回2")');
   const answer = async (wrongQ) => {
     await pg.click('[data-act=test]');
