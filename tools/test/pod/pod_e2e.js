@@ -194,6 +194,17 @@ async function signUp(email) {
   // 聞ける人
   await pg.click('[data-act=go][data-h="#/admin/people"]');
   await pg.waitForSelector('#pq');
+  // 探す欄で日本語の変換ができる（変換中に欄が作り直されない・確定したら絞り込む）
+  await pg.evaluate(() => { window.__pq = document.getElementById('pq'); });
+  await pg.focus('#pq');
+  const cdp = await pg.context().newCDPSession(pg);
+  await cdp.send('Input.imeSetComposition', { text: 'きく', selectionStart: 2, selectionEnd: 2 });
+  await sleep(300);
+  c('探す欄：変換中に欄が作り直されない', await pg.evaluate(() => document.getElementById('pq') === window.__pq && document.activeElement === window.__pq));
+  await cdp.send('Input.insertText', { text: '聞く' });
+  await pg.waitForFunction(() => document.querySelectorAll('#plist tr').length === 2, null, { timeout: 5000 }).catch(() => {});
+  c('探す欄：確定した「聞く」で絞り込める', await pg.evaluate(() => document.getElementById('pq').value === '聞く' && document.querySelectorAll('#plist tr').length === 2 && /架空 聞く人/.test(document.getElementById('plist').textContent)));
+  await shot(pg, '17_admin_people');
   await (await pg.$('tr:has-text("架空 聞く人") [data-act=acc]')).click();
   await pg.waitForFunction(() => /聞ける人：3人/.test(document.getElementById('adm').textContent), null, { timeout: 8000 });
   c('運ぶ人が「聞く人」を聞ける人にできる', !!(await adminGet(env, 'podAccess/' + U.me)));
