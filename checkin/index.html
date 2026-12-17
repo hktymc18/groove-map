@@ -3488,10 +3488,11 @@ if(gByMode) document.documentElement.classList.add('bym');   // 💜 v195: Beaut
    checkin/index.html を変更したら APP_VER を上げ、CHANGELOG の先頭に
    ユーザー向けの変更点を追記する（CLAUDE.md の規約参照）。
    未読の更新があると📣の横に赤丸が付き、開くと既読になる */
-var APP_VER = 'v201';
+var APP_VER = 'v202';
 // 🙈 お知らせ（更新履歴）の表示を一時停止中（ネタバレ防止・オーナーの指示）。再開するときは false に
 var CHANGELOG_OFF = true;
 var CHANGELOG = [
+  { v: 'v202', d: '2026/12/17', items: ['💜 相談を受けるスタッフの得意分野を、自由に入れて足せるようにしました（例: 毛穴ケア。15文字まで・8つまで）'] },
   { v: 'v201', d: '2026/12/17', items: ['💜 ユニオン管理者・リーダーも、自分のユニオンの Beauty の設定（Beauty を使う・INVITATION と相談を全員に・すぐカード）を変えられるようにしました', '💜 INVITATION を試すメンバーと、相談を試すお客さんを、ユニオンごとに名簿から選べるようにしました（Beauty の「設定」）'] },
   { v: 'v200', d: '2026/12/14', items: ['💜 お客さんのアプリの「なかま」の「ラウンジ」「バディ」を、最初から使えるようにしました（前はクエストをチェックした日が3日・7日になると開いていました）'] },
   { v: 'v199', d: '2026/12/12', items: ['💜 Beauty の機能を、ユニオンごとに使えるようにしました（Beauty を使う・INVITATION と相談を全員に・登録したらすぐカード。オーナーが「⚙ 設定」で決めます）'] },
@@ -18328,7 +18329,9 @@ function ckCsCfgLoad(c){
 }
 function ckCsTags(){ return [['skin', 'スキンケア'], ['inner', '体内ケア'], ['body', 'ボディマネジメント'], ['bust', 'バストアップ']]; }
 function ckCsOn(un){ return !!un; }
-function ckCsTagN(k){ var T = ckCsTags(); for(var i = 0; i < T.length; i++) if(T[i][0] === k) return T[i][1]; return ''; }
+function ckCsTagN(k){ var T = ckCsTags(); for(var i = 0; i < T.length; i++) if(T[i][0] === k) return T[i][1]; return k && k !== 'other' ? String(k) : ''; }   // 💜 v202: 自由に足した分野は、その言葉のまま
+// 💜 v202: スタッフの得意分野のチップ（決まった4つ＋そのユニオンのスタッフが自由に足した分野）
+function ckCsTagList(staff){ var T = ckCsTags().slice(), have = T.map(function(t){ return t[0]; }); (staff || []).forEach(function(x){ (x.tags || []).forEach(function(t){ if(have.indexOf(t) < 0){ have.push(t); T.push([t, t]); } }); }); return T; }
 var gDev = null;   // { p: Promise, auth, db, uid }
 function ckDev(){
   if(gDev) return gDev.p;
@@ -18443,7 +18446,7 @@ function ckCsPick(){
       A = A.map(function(x){ return { x: x, met: !!met[btNameKey(x.name)], rec: !!want && (x.tags || []).indexOf(want) >= 0 }; })
         .sort(function(p, q){ return (p.x.off - q.x.off) || (q.met - p.met) || (q.rec - p.rec) || ((p.x.ord || 0) - (q.x.ord || 0)); });
       modal('<h2>だれに相談する？</h2><div class="ulg-chips" id="csFlt"><button type="button" data-v=""' + (!flt ? ' class="on"' : '') + '>すべて</button>'
-        + ckCsTags().map(function(t){ return '<button type="button" data-v="' + t[0] + '"' + (flt === t[0] ? ' class="on"' : '') + '>' + t[1] + '</button>'; }).join('') + '</div>'
+        + ckCsTagList(L).map(function(t){ return '<button type="button" data-v="' + esc(t[0]) + '"' + (flt === t[0] ? ' class="on"' : '') + '>' + esc(t[1]) + '</button>'; }).join('') + '</div>'
         + '<div class="cs-wrap">' + (A.length ? A.map(function(r, i){ var x = r.x;
             return '<button type="button" class="cs-st" data-st="' + i + '"' + (x.off ? ' disabled' : '') + '><span class="cs-av">' + esc(String(x.name || '?').replace(/^見本\s*/, '').charAt(0)) + '</span><span class="cs-b">'
               + '<b>' + esc(x.name || '') + (r.met ? '<span class="cs-bdg">DAYで担当した人</span>' : r.rec ? '<span class="cs-bdg">おすすめ</span>' : '') + '</b>'
@@ -18461,7 +18464,7 @@ function ckCsPick(){
 function ckCsCompose(st){
   var c = gUa.c, tk = gUa.token, topic = (st.tags || [])[0] || 'other';
   modal('<h2>' + esc(st.name) + ' さんに相談</h2>'
-    + '<label>なんの相談？</label><div class="ulg-chips" id="csTp">' + (st.tags || []).concat(['other']).map(function(t){ return '<button type="button" data-v="' + t + '"' + (t === topic ? ' class="on"' : '') + '>' + esc(t === 'other' ? 'その他' : ckCsTagN(t)) + '</button>'; }).join('') + '</div>'
+    + '<label>なんの相談？</label><div class="ulg-chips" id="csTp">' + (st.tags || []).concat(['other']).map(function(t){ return '<button type="button" data-v="' + esc(t) + '"' + (t === topic ? ' class="on"' : '') + '>' + esc(t === 'other' ? 'その他' : ckCsTagN(t)) + '</button>'; }).join('') + '</div>'
     + '<label for="csTx" style="margin-top:10px;">相談（1000文字まで）</label><textarea id="csTx" rows="5" maxlength="1000" placeholder="例: 冬になると、夜に保湿しても朝つっぱります。順番や量を変えた方がいいですか？"></textarea>'
     + '<p class="bt-note">相談の中身は、' + esc(st.name) + ' さんと運営（オーナー）が見ます。紹介者には見えません。</p>'
     + '<div class="btns"><button id="csCx">もどる</button><button class="primary" id="csGo">送る</button></div>', true);
@@ -18665,7 +18668,7 @@ function btDmStart(){
 function btDmFirst(u){
   var me = gBt, my = (me.cs || []).filter(function(x){ return x.uid === gUser.uid; })[0] || {};
   modal('<h2>' + esc(u.name) + ' さんに送る</h2>'
-    + '<label>なんの話？</label><div class="ulg-chips" id="dmTp">' + (my.tags || []).concat(['other']).map(function(t, i){ return '<button type="button" data-v="' + t + '"' + (i === 0 ? ' class="on"' : '') + '>' + esc(t === 'other' ? 'その他' : ckCsTagN(t)) + '</button>'; }).join('') + '</div>'
+    + '<label>なんの話？</label><div class="ulg-chips" id="dmTp">' + (my.tags || []).concat(['other']).map(function(t, i){ return '<button type="button" data-v="' + esc(t) + '"' + (i === 0 ? ' class="on"' : '') + '>' + esc(t === 'other' ? 'その他' : ckCsTagN(t)) + '</button>'; }).join('') + '</div>'
     + '<label for="dmFt" style="margin-top:10px;">メッセージ（1000文字まで）</label><textarea id="dmFt" rows="4" maxlength="1000" placeholder="例: この前の DAY ではありがとうございました。その後、乾燥はどうですか？"></textarea>'
     + '<div class="btns"><button id="dmFx">もどる</button><button class="primary" id="dmFgo">送る</button></div>', true);
   var topic = (my.tags || [])[0] || 'other';
@@ -18736,7 +18739,7 @@ function btDsDraw(){
     + '<div><b class="mono">' + (d.avgFirstMin == null ? '—' : d.avgFirstMin < 60 ? d.avgFirstMin + '分' : Math.round(d.avgFirstMin / 6) / 10 + '時間') + '</b><small>最初の返事まで（平均）</small></div>'
     + '<div><b class="mono">' + (d.noReply || 0) + '</b><small>まだ返事のない相談</small></div>'
     + '<div><b class="mono">' + (d.open || 0) + ' / ' + (d.done || 0) + '</b><small>続いている / 解決済み</small></div></div>'
-    + '<p class="bt-note">分野：' + ckCsTags().concat([['other', 'その他']]).map(function(t){ return esc(t[1]) + ' ' + (tp[t[0]] || 0); }).join(' ・ ')
+    + '<p class="bt-note">分野：' + ckCsTags().concat([['other', 'その他']]).concat(Object.keys(tp).filter(function(k){ return k !== 'other' && ckCsTags().every(function(t){ return t[0] !== k; }); }).map(function(k){ return [k, k]; })).map(function(t){ return esc(t[1]) + ' ' + (tp[t[0]] || 0); }).join(' ・ ')
     + ' ／ スタッフから先に送った ' + (d.byStaff || 0) + ' ・ 止められた ' + (d.stop || 0) + (d.rep ? ' ・ <b>未対応の報告 ' + d.rep + '</b>' : '') + '</p>'
     + '<p class="bt-note">📷 相談の写真（これまで）：' + (d.imgN || 0) + '枚 ・ 約' + ((d.imgKB || 0) < 1024 ? (d.imgKB || 0) + 'KB' : Math.round((d.imgKB || 0) / 102.4) / 10 + 'MB') + '</p>';
 }
@@ -19003,15 +19006,32 @@ function btCsDraw(){
 // 足す・直す。足す時は、このユニオンの NAVIGATOR のアカウントから選ぶ
 function btCsEdit(x){
   var me = gBt, un = me.un, tags = x ? (x.tags || []).slice() : [];
+  // ほかのスタッフが足した分野も、選べるように出す
+  var extra = ckCsTagList(me.cs || []).concat(tags.map(function(t){ return [t, t]; })).map(function(t){ return t[0]; }).filter(function(k, i, a){ return a.indexOf(k) === i && ckCsTags().every(function(t){ return t[0] !== k; }); });
+  var chips = function(){ return ckCsTags().concat(extra.map(function(k){ return [k, k]; })).map(function(t){ return '<button type="button" data-v="' + esc(t[0]) + '"' + (tags.indexOf(t[0]) >= 0 ? ' class="on"' : '') + '>' + esc(t[1]) + '</button>'; }).join(''); };
   var draw = function(users){
     var sel = x ? '<p><b>' + esc(x.name) + '</b></p>'
       : (users.length ? '<label>だれ？</label><div class="cs-pick" id="csWho">' + users.map(function(u, i){ return '<label><input type="radio" name="csWho" value="' + i + '"> ' + esc(u.name) + '</label>'; }).join('') + '</div>'
         : '<p class="bt-note">足せる人がいません（このユニオンの NAVIGATOR のアカウントがある人から選びます）。</p>');
     modal('<h2>' + (x ? '💬 スタッフを直す' : '💬 相談を受けるスタッフを足す') + '</h2>' + sel
-      + '<label>得意分野（いくつでも）</label><div class="ulg-chips" id="csTags">' + ckCsTags().map(function(t){ return '<button type="button" data-v="' + t[0] + '"' + (tags.indexOf(t[0]) >= 0 ? ' class="on"' : '') + '>' + t[1] + '</button>'; }).join('') + '</div>'
+      + '<label>得意分野（いくつでも）</label><div class="ulg-chips" id="csTags">' + chips() + '</div>'
+      + '<div style="display:flex;gap:6px;margin-top:6px;"><input type="text" id="csTagNew" maxlength="15" placeholder="ほかの分野を足す（例: 毛穴ケア）" style="flex:1;min-width:0;"><button type="button" id="csTagAdd">＋ 足す</button></div>'
       + '<label for="csBio" style="margin-top:10px;">ひとこと（60文字まで・お客さんに見えます）</label><input type="text" id="csBio" maxlength="60" value="' + esc(x ? x.bio || '' : '') + '" placeholder="例: 乾燥肌のケアならおまかせください">'
       + '<div class="btns"><button id="csX">キャンセル</button><button class="primary" id="csGo">保存</button></div>', true);
     $('csTags').onclick = function(e){ var b = e.target.closest ? e.target.closest('button[data-v]') : null; if(!b) return; var v = b.getAttribute('data-v'), i = tags.indexOf(v); if(i >= 0) tags.splice(i, 1); else tags.push(v); b.classList.toggle('on', i < 0); };
+    // 💜 v202: 決まった4つにない分野を、自由に足す（15文字まで・8つまで）
+    var addTag = function(){
+      var v = $('csTagNew').value.replace(/\s+/g, ' ').trim().slice(0, 15);
+      if(!v) return;
+      var ws = CK_LG_WARN.filter(function(w){ return v.indexOf(w) >= 0; });
+      if(ws.length){ toast('効果をうたう言葉（' + ws.join('・') + '）は使えません'); return; }
+      ckCsTags().forEach(function(t){ if(t[1] === v) v = t[0]; });
+      if(tags.indexOf(v) < 0){ if(tags.length >= 8){ toast('得意分野は8つまでです'); return; } tags.push(v); }
+      if(extra.indexOf(v) < 0 && ckCsTags().every(function(t){ return t[0] !== v; })) extra.push(v);
+      $('csTags').innerHTML = chips(); $('csTagNew').value = '';
+    };
+    $('csTagAdd').onclick = addTag;
+    $('csTagNew').onkeydown = function(e){ if(e.key === 'Enter'){ e.preventDefault(); addTag(); } };
     $('csX').onclick = closeModal;
     $('csGo').onclick = function(){
       var who = x || null;
@@ -19020,7 +19040,7 @@ function btCsEdit(x){
       var bio = $('csBio').value.replace(/\s+/g, ' ').trim().slice(0, 60);
       var ws = CK_LG_WARN.filter(function(w){ return bio.indexOf(w) >= 0; });
       if(ws.length){ toast('効果をうたう言葉（' + ws.join('・') + '）は使えません'); return; }
-      var d = { name: String(who.name || '').slice(0, 40), tags: ckCsTags().map(function(t){ return t[0]; }).filter(function(k){ return tags.indexOf(k) >= 0; }), bio: bio,
+      var d = { name: String(who.name || '').slice(0, 40), tags: ckCsTags().map(function(t){ return t[0]; }).concat(extra).filter(function(k){ return tags.indexOf(k) >= 0; }).slice(0, 8), bio: bio,
         off: x ? !!x.off : false, ord: x ? (x.ord || 0) : (me.cs.length ? Math.max.apply(null, me.cs.map(function(y){ return y.ord || 0; })) + 1 : 1), by: gUser.uid, at: FV.serverTimestamp() };
       $('csGo').disabled = true;
       db.collection('ckCs').doc(un).collection('s').doc(who.uid).set(d).then(function(){

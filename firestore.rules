@@ -1299,7 +1299,8 @@ service cloud.firestore {
         && d.tk is string && d.tk.size() == 32 && exists(/databases/$(database)/documents/cards/$(d.tk))
         && get(/databases/$(database)/documents/cards/$(d.tk)).data.get('union', '_') == d.un
         && d.sUid is string && ckDmStaffOk(d.un, d.sUid)
-        && d.topic in ['skin', 'inner', 'body', 'bust', 'other'] && d.st == 'open'
+        // 💜 受付v202: 分野はスタッフが自由に足した言葉も（15文字まで）
+        && d.topic is string && d.topic.size() > 0 && d.topic.size() <= 15 && d.st == 'open'
         && d.cname is string && d.cname.size() <= 40 && d.sName is string && d.sName.size() <= 40
         && d.last is map && d.last.keys().hasOnly(['by', 't', 'at']) && d.last.t is string && d.last.t.size() <= 40
         && d.uRead is int && d.sRead is int && d.upAt is int && d.at == request.time;
@@ -1384,7 +1385,7 @@ service cloud.firestore {
     function ckCsOk(d) {
       return d.keys().hasOnly(['name', 'tags', 'bio', 'off', 'ord', 'by', 'at'])
         && d.get('name', '') is string && d.get('name', '').size() > 0 && d.get('name', '').size() <= 40
-        && d.get('tags', []) is list && d.get('tags', []).size() <= 4 && d.get('tags', []).hasOnly(['skin', 'inner', 'body', 'bust'])
+        && d.get('tags', []) is list && d.get('tags', []).size() <= 8   // 💜 受付v202: 決まった4つ＋自由に足した分野（1つ15文字まで・画面で）
         && d.get('bio', '') is string && d.get('bio', '').size() <= 60
         && d.get('off', false) is bool && d.get('ord', 0) is int
         && d.get('by', '') == request.auth.uid;

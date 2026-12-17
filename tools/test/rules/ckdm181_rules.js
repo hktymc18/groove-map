@@ -33,6 +33,8 @@ const _e = console.error; console.error = (...a) => { if (!/PERMISSION_DENIED|ev
   const start = async (dbx, id, th, m) => { const b = writeBatch(dbx); b.set(doc(dbx, 'ckDm/' + id), th); b.set(doc(dbx, 'ckDm/' + id + '/m/m1'), m); return b.commit(); };
 
   c('ひもづいた端末のお客さんは、相談を始められる', await ok(start(A1, 't1', TH('st1'), MSG('u', 'dev1'))));
+  c('（v202）自由に足した分野（15文字まで）でも始められる', await ok(start(A1, 't1b', TH('st1', { topic: '毛穴ケア' }), MSG('u', 'dev1'))));
+  c('（v202）分野は15文字まで', !(await ok(start(A1, 't1c', TH('st1', { topic: 'あ'.repeat(16) }), MSG('u', 'dev1')))));
   c('別の端末は、その会員証で相談を始められない', !(await ok(start(A2, 't2', TH('st1'), MSG('u', 'dev2')))));
   c('受付を休んでいるスタッフには相談できない', !(await ok(start(A1, 't3', TH('st3'), MSG('u', 'dev1')))));
   c('相談スタッフでない人には相談できない', !(await ok(start(A1, 't4', TH('mem1'), MSG('u', 'dev1')))));
