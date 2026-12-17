@@ -1,5 +1,5 @@
 // v512: アプリ本体（index.htmlから分離。ブラウザがコンパイル結果を保存でき、2回目以降の起動が速くなる）
-var APP_JS_VERSION = 'v953';
+var APP_JS_VERSION = 'v954';
 // index.htmlとapp.jsの版ズレ検知：アップロード途中や古いキャッシュで組み合わせが食い違ったら
 // app.jsのキャッシュを捨てて1回だけ読み直す。それでも合わなければ案内を出して起動を止める（壊れた組み合わせで保存させない）
 (function() {
@@ -5525,7 +5525,7 @@ function _evMarkIc(e) {
 
 // ── INIT ──
 function init() {
-  var DATA_VERSION = 'v953';
+  var DATA_VERSION = 'v954';
   populateUnionSelects(); // 登録フォームのユニオン選択肢を流し込む
   _unionCfgLoad(); // v838: オーナーが設定したユニオンとUPBD
   // localStorageを完全クリア（旧キャッシュ対策）
@@ -7707,6 +7707,7 @@ function gameRankPaint() {
 }
 // ── お知らせ（リリースノート）：新バージョンを出したらここに追記 ──
 var RELEASE_NOTES = [
+  { v:'v954', d:'2026-12-17', items:['（テスト中）月のカレンダーの手帳の線：5週の月は下があいていたので、段を増やして6週の月と同じ間かくにしました（スマホ10段・PC7段。4週の月はスマホ12段・PC9段）。予定は今までと同じ時間の順に入ります'] },
   { v:'v953', d:'2026-12-17', items:['（テスト中）月のカレンダーの手帳の線：一番下の線はマスの区切りと重なっていたので、引かないようにしました（段と段の間だけ）'] },
   { v:'v952', d:'2026-12-17', items:['パソコンの左メニューに「設定」を足しました。通知・カレンダー・見た目・プロフィールなどを、スマホと同じ設定のページで変えられます（左下の自分の名前を押しても開きます）'] },
   { v:'v951', d:'2026-12-16', items:['（テスト中・先に見られる人だけ）月のカレンダーの1日のマスに、手帳のような薄い線を引けるようにしました。線は予定の段と同じ数（スマホ8本・PC6本）で、5週・6週の月でも段とそろいます。カレンダー設定の「手帳の線」でオン・オフできます'] },
@@ -37604,6 +37605,8 @@ function renderCalendar() {
   var t = evTodayYmd();
   var byDate = _calByDate();
   var _slotN = (typeof isPCMode === 'function' && isPCMode()) ? 6 : 8; // v391: PCは6段にして帯の縦にゆとり
+  var _slotB = _slotN; // v954: 手帳の線の時は、5週・4週の月も段の高さを6週の月にそろえる（5週＝スマホ10段・PC7段、4週＝12段・9段）。下があかない
+  if (_hMode && _calRuleOn() && _calRangeWeeks < 6) _slotN = Math.max(_slotB, Math.round(_slotB * 6 / _calRangeWeeks));
   var html = '';
   var cur = new Date(rs.getTime());
   for (var w = 0; w < _calRangeWeeks; w++) {
@@ -37673,7 +37676,7 @@ function renderCalendar() {
           want = topFill;
         } else {
           var hh2 = parseInt(String(w2.ev.time).split(':')[0], 10) || 0;
-          if (_slotN === 6) {
+          if (_slotB === 6) { // v954: 段割りは元の段の数（PC6・スマホ8）で決めて、増やした月は下で広げる
             // v397: PCの段割り＝〜13時台 / 14〜17 / 18〜19 / 20〜21 / 22〜23 / 24時以降（夜間を細かく）
             want = hh2 <= 13 ? 0 : (hh2 <= 17 ? 1 : (hh2 <= 19 ? 2 : (hh2 <= 21 ? 3 : (hh2 <= 23 ? 4 : 5))));
           } else {
@@ -37681,6 +37684,7 @@ function renderCalendar() {
             want = hh2 <= 11 ? 0 : (hh2 <= 14 ? 1 : (hh2 <= 17 ? 2 : (hh2 <= 19 ? 3 : (hh2 <= 21 ? 4 : (hh2 <= 23 ? 5 : (hh2 <= 25 ? 6 : 7))))));
             if (want > _slotN - 1) want = _slotN - 1;
           }
+          if (_slotN !== _slotB) want = Math.min(_slotN - 1, Math.round(want * (_slotN - 1) / (_slotB - 1))); // v954: 段を増やした月は、同じ時間の順のまま広げる
         }
         var placed = -1;
         if (!w2.span && w2.ev.time) {
