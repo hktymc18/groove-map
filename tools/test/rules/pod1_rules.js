@@ -1,5 +1,5 @@
 // 🎧 NAVIGATOR pod（/pod/）の firestore.rules を、エミュレータで試す（架空のデータだけ）
-//   聞ける人・運ぶ人・退会した人／前の回に合格しないと開かない／点数は正解と合っている時だけ／合格は5問全部正解の時だけ
+//   聞ける人・運ぶ人・退会した人／鍵なし（どの回も最初から記録できる）／点数は正解と合っている時だけ／合格は5問全部正解の時だけ
 const fs = require('fs'), path = require('path');
 const { initializeTestEnvironment } = require('@firebase/rules-unit-testing');
 const { doc, setDoc, getDoc, updateDoc, deleteDoc, collection, getDocs, serverTimestamp } = require('firebase/firestore');
@@ -18,8 +18,13 @@ const OWNER = 'j2DPDAccCygHmR9i5K3bTvHnH0V2';
     for (const u of ['me', 'off', 'roster']) await setDoc(doc(d, 'podAccess/' + u), { name: '見本', mgr: false });
     await setDoc(doc(d, 'podAccess/mgr'), { name: '見本 運ぶ人', mgr: true });
     await setDoc(doc(d, 'podSeries/s1'), { title: '架空シリーズ', order: 1 });
-    await setDoc(doc(d, 'podEps/s1-001'), { sid: 's1', no: 1, title: '第1回', prev: '', qs: [] });
-    await setDoc(doc(d, 'podEps/s1-002'), { sid: 's1', no: 2, title: '第2回', prev: 's1-001', qs: [] });
+    await setDoc(doc(d, 'podEps/s1-001'), { sid: 's1', no: 1, title: '第1回', prev: '', qs: [], qn: 5 });
+    await setDoc(doc(d, 'podEps/s1-002'), { sid: 's1', no: 2, title: '第2回', prev: 's1-001', qs: [], qn: 5 });
+    // 問題の無い回（音声だけ）
+    await setDoc(doc(d, 'podEps/ea'), { sid: 's2', no: 1, title: '音声だけ1', prev: '', qs: [], qn: 0 });
+    await setDoc(doc(d, 'podEps/eb'), { sid: 's2', no: 2, title: '音声だけ2', prev: 'ea', qs: [], qn: 0 });
+    await setDoc(doc(d, 'podAccess/me2'), { name: '見本', mgr: false });
+    await setDoc(doc(d, 'users/me2'), { name: '見本 me2', status: 'active' });
     await setDoc(doc(d, 'podKeys/s1-001'), { a: [0, 1, 2, 0, 1] });
     await setDoc(doc(d, 'podKeys/s1-002'), { a: [2, 2, 2, 2, 2] });
   });
@@ -50,7 +55,7 @@ const OWNER = 'j2DPDAccCygHmR9i5K3bTvHnH0V2';
   // 記録
   const P1 = doc(ME, 'podProg/me_s1-001'), P2 = doc(ME, 'podProg/me_s1-002');
   const base = (eid, x) => Object.assign({ uid: 'me', eid, sid: 's1', pos: 10, far: 10, dur: 360, at: T() }, x || {});
-  c('第2回は前の回に合格するまで記録できない', !(await ok(setDoc(P2, base('s1-002')))));
+  c('鍵なし：第2回も最初から記録できる（前の回の合格は要らない）', await ok(setDoc(P2, base('s1-002'))));
   c('他人の名前で記録できない', !(await ok(setDoc(doc(ME, 'podProg/mgr_s1-001'), Object.assign(base('s1-001'), { uid: 'mgr' })))));
   c('第1回は最初から記録できる', await ok(setDoc(P1, base('s1-001'))));
   c('聞き終わる前はテストの点を書けない', !(await ok(updateDoc(P1, { ans: [0, 1, 2, 0, 1], score: 5, tries: 1, at: T() }))));
@@ -64,13 +69,18 @@ const OWNER = 'j2DPDAccCygHmR9i5K3bTvHnH0V2';
   c('全部正解なら合格を付けられる', await ok(updateDoc(P1, { ans: [0, 1, 2, 0, 1], score: 5, tries: 2, passedAt: T(), at: T() })));
   c('合格は消せない', !(await ok(updateDoc(P1, { passedAt: null, at: T() }))));
   c('合格の後も聞き直しの位置は書ける', await ok(updateDoc(P1, { pos: 20, at: T() })));
-  c('前の回に合格したら第2回が開く', await ok(setDoc(P2, base('s1-002'))));
   c('記録は消せない', !(await ok(deleteDoc(P1))));
   c('自分の記録は読める', await ok(getDoc(P1)));
   c('他人の記録は読めない', !(await ok(getDoc(doc(F('none'), 'podProg/me_s1-001')))));
   c('運ぶ人は記録を読める（リーダー用の画面のため）', await ok(getDoc(doc(MGR, 'podProg/me_s1-001'))));
   const r = await getDoc(doc(MGR, 'podProg/me_s1-001')).catch(() => null);
   c('記録に、合格・回数・点数が残る', r && r.data().passedAt && r.data().tries === 2 && r.data().score === 5 && r.data().heardAt);
+  // 問題の無い回
+  const A = doc(ME, 'podProg/me_ea'), B = doc(ME, 'podProg/me_eb');
+  const b2 = (eid, x) => Object.assign({ uid: 'me', eid, sid: 's2', pos: 10, far: 10, dur: 360, at: T() }, x || {});
+  c('問題の無い回：どの回も最初から記録できる', await ok(setDoc(B, b2('eb'))) && await ok(setDoc(A, b2('ea'))));
+  c('問題の無い回：聞き終わりを付けられる', await ok(updateDoc(A, { heardAt: T(), far: 330, at: T() })));
+  c('問題の無い回ではテストの点を書けない（正解が無い）', !(await ok(updateDoc(A, { ans: [0, 0, 0, 0, 0], score: 0, tries: 1, at: T() }))));
   // 退会したら記録も書けない
   c('退会（無効）の人は記録を書けない', !(await ok(setDoc(doc(OFF, 'podProg/off_s1-001'), Object.assign(base('s1-001'), { uid: 'off' })))));
   await env.cleanup();

@@ -26,7 +26,7 @@ if ! gcloud storage buckets describe gs://$BUCKET --format='value(name)' >/dev/n
   echo ""
   echo "⚠️ Storage がまだ使える状態になっていません。"
   echo "   Firebase コンソール（https://console.firebase.google.com/project/$PROJECT/storage）で"
-  echo "   「始める」を押し、場所は asia-northeast1（東京）を選んでから、もう一度このスクリプトを実行してください。"
+  echo "   「始める」を押し、場所は us-central1（アメリカ。無料枠がある）を選んでから、もう一度このスクリプトを実行してください。"
   echo "   （ルールを聞かれたら「本番環境モード」でOK。あとで Claude のデプロイが storage.rules で上書きします）"
   exit 1
 fi
