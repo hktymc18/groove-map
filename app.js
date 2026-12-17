@@ -1,5 +1,5 @@
 // v512: アプリ本体（index.htmlから分離。ブラウザがコンパイル結果を保存でき、2回目以降の起動が速くなる）
-var APP_JS_VERSION = 'v951';
+var APP_JS_VERSION = 'v952';
 // index.htmlとapp.jsの版ズレ検知：アップロード途中や古いキャッシュで組み合わせが食い違ったら
 // app.jsのキャッシュを捨てて1回だけ読み直す。それでも合わなければ案内を出して起動を止める（壊れた組み合わせで保存させない）
 (function() {
@@ -5525,7 +5525,7 @@ function _evMarkIc(e) {
 
 // ── INIT ──
 function init() {
-  var DATA_VERSION = 'v951';
+  var DATA_VERSION = 'v952';
   populateUnionSelects(); // 登録フォームのユニオン選択肢を流し込む
   _unionCfgLoad(); // v838: オーナーが設定したユニオンとUPBD
   // localStorageを完全クリア（旧キャッシュ対策）
@@ -5673,6 +5673,7 @@ function updateFabVisibility() {
 
 // ── VIEW SWITCH ──
 function switchView(v) {
+  if (document.getElementById('setPg') && typeof isPCMode === 'function' && isPCMode()) setClose(); // v952: PCで設定を開いたまま、左メニューで別の画面へ
   if (v === 'members') v = 'current'; // v758: メンバー（一覧）の画面はなくした（MAPと同じ内容）
   if (v !== 'ol') { document.body.classList.remove('olh-on'); var _om9 = document.getElementById('olmPg'); if (_om9 && _om9.parentNode) _om9.parentNode.removeChild(_om9); _olmId = ''; } // v617
   if (v === 'goals' || v === 'month') v = 'plan'; // v469: GOAL/今月はPLANに統合
@@ -7706,6 +7707,7 @@ function gameRankPaint() {
 }
 // ── お知らせ（リリースノート）：新バージョンを出したらここに追記 ──
 var RELEASE_NOTES = [
+  { v:'v952', d:'2026-12-17', items:['パソコンの左メニューに「設定」を足しました。通知・カレンダー・見た目・プロフィールなどを、スマホと同じ設定のページで変えられます（左下の自分の名前を押しても開きます）'] },
   { v:'v951', d:'2026-12-16', items:['（テスト中・先に見られる人だけ）月のカレンダーの1日のマスに、手帳のような薄い線を引けるようにしました。線は予定の段と同じ数（スマホ8本・PC6本）で、5週・6週の月でも段とそろいます。カレンダー設定の「手帳の線」でオン・オフできます'] },
   { v:'v950', d:'2026-12-16', items:['🛠 細かい修正をしました'] },
   { v:'v949', d:'2026-12-14', items:['年の目標・ロードマップ ③：下の「必要なフロント」を、自分で入れられるようにしました（組織の人数に関係なく、だれでも）。空にすると自動の数に戻ります','④ フロントのペース：今月から12か月、どの月も入れられるようにしました。点線までがフロントを出す締め切りで、「合計」は締め切りまでの数。その先の月は「その先 ○人」として別に出ます'] },
@@ -23403,8 +23405,8 @@ function reapTap(i) {
 }
 // ── 設定 ──
 var _stPg = '';
-function setOpen(pg) { if (!_uxLandOrPhone()) { openProfileModal(); return; } _stPg = pg || ''; _stRender(); }
-function setClose() { var p = document.getElementById('setPg'); if (p && p.parentNode) p.parentNode.removeChild(p); _stPg = ''; }
+function setOpen(pg) { _stPg = pg || ''; _stRender(); } // v952: PCも同じ設定のページ（左メニューの「設定」から。左メニューは見えたまま）
+function setClose() { var p = document.getElementById('setPg'); if (p && p.parentNode) p.parentNode.removeChild(p); _stPg = ''; var si = document.getElementById('pcsSet'); if (si) si.classList.remove('active'); }
 function _stLi(ic, t, sub, on, red) { return '<div onclick="' + on + '"><span class="ic">' + ic + '</span><span' + (red ? ' style="color:var(--red)"' : '') + '>' + t + (sub ? '<small>' + sub + '</small>' : '') + '</span><span class="ch">›</span></div>'; }
 function _stRender() {
   _uxCss(); _ux2Css(); _tdyCss(); _efCss(); _ppCss();
@@ -23454,8 +23456,19 @@ function _stRender() {
   if (_stPg !== 'prof') h += '<div class="ux-btm"><span class="ux-bk" onclick="' + (_stPg ? 'setOpen()' : 'setClose()') + '">‹ 戻る</span></div>';
   var pg = document.getElementById('setPg');
   if (!pg) { pg = document.createElement('div'); pg.id = 'setPg'; document.body.appendChild(pg); }
+  var pc = typeof isPCMode === 'function' && isPCMode(); // v952: PC は左メニューの右に、真ん中の列で
+  pg.classList.toggle('st-pc', pc);
+  if (pc) { var sbw = ((document.getElementById('pcSidebar') || {}).offsetWidth || 0) + 'px'; pg.style.left = sbw; pg.style.setProperty('--stL', sbw); _stPcCss(); h = '<div class="st-in">' + h + '</div>'; }
+  else { pg.style.left = ''; }
+  var si = document.getElementById('pcsSet'); if (si) si.classList.toggle('active', pc);
   pg.innerHTML = h; pg.scrollTop = 0;
   if (_stPg === 'prof') { var su = document.getElementById('stUnion'); if (su) { _unionSelSet(su, u.unionSelectedV2 ? (u.union || '') : ''); _profUnionLock(su); } var sa = document.getElementById('stArea'); if (sa) _areaSelectSet(sa, u.area || ''); }
+}
+function _stPcCss() {
+  if (document.getElementById('stPcCss')) return;
+  var st = document.createElement('style'); st.id = 'stPcCss';
+  st.textContent = '#setPg.st-pc{padding:28px 32px 110px}#setPg.st-pc .st-in{max-width:680px;margin:0 auto}#setPg.st-pc .ux-btm{left:var(--stL,0)}#setPg.st-pc .ux-btm{justify-content:center}';
+  document.head.appendChild(st);
 }
 function stSaveProf() {
   var g = function(id) { return ((document.getElementById(id) || {}).value || '').trim(); };
@@ -43120,7 +43133,7 @@ function _px3Side() {
   if (!document.getElementById('pcsTeams')) { var tm = document.createElement('div'); tm.id = 'pcsTeams'; sb.insertBefore(tm, sp); }
   if (!document.getElementById('pcsMe')) {
     var me = document.createElement('div'); me.id = 'pcsMe'; me.title = 'プロフィール・設定';
-    me.onclick = function() { if (typeof openProfileModal === 'function') openProfileModal(); };
+    me.onclick = function() { setOpen(); }; // v952: 設定のページ（プロフィールもその中）
     sb.appendChild(me);
   }
   var u = (typeof currentUser !== 'undefined' && currentUser) || {}, nm = u.name || u.displayName || '';
