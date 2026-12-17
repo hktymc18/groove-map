@@ -77,6 +77,8 @@ async function signUp(email) {
     pg.on('console', (m) => { if (m.type() === 'error') console.log('  [console]', m.type(), m.text().slice(0, 300)); });
     pg.on('dialog', (d) => { pg._dialogs = (pg._dialogs || 0) + 1; d.type() === 'prompt' ? d.accept(dialogs.length ? dialogs.shift() : d.defaultValue()) : d.accept(); });
     await pg.goto('http://127.0.0.1:8766/pod/?emu=1');
+    await pg.waitForSelector('#li-mail');
+    if (who === 'wait') await pg.screenshot({ path: path.join(OUT, '01_login.png') });
     await pg.fill('#li-mail', who + '@example.test'); await pg.fill('#li-pass', 'test-pass-1');
     await pg.click('[data-act=login]');
     await pg.waitForFunction(() => !/読み込み中/.test(document.getElementById('app').textContent) && !document.getElementById('li-mail'), null, { timeout: 15000 });
