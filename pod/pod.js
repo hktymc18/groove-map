@@ -11,7 +11,7 @@
  *   回ごとの問題づくり・問題CSV（任意）・公開・聞ける人・記録
  */
 'use strict';
-const APP_VER = 'pod v3';
+const APP_VER = 'pod v4';
 const OWNERS = ['j2DPDAccCygHmR9i5K3bTvHnH0V2', 'E4WT7EHai5c6WANUgASz42Euu1y1'];
 const HEARD_RATIO = 0.9;      // 9割聞いたら聞き終わり
 const SAVE_EVERY = 60000;     // 再生中、記録を書く間隔（ミリ秒）
@@ -833,24 +833,31 @@ async function admPeople() {
   } catch (e) { $('adm').innerHTML = '<div class="card">読み込めませんでした（' + esc(e.code || e.message) + '）</div>'; return; }
   drawPeople();
 }
+// 聞ける人：探す欄は描き直さない（描き直すと、日本語の変換が途中で消える）。下の一覧と人数だけを描き直す
 function drawPeople() {
-  const A = st.adm, qy = norm(A.q || '');
+  const A = st.adm;
+  if (!$('pq')) {
+    $('adm').innerHTML = '<div class="card"><p class="muted" style="margin-top:0">聞ける人：<b style="color:var(--text)" id="pcount"></b>（オーナーはいつでも聞けます）。退会（無効）にした人は、ここに残っていても聞けません。'
+      + (st.owner ? '<br>「運ぶ人」は、音声・問題を入れたり、聞ける人を選んだりできる人です（付け外しはオーナーだけ）。' : '') + '</p>'
+      + '<input class="fld" id="pq" placeholder="名前・ユニオン・メールで探す" value="' + esc(A.q || '') + '"><div id="plist"></div></div>';
+    const q = $('pq');
+    const upd = () => { A.q = q.value; drawPeople(); };
+    q.addEventListener('input', (ev) => { if (!ev.isComposing) upd(); });   // 変換中は待つ
+    q.addEventListener('compositionend', upd);                              // 確定したら探す
+  }
+  const qy = norm(A.q || '');
   const L = A.users.filter((u) => !qy || norm((u.name || '') + (u.union || '') + (u.email || '')).indexOf(qy) >= 0)
     .sort((x, y) => (A.acc[y.id] ? 1 : 0) - (A.acc[x.id] ? 1 : 0) || String(x.name || '').localeCompare(String(y.name || ''), 'ja'));
-  const n = Object.keys(A.acc).length;
-  let html = '<div class="card"><p class="muted" style="margin-top:0">聞ける人：<b style="color:var(--text)">' + n + '人</b>（オーナーはいつでも聞けます）。退会（無効）にした人は、ここに残っていても聞けません。'
-    + (st.owner ? '<br>「運ぶ人」は、音声・問題を入れたり、聞ける人を選んだりできる人です（付け外しはオーナーだけ）。' : '') + '</p>'
-    + '<input class="fld" id="pq" placeholder="名前・ユニオン・メールで探す" value="' + esc(A.q || '') + '">'
-    + '<table class="t"><tr><th>名前</th><th>聞ける</th>' + (st.owner ? '<th>運ぶ人</th>' : '') + '</tr>'
+  $('pcount').textContent = Object.keys(A.acc).length + '人';
+  $('plist').innerHTML = '<table class="t"><tr><th>名前</th><th>聞ける</th>' + (st.owner ? '<th>運ぶ人</th>' : '') + '</tr>'
     + L.slice(0, 300).map((u) => {
       const ac = A.acc[u.id], off = u.status === 'disabled', own = OWNERS.indexOf(u.id) >= 0;
       return '<tr><td>' + esc(u.name || '（名前なし）') + (off ? ' <span class="tag">退会</span>' : '') + (own ? ' <span class="tag ok">オーナー</span>' : '') + '<br><span class="muted">' + esc(u.union || '') + '</span></td>'
         + '<td><button class="sw' + (ac || own ? ' on' : '') + '" data-act="acc" data-id="' + esc(u.id) + '" ' + (own || (ac && ac.mgr && !st.owner) ? 'disabled' : '') + ' aria-label="聞ける"></button></td>'
         + (st.owner ? '<td><button class="sw mgr' + (ac && ac.mgr ? ' on' : '') + '" data-act="mgr" data-id="' + esc(u.id) + '" ' + (own ? 'disabled' : '') + ' aria-label="運ぶ人"></button></td>' : '') + '</tr>';
-    }).join('') + '</table>' + (L.length > 300 ? '<p class="muted">ほか ' + (L.length - 300) + ' 人（探す欄で絞ってください）</p>' : '') + '</div>';
-  $('adm').innerHTML = html;
-  const q = $('pq');
-  q.addEventListener('input', () => { A.q = q.value; const pos = q.selectionStart; drawPeople(); const q2 = $('pq'); q2.focus(); try { q2.setSelectionRange(pos, pos); } catch (e) { /* なし */ } });
+    }).join('') + '</table>'
+    + (!L.length ? '<p class="muted">見つかりません。NAVIGATOR のアカウントがある人だけが出ます（名前の書き方・メールでも探せます）。</p>' : '')
+    + (L.length > 300 ? '<p class="muted">ほか ' + (L.length - 300) + ' 人（探す欄で絞ってください）</p>' : '');
 }
 async function setAccess(uid, on, mgr) {
   const A = st.adm, u = A.users.find((x) => x.id === uid), ref = db.collection('podAccess').doc(uid);
