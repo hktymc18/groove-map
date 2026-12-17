@@ -58,7 +58,7 @@ cd ~
 - `pod/`（🎧 NAVIGATOR pod・勉強用の音声アプリ）は NAVIGATOR と同じログインの別アプリ。仕組み・データ・中身の入れ方は `docs/pod.md`。
   音声は Storage にあり、そのルールは `storage.rules`（Firestore のルールと一緒に Actions がデプロイする）。確かめ方は `bash tools/test/pod/run.sh`。
   ルート `sw.js` の `/pod/` 除外（`/\/pod(\/|$)/`）を消さない（消すと pod の代わりに MAP が出る）。
-- `functions/navmcp.js` は Claude から予定を使う接続（リモート MCP・OAuth。使える人は `ALLOWED` だけ）。説明とデプロイの手順は `docs/navmcp.md`。
+- `functions/navmcp.js` は Claude から予定と ToDo を使う接続（リモート MCP・OAuth。使える人は `ALLOWED` だけ）。説明とデプロイの手順は `docs/navmcp.md`。
   Cloud Functions は自動デプロイされない（オーナーが Cloud Shell で `firebase deploy --only functions:関数名`）。
 - `checkin/index.html` は受付システム（BASE CHECK-IN）の単一ファイルES5アプリ。
   GitHub Pages（mainブランチ）で配信され、マージ＝本番反映。

@@ -90,7 +90,7 @@ const verifier = crypto.randomBytes(40).toString('base64url'), challenge = crypt
   const nt = await R(db, 'POST', '/mcp', { headers: auth, body: { jsonrpc: '2.0', method: 'notifications/initialized' } });
   c('知らせ（id なし）は 202', nt.status === 202);
   const tl = await call('tools/list', {});
-  c('道具は「見る・足す・変える」の3つだけ（消すは無い）', tl.body.result.tools.map((t) => t.name).join() === 'list_events,create_event,update_event');
+  c('道具は予定と ToDo の「見る・足す・変える」だけ（消すは無い）', tl.body.result.tools.map((t) => t.name).join() === 'list_events,create_event,update_event,list_todos,create_todo,update_todo' && !tl.body.result.tools.some((t) => /delete|remove/.test(t.name)));
   const ls = await call('tools/call', { name: 'list_events', arguments: { from: '2026-12-18', to: '2026-12-18' } });
   const ev = ls.body.result.structuredContent.events, ids = ev.map((e) => e.id).join();
   c('見る：その日の自分の予定（時刻順・2日以上の予定も）', ids === 'ev5,ev1,ev2', ids);
@@ -130,6 +130,48 @@ const verifier = crypto.randomBytes(40).toString('base64url'), challenge = crypt
   c('変える：通知なしにすると予約も消える', !store['notifQueue/' + MAKO + '_' + ne.id] && store['maps/' + MAKO + '/events/' + ne.id].remindBefore === '');
   const del = await call('tools/call', { name: 'delete_event', arguments: { id: 'ev1' } });
   c('消す道具は無い（エラー・予定は残る）', !!del.body.error && !!store['maps/' + MAKO + '/events/ev1']);
+  // ── ToDo ──
+  Object.assign(store, {
+    ['maps/' + MAKO + '/events/t1']: { id: 't1', type: 'task', title: '期限切れの見本タスク', date: '2026-12-15', time: '', done: false },
+    ['maps/' + MAKO + '/events/t2']: { id: 't2', type: 'task', title: '今日の見本タスク', date: '2026-12-17', time: '18:00', done: false, remindBefore: 0 },
+    ['maps/' + MAKO + '/events/t3']: { id: 't3', type: 'task', title: '明日の見本タスク', date: '2026-12-18', time: '', done: false },
+    ['maps/' + MAKO + '/events/t4']: { id: 't4', type: 'task', title: '来週の見本タスク', date: '2026-12-24', time: '', done: false },
+    ['maps/' + MAKO + '/events/t5']: { id: 't5', type: 'task', title: '期限なしの見本タスク', date: '', time: '', done: false },
+    ['maps/' + MAKO + '/events/t6']: { id: 't6', type: 'task', title: '終わった見本タスク', date: '2026-12-17', done: true },
+    ['maps/' + MAKO + '/events/t7']: { id: 't7', type: 'task', title: 'ごみ箱の見本タスク', date: '2026-12-17', done: false, deleted: true },
+    ['maps/' + MAKO + '/events/t8']: { id: 't8', type: 'task', title: '先送りした見本タスク', date: '2026-12-17', done: false, shSt: 'next' },
+    ['maps/' + MAKO + '/events/t9']: { id: 't9', type: 'task', title: 'メンバーだけの見本タスク', date: '2026-12-17', done: false, memberIds: ['m1'], vis: 'member' },
+    ['maps/' + OTHER + '/events/t10']: { id: 't10', type: 'task', title: 'ほかの人のタスク', date: '2026-12-17', done: false }
+  });
+  const lt = await call('tools/call', { name: 'list_todos', arguments: {} });
+  const tds = lt.body.result.structuredContent.todos, tid = tds.map((t) => t.id).join();
+  c('ToDo を見る：まだの物を、期限切れ→今日→明日（明日まで）', tid === 't1,t2,t3', tid);
+  c('ToDo を見る：終わった・ごみ箱・先送り・メンバーだけ・ほかの人の物は出ない', !/t6|t7|t8|t9|t10/.test(tid));
+  c('ToDo を見る：分けて書く（期限切れ・今日・明日）', /期限切れ（1件）[\s\S]*今日 12\/17（木）（1件）[\s\S]*明日 12\/18（金）（1件）/.test(lt.body.result.content[0].text), lt.body.result.content[0].text.slice(0, 120));
+  c('ToDo を見る：状態の印', tds[0].status === 'overdue' && tds[1].status === 'today' && tds[2].status === 'tomorrow');
+  const lt2 = await call('tools/call', { name: 'list_todos', arguments: { to: '2026-12-31', include_undated: true } });
+  c('ToDo を見る：to と 期限なしを入れると、それ以降と期限なしも', lt2.body.result.structuredContent.todos.map((t) => t.id).join() === 't1,t2,t3,t4,t5');
+  const ctd = await call('tools/call', { name: 'create_todo', arguments: { title: '見本さんに連絡', due_date: '2026-12-19', due_time: '20:00' } });
+  const nt2 = ctd.body.result.structuredContent.todo, tdoc = store['maps/' + MAKO + '/events/' + nt2.id];
+  c('ToDo を足す：アプリと同じ形（type task・通知は時刻ちょうど・Claude の印）', tdoc.type === 'task' && tdoc.done === false && tdoc.date === '2026-12-19' && tdoc.time === '20:00' && tdoc.remindBefore === 0 && tdoc.updatedBy === 'claude');
+  const tq = store['notifQueue/' + MAKO + '_' + nt2.id];
+  c('ToDo を足す：通知を予約（12/19 20:00 JST）', !!tq && tq.fireAt === '2026-12-19T11:00:00.000Z' && /開始時刻です/.test(tq.body), tq && tq.fireAt);
+  const ctd2 = await call('tools/call', { name: 'create_todo', arguments: { title: '期限なしの見本' } });
+  c('ToDo を足す：期限なしなら通知の予約もしない', ctd2.body.result.structuredContent.todo.due_date === '' && !store['notifQueue/' + MAKO + '_' + ctd2.body.result.structuredContent.todo.id]);
+  const ctd3 = await call('tools/call', { name: 'create_todo', arguments: { title: 'x', due_time: '10:00' } });
+  c('ToDo を足す：時刻だけ（期限の日なし）は断る', ctd3.body.result.isError === true);
+  const dn = await call('tools/call', { name: 'update_todo', arguments: { id: nt2.id, done: true } });
+  const dd = store['maps/' + MAKO + '/events/' + nt2.id];
+  c('ToDo を完了にする：done と completedAt・通知の予約は消える', dd.done === true && /^2026-12-17T/.test(dd.completedAt) && !store['notifQueue/' + MAKO + '_' + nt2.id] && /完了にしました/.test(dn.body.result.content[0].text));
+  const und = await call('tools/call', { name: 'update_todo', arguments: { id: nt2.id, done: false } });
+  c('ToDo を未完了に戻す：通知の予約も戻る', store['maps/' + MAKO + '/events/' + nt2.id].done === false && store['maps/' + MAKO + '/events/' + nt2.id].completedAt === '' && !!store['notifQueue/' + MAKO + '_' + nt2.id]);
+  const ut = await call('tools/call', { name: 'update_todo', arguments: { id: 't3', due_date: '2026-12-20', memo: '資料を持っていく' } });
+  c('ToDo を変える：入れた欄だけ', store['maps/' + MAKO + '/events/t3'].date === '2026-12-20' && store['maps/' + MAKO + '/events/t3'].memo === '資料を持っていく' && store['maps/' + MAKO + '/events/t3'].title === '明日の見本タスク');
+  const tb1 = await call('tools/call', { name: 'update_todo', arguments: { id: 'ev1', done: true } });
+  const tb2 = await call('tools/call', { name: 'update_todo', arguments: { id: 't7', done: true } });
+  const tb3 = await call('tools/call', { name: 'update_todo', arguments: { id: 't10', done: true } });
+  const tb4 = await call('tools/call', { name: 'update_event', arguments: { id: 't1', title: 'x' } });
+  c('ToDo を変える：予定・ごみ箱・ほかの人の物は断る／予定の道具では ToDo を変えられない', [tb1, tb2, tb3, tb4].every((r) => r.body.result.isError === true) && store['maps/' + OTHER + '/events/t10'].done === false);
   // 合い言葉の期限・取り直し
   const ex = await call('tools/list', {}, { now: NOW + 3601 * 1000 });
   c('合い言葉は1時間で切れる（401）', ex.status === 401);

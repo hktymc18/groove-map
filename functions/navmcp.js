@@ -1,7 +1,7 @@
 /**
  * NAVIGATOR のカレンダーの接続（リモート MCP サーバー・OAuth）
- *   Claude（claude.ai のカスタム接続・Claude Duet など）から、決まった人の予定だけを「見る・足す・変える」。
- *   消す・ToDo・ユニオン予定・ほかの人のデータにはさわらない。
+ *   Claude（claude.ai のカスタム接続・Claude Duet など）から、決まった人の予定と ToDo だけを「見る・足す・変える」（ToDo は完了も）。
+ *   消す・ユニオン予定・ほかの人のデータにはさわらない。
  *
  *   道（Cloud Functions の navMcp の URL の下）
  *     GET  /.well-known/oauth-protected-resource      … この接続のログイン先（MCP の決まり）
@@ -200,11 +200,14 @@ function evLine(o) {
     + (o.place ? '（' + o.place + '）' : '') + (o.memo ? ' メモ：' + o.memo.replace(/\s+/g, ' ').slice(0, 80) : '') + ' [id: ' + o.id + ']';
 }
 const showMine = (e) => { const linked = (e.memberIds && e.memberIds.length) || e.memberId; if (!linked) return true; if (e.vis) return e.vis !== 'member'; return e.selfShow !== false; };
+const tdMine = (e) => { const linked = (e.memberIds && e.memberIds.length) || e.memberId; if (!linked) return true; if (e.vis) return e.vis !== 'member'; return e.selfShow === true; };
+// 2026-12: ToDo（ごみ箱・計画シートで先送り／削除にした物・メンバーだけの物は対象外）
+const usableTd = (e) => e && e.type === 'task' && !e.deleted && e.shSt !== 'next' && e.shSt !== 'drop' && !/^UN_/.test(e.id || '') && tdMine(e);
 const usable = (e) => e && e.type !== 'task' && !e.deleted && !/^UN_/.test(e.id || '') && showMine(e);
 // 通知の予約（app.js の _notifSync と同じ）
 async function notifSync(db, uid, e, now) {
   const ref = db.collection('notifQueue').doc(uid + '_' + e.id);
-  const rb = e.remindBefore, need = !e.done && !e.deleted && e.date && rb !== '' && rb !== undefined && rb !== null && showMine(e);
+  const rb = e.remindBefore, need = !e.done && !e.deleted && e.date && rb !== '' && rb !== undefined && rb !== null && (e.type === 'task' ? tdMine(e) : showMine(e));
   if (need) {
     const fire = jstAt(e.date, e.time || '09:00') - (parseInt(rb, 10) || 0) * 60000;
     if (fire > now) {
@@ -266,8 +269,55 @@ const TOOLS = [
       id: { type: 'string', description: '予定の id（list_events の [id: …]）' }, title: { type: 'string' }, date: { type: 'string', description: 'YYYY-MM-DD' },
       start_time: { type: 'string', description: 'HH:MM、"" で終日' }, end_time: { type: 'string', description: 'HH:MM' }, end_date: { type: 'string', description: 'YYYY-MM-DD、"" で1日だけ' },
       place: { type: 'string' }, memo: { type: 'string' }, reminder_minutes: { type: ['integer', 'null'], description: '何分前に通知するか（null＝通知なし）' } } },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
+  { name: 'list_todos', title: 'ToDo を見る', description: 'NAVIGATOR の自分の、まだ終わっていない ToDo を見る。期限切れ・今日・明日・それ以降（to まで）に分けて出す。to を省くと明日まで。include_undated で期限なしも出す。日付は日本時間。',
+    inputSchema: { type: 'object', properties: { to: { type: 'string', description: 'この日までの期限の ToDo を出す YYYY-MM-DD（省くと明日）' }, include_undated: { type: 'boolean', description: '期限なしの ToDo も出す（省くと出さない）' } }, additionalProperties: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
+  { name: 'create_todo', title: 'ToDo を足す', description: 'NAVIGATOR の自分の ToDo を1件足す。due_date（期限）を入れると、その日の due_time（省くと 9:00）に通知する（アプリと同じ）。reminder_minutes で何分前か、null で通知なし。',
+    inputSchema: { type: 'object', required: ['title'], additionalProperties: false, properties: {
+      title: { type: 'string', description: 'やること（100字まで）' }, due_date: { type: 'string', description: '期限 YYYY-MM-DD（省くと期限なし）' },
+      due_time: { type: 'string', description: '期限の時刻 HH:MM' }, memo: { type: 'string', description: 'メモ' }, reminder_minutes: { type: ['integer', 'null'], description: '何分前に通知するか（省くと時刻ちょうど・null＝通知なし）' } } },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } },
+  { name: 'update_todo', title: 'ToDo を変える', description: 'NAVIGATOR の自分の ToDo を1件変える（id は list_todos で分かる）。done を true で完了、false で未完了に戻す。入れた欄だけ変わる。消すことはできない。due_date を "" で期限なし。',
+    inputSchema: { type: 'object', required: ['id'], additionalProperties: false, properties: {
+      id: { type: 'string', description: 'ToDo の id（list_todos の [id: …]）' }, title: { type: 'string' }, done: { type: 'boolean', description: 'true＝完了・false＝未完了に戻す' },
+      due_date: { type: 'string', description: 'YYYY-MM-DD、"" で期限なし' }, due_time: { type: 'string', description: 'HH:MM、"" で時刻なし' }, memo: { type: 'string' },
+      reminder_minutes: { type: ['integer', 'null'], description: '何分前に通知するか（null＝通知なし）' } } },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } }
 ];
+// ── ToDo ──
+function tdOut(e, today) {
+  const d = e.date || '', st = !d ? 'undated' : (d < today ? 'overdue' : (d === today ? 'today' : (d === addDays(today, 1) ? 'tomorrow' : 'later')));
+  return { id: e.id, title: e.title || '', due_date: d, due_time: e.time || '', status: st, done: !!e.done, memo: e.memo || '',
+    reminder_minutes: (e.remindBefore === '' || e.remindBefore == null) ? null : (+e.remindBefore || 0), from_plan: !!e.planCat };
+}
+function tdLine(o) {
+  return '- ' + (o.done ? '✓ ' : '') + (o.due_date ? dayLb(o.due_date) + (o.due_time ? ' ' + o.due_time : '') + ' ' : '') + o.title
+    + (o.memo ? ' メモ：' + o.memo.replace(/\s+/g, ' ').slice(0, 80) : '') + ' [id: ' + o.id + ']';
+}
+function applyTodo(e, a, isNew) {
+  if (a.title !== undefined) { const t = str(a.title, 100); if (!t) return 'title（やること）を入れてください'; e.title = t; }
+  else if (isNew) return 'title（やること）を入れてください';
+  if (a.due_date !== undefined) {
+    if (a.due_date === '' || a.due_date === null) { e.date = ''; e.time = ''; }
+    else { if (!okDate(a.due_date)) return 'due_date は YYYY-MM-DD で入れてください'; e.date = a.due_date; }
+  }
+  if (a.due_time !== undefined) {
+    if (a.due_time === '' || a.due_time === null) e.time = '';
+    else { const t = normTime(a.due_time); if (!t) return 'due_time は HH:MM（0:00〜29:59）で入れてください'; e.time = t; }
+  }
+  if (e.time && !e.date) return 'due_time を入れる時は due_date も入れてください';
+  if (a.memo !== undefined) e.memo = str(a.memo, 1000);
+  if (a.reminder_minutes !== undefined) {
+    if (a.reminder_minutes === null || a.reminder_minutes === '') e.remindBefore = '';
+    else { const n = Number(a.reminder_minutes); if (!Number.isInteger(n) || n < 0 || n > 10080) return 'reminder_minutes は 0〜10080（分）で入れてください（null＝通知なし）'; e.remindBefore = n; }
+  }
+  if (a.done !== undefined) {
+    if (typeof a.done !== 'boolean') return 'done は true か false で入れてください';
+    if (a.done !== !!e.done) { e.done = a.done; e.completedAt = a.done ? '__now__' : ''; }
+  }
+  return '';
+}
 const toolText = (text, data, isError) => Object.assign({ content: [{ type: 'text', text }] }, data ? { structuredContent: data } : {}, isError ? { isError: true } : {});
 async function callTool(db, uid, name, a, now) {
   a = a && typeof a === 'object' ? a : {};
@@ -299,7 +349,7 @@ async function callTool(db, uid, name, a, now) {
   }
   if (name === 'update_event') {
     const id = str(a.id, 80);
-    if (!/^[A-Za-z0-9_-]{3,80}$/.test(id) || /^UN_/.test(id)) return toolText('id が違います（list_events で出た id を使ってください）', null, true);
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(id) || /^UN_/.test(id)) return toolText('id が違います（list_events で出た id を使ってください）', null, true);
     const s = await col.doc(id).get();
     if (!s.exists) return toolText('その予定が見つかりません', null, true);
     const e = Object.assign({ id }, s.data());
@@ -314,6 +364,48 @@ async function callTool(db, uid, name, a, now) {
     const o = evOut(e);
     return toolText('予定を変えました\n' + evLine(o), { event: o });
   }
+  if (name === 'list_todos') {
+    const today = jstToday(now), to = a.to === undefined || a.to === '' ? addDays(today, 1) : a.to;
+    if (!okDate(to)) return toolText('to は YYYY-MM-DD で入れてください', null, true);
+    if (a.include_undated !== undefined && typeof a.include_undated !== 'boolean') return toolText('include_undated は true か false で入れてください', null, true);
+    const snap = await col.where('type', '==', 'task').where('done', '==', false).get();
+    const ord = { overdue: 0, today: 1, tomorrow: 2, later: 3, undated: 4 };
+    const all = snap.docs.map((d) => Object.assign({ id: d.id }, d.data())).filter(usableTd)
+      .filter((e) => (e.date ? e.date <= to : a.include_undated === true)).map((e) => tdOut(e, today))
+      .sort((x, y) => ord[x.status] - ord[y.status] || (x.due_date + (x.due_time || '99')).localeCompare(y.due_date + (y.due_time || '99')));
+    const L = all.slice(0, 100), more = all.length - L.length;
+    const G = [['overdue', '期限切れ'], ['today', '今日 ' + dayLb(today)], ['tomorrow', '明日 ' + dayLb(addDays(today, 1))], ['later', 'それ以降（' + dayLb(to) + 'まで）'], ['undated', '期限なし']];
+    const txt = G.map(([k, lb]) => { const g = L.filter((o) => o.status === k); return g.length ? lb + '（' + g.length + '件）\n' + g.map(tdLine).join('\n') : ''; }).filter(Boolean).join('\n');
+    return toolText('まだ終わっていない ToDo：' + all.length + '件' + (more > 0 ? '（多いので100件まで出しています）' : '') + (txt ? '\n' + txt : ''), { today, to, todos: L, more });
+  }
+  if (name === 'create_todo') {
+    const id = 'ev_' + now + '_' + crypto.randomInt(100000), iso = new Date(now).toISOString();
+    const e = { id, done: false, createdAt: iso, type: 'task', title: '', date: '', time: '', endTime: '', endDate: '', remindBefore: 0, memberId: '', categoryId: '', color: '', place: '',
+      priority: 'normal', memo: '', star: false, listId: '', labelId: '', updatedAt: iso, updatedBy: 'claude' }; // app.js の _tdMakeTask と同じ形（通知は時刻ちょうど）
+    const er = applyTodo(e, a, true); if (er) return toolText(er, null, true);
+    await col.doc(id).set(e);
+    await notifSync(db, uid, e, now);
+    const o = tdOut(e, jstToday(now));
+    return toolText('ToDo を足しました\n' + tdLine(o), { todo: o });
+  }
+  if (name === 'update_todo') {
+    const id = str(a.id, 80);
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(id) || /^UN_/.test(id)) return toolText('id が違います（list_todos で出た id を使ってください）', null, true);
+    const s = await col.doc(id).get();
+    if (!s.exists) return toolText('その ToDo が見つかりません', null, true);
+    const e = Object.assign({ id }, s.data());
+    if (!usableTd(e)) return toolText('この ToDo は変えられません（予定・ごみ箱・先送りや削除にした物・メンバーだけの物は対象外）', null, true);
+    const b = Object.assign({}, a); delete b.id;
+    if (!Object.keys(b).length) return toolText('変える欄を1つ以上入れてください', null, true);
+    const er = applyTodo(e, b, false); if (er) return toolText(er, null, true);
+    const iso = new Date(now).toISOString(); if (e.completedAt === '__now__') e.completedAt = iso;
+    e.updatedAt = iso; e.updatedBy = 'claude';
+    const put = {}; ['title', 'date', 'time', 'memo', 'remindBefore', 'done', 'completedAt', 'updatedAt', 'updatedBy'].forEach((k) => { if (e[k] !== undefined) put[k] = e[k]; });
+    await col.doc(id).set(put, { merge: true });
+    await notifSync(db, uid, e, now);
+    const o = tdOut(e, jstToday(now));
+    return toolText((b.done === true ? 'ToDo を完了にしました' : b.done === false ? 'ToDo を未完了に戻しました' : 'ToDo を変えました') + '\n' + tdLine(o), { todo: o });
+  }
   return null;
 }
 // ── MCP（JSON-RPC） ──
@@ -325,7 +417,7 @@ async function rpc(db, uid, m, now) {
   switch (m.method) {
     case 'initialize': return ok({ protocolVersion: PROTOCOLS.indexOf(p.protocolVersion) >= 0 ? p.protocolVersion : PROTOCOLS[0], capabilities: { tools: { listChanged: false } },
       serverInfo: { name: 'navigator-calendar', title: 'NAVIGATOR カレンダー', version: '1.0.0' },
-      instructions: 'NAVIGATOR（GROOVE MAP）の、ログインした人の予定を見る・足す・変える接続です。日付は YYYY-MM-DD（日本時間）、時刻は HH:MM。深夜は 25:00〜29:59 と書くと、その日の予定のまま入ります。消すことはできません。' });
+      instructions: 'NAVIGATOR（GROOVE MAP）の、ログインした人の予定と ToDo を見る・足す・変える接続です（ToDo は完了にもできる）。日付は YYYY-MM-DD（日本時間）、時刻は HH:MM。深夜は 25:00〜29:59 と書くと、その日の予定のまま入ります。消すことはできません。朝・夜のまとめには list_events と list_todos を使ってください。' });
     case 'ping': return ok({});
     case 'tools/list': return ok({ tools: TOOLS });
     case 'tools/call': {
