@@ -1,5 +1,5 @@
 // v512: アプリ本体（index.htmlから分離。ブラウザがコンパイル結果を保存でき、2回目以降の起動が速くなる）
-var APP_JS_VERSION = 'v950';
+var APP_JS_VERSION = 'v951';
 // index.htmlとapp.jsの版ズレ検知：アップロード途中や古いキャッシュで組み合わせが食い違ったら
 // app.jsのキャッシュを捨てて1回だけ読み直す。それでも合わなければ案内を出して起動を止める（壊れた組み合わせで保存させない）
 (function() {
@@ -5023,6 +5023,7 @@ var FEATURES = [
   { k: 'sheet2', t: '計画シートにまとめる', d: '「○月の目標」をなくし、目標の数字を計画シートの「数字と改善点」に移す' },
   { k: 'nsimp', t: 'Nu Skin のポイントを取り込む', d: 'Claude のスキル（nuskin-points）が読んだ Nu Skin の GSV を、確認の一覧から MAP のその月に書き込む（v890）' },
   { k: 'hwimp', t: '日程表から追加', d: 'ハウディの日程表（improveonline.jp など）を、ブックマーク・貼り付けでまとめてカレンダーに入れる（v874）' },
+  { k: 'calrule', t: 'カレンダーの線（手帳のように）', d: '月のカレンダーの1日のマスに、予定の段に合わせた薄い線を引く（スマホ8本・PC6本。5週・6週の月でも段とそろう）。出ている人は「…」→ カレンダー設定でオン・オフ（v951）' },
   { k: 'bxall', t: 'NAVIGATOR Beauty のユーザー台帳', d: '受付のユーザー・DAYの体感をユーザー台帳に取り込み、その後（会員登録・購入・定期）の記録を受付の集計に送る（v876）。オフの時はオーナーと受付の確認メンバーだけ' }
 ];
 var _featCfg = null, _featUnsub = null, _featEd = null;
@@ -5524,7 +5525,7 @@ function _evMarkIc(e) {
 
 // ── INIT ──
 function init() {
-  var DATA_VERSION = 'v950';
+  var DATA_VERSION = 'v951';
   populateUnionSelects(); // 登録フォームのユニオン選択肢を流し込む
   _unionCfgLoad(); // v838: オーナーが設定したユニオンとUPBD
   // localStorageを完全クリア（旧キャッシュ対策）
@@ -7705,6 +7706,7 @@ function gameRankPaint() {
 }
 // ── お知らせ（リリースノート）：新バージョンを出したらここに追記 ──
 var RELEASE_NOTES = [
+  { v:'v951', d:'2026-12-16', items:['（テスト中・先に見られる人だけ）月のカレンダーの1日のマスに、手帳のような薄い線を引けるようにしました。線は予定の段と同じ数（スマホ8本・PC6本）で、5週・6週の月でも段とそろいます。カレンダー設定の「手帳の線」でオン・オフできます'] },
   { v:'v950', d:'2026-12-16', items:['🛠 細かい修正をしました'] },
   { v:'v949', d:'2026-12-14', items:['年の目標・ロードマップ ③：下の「必要なフロント」を、自分で入れられるようにしました（組織の人数に関係なく、だれでも）。空にすると自動の数に戻ります','④ フロントのペース：今月から12か月、どの月も入れられるようにしました。点線までがフロントを出す締め切りで、「合計」は締め切りまでの数。その先の月は「その先 ○人」として別に出ます'] },
   { v:'v948', d:'2026-12-12', items:['🛠 細かい修正をしました'] },
@@ -18696,6 +18698,9 @@ var _weekStart = 0; // v384: 既定を日曜始まりに変更（設定で月曜
 // v386: 月表示で予定の帯を時間の長さに応じて縦に伸ばす。v862: 最初は「時間の長さで伸ばす」（自分で「固定（1行）」を選んだ人はそのまま）
 var _calBarDur = true;
 try { _calBarDur = localStorage.getItem('gm_barDur') !== '0'; } catch(eBd) {}
+// v951: 手帳の線（月表示）。新機能のテスト「calrule」が出ている人だけ。端末ごと・最初はオン
+function _calRuleOn() { if (!(typeof featOn === 'function' && featOn('calrule'))) return false; try { return localStorage.getItem('gm_calRule') !== '0'; } catch (e) { return true; } }
+function setCalRule(v) { try { localStorage.setItem('gm_calRule', v ? '1' : '0'); } catch (e) {} renderCalendar(); openCalSettings(); }
 function setBarDur(v) {
   _calBarDur = !!v;
   try { localStorage.setItem('gm_barDur', v ? '1' : '0'); } catch(e) {}
@@ -34475,6 +34480,8 @@ function openCalSettings() {
     + '<div class="rb' + (!_calBarDur ? ' sel' : '') + '" onclick="setBarDur(false)">固定（1行）</div>'
     + '<div class="rb' + (_calBarDur ? ' sel' : '') + '" onclick="setBarDur(true)">' + icn('clock') + ' 時間の長さで伸ばす</div>'
     + '</div></div>'
+    + (typeof featOn === 'function' && featOn('calrule') ? '<div class="fr" style="margin-top:4px"><label class="fl">手帳の線（月表示・予定の段に薄い線）' + _featBadge('calrule') + '</label>' // v951
+      + '<div class="rg"><div class="rb' + (_calRuleOn() ? ' sel' : '') + '" onclick="setCalRule(true)">オン</div><div class="rb' + (!_calRuleOn() ? ' sel' : '') + '" onclick="setCalRule(false)">オフ</div></div></div>' : '')
     + '<div class="fr" style="margin-top:4px"><label class="fl">予定とOLの連携（メンバー予定の完了時にOL記録を提案）</label>'
     + '<div class="rg">'
     + '<div class="rb' + (_olLink ? ' sel' : '') + '" onclick="setOlLink(true)">' + icn('link') + ' オン</div>'
@@ -37707,6 +37714,7 @@ function renderCalendar() {
   }
   var keepTop = grid.scrollTop;
   grid.innerHTML = html;
+  grid.classList.toggle('ruled', _calRuleOn()); grid.style.setProperty('--rn', _slotN); // v951: 手帳の線（段の数＝スマホ8・PC6）
   grid.style.overflowY = _hMode ? 'hidden' : ''; // 横モードは縦スクロールなし（1ヶ月で1画面）
   try { _pcCalRenderSide(); } catch(ePcs) {} // v402: PCの常設左メニュー
   if (!grid._calScrollBound) {
