@@ -289,6 +289,10 @@ async function signUp(email) {
       const n = Number(((await q.locator('.qt').textContent()).match(/問題(\d)/) || [])[1]);
       await q.locator('.ch', { hasText: n === wrongQ ? 'ちがう' : '答え' }).first().click();
     }
+    if (wrongQ === 0) {
+      await shot(pg, '34_test_picked');
+      c('選んだ答えは黄（文字は黒）', await pg.evaluate(() => { const el = document.querySelector('.ch.on'); const cs = el && getComputedStyle(el); return !!cs && cs.backgroundColor === 'rgb(248, 212, 74)' && cs.color === 'rgb(0, 0, 0)'; }));
+    }
     await pg.click('[data-act=submit]');
     await pg.waitForSelector('.result', { timeout: 15000 });
   };
@@ -299,6 +303,11 @@ async function signUp(email) {
   await pg.click('.back');
   await answer(0);
   c('全部正解で合格', /合格/.test(await pg.textContent('.result')));
+  c('合格！は濃い橙・次の回へは空色（文字は黒）', await pg.evaluate(() => {
+    const big = document.querySelector('.result .big.pass'), nx = document.querySelector('.result .btn.next');
+    return !!big && !!nx && getComputedStyle(big).color === 'rgb(234, 97, 5)'
+      && getComputedStyle(nx).backgroundColor === 'rgb(77, 181, 254)' && getComputedStyle(nx).color === 'rgb(0, 0, 0)';
+  }));
   await shot(pg, '34_test_pass');
   const p2 = await adminGet(env, 'podProg/' + U.me + '_' + t2.id);
   c('記録に合格・回数（2回）・点数（5）が残る', p2 && p2.passedAt && p2.tries === 2 && p2.score === 5);

@@ -23,7 +23,7 @@
 :root{
   --white:#fff;--paper:#f7f7f7;--line:#eee;--g4:#999;--g5:#757575;--g7:#444;--ink:#000;
   /* アクセント（mobius の写真から取った色）：面積は小さく（タグ・印だけ）、上の文字は黒 */
-  --orange:#fc7c01;--yellow:#f8d44a;--pink:#f1c0c0;--blue:#4db5fe;
+  --orange:#fc7c01;--yellow:#f8d44a;--pink:#f1c0c0;--blue:#4db5fe;--orange-deep:#ea6105;
   --bg:var(--white);--card:var(--paper);--card2:var(--line);--text:var(--ink);--sub:var(--g5);
   --acc:var(--ink);--acc2:var(--ink);--ok:var(--ink);--warn:var(--ink);--ng:#c4232b;--lock:var(--g4);
   --font:"Inter Display","Inter",-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;
@@ -102,11 +102,17 @@ label.l{font-size:12px;font-weight:700;letter-spacing:.02em;color:var(--ink)}
 .q .qt span{color:var(--g5);margin-right:8px;font-size:13px;letter-spacing:.02em}
 .ch{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;border-radius:24px;padding:14px 16px;margin-bottom:8px;background:var(--white);box-shadow:inset 0 0 0 1px var(--line);transition:background-color 600ms var(--ease),color 600ms var(--ease)}
 .ch .mk{width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--g4);flex-shrink:0;margin-top:1px}
-.ch.on{background:var(--ink);color:var(--white);box-shadow:none}
-.ch.on .mk{box-shadow:inset 0 0 0 6px var(--white)}
+/* 選んだ答えは黄（蛍光ペンの印）。文字と丸は黒（14.5:1） */
+.ch.on{background:var(--yellow);color:var(--ink);box-shadow:none}
+.ch.on .mk{box-shadow:inset 0 0 0 6px var(--ink);background:var(--white)}
 .result{text-align:center;padding:36px 20px}
 .result .big{font-size:96px;line-height:.9;font-weight:800;letter-spacing:-0.05em;margin:10px 0 16px}
 .result .big span{letter-spacing:0;margin-left:6px;color:var(--g5)}
+/* 合格！は濃い橙（写真の橙を一段濃く。大きい文字で 3.2:1） */
+.result .big.pass{color:var(--orange-deep)}
+/* 次の回へは空色（NEW と同じ「次の新しい物」の色）。文字は黒（9.4:1） */
+.btn.next{background:var(--blue);color:var(--ink)}
+.btn.next:hover:not(:disabled){background:#2ea6fd}
 /* 再生の帯：白い地、上に細い線 */
 #player{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(255,255,255,.96);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:12px 20px calc(env(safe-area-inset-bottom) + 12px)}
 #player[hidden]{display:none}
@@ -171,6 +177,6 @@ pre.log{background:var(--white);border-radius:20px;padding:12px 16px;box-shadow:
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-storage-compat.js"></script>
-<script src="pod.js?v=8"></script>
+<script src="pod.js?v=9"></script>
 </body>
 </html>

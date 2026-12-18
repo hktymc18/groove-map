@@ -11,7 +11,7 @@
  *   回ごとの問題づくり・問題CSV（任意）・公開・聞ける人・記録
  */
 'use strict';
-const APP_VER = 'pod v8';
+const APP_VER = 'pod v9';
 const OWNERS = ['j2DPDAccCygHmR9i5K3bTvHnH0V2', 'E4WT7EHai5c6WANUgASz42Euu1y1'];
 const HEARD_RATIO = 0.9;      // 9割聞いたら聞き終わり
 const SAVE_EVERY = 60000;     // 再生中、記録を書く間隔（ミリ秒）
@@ -246,8 +246,8 @@ function viewTest(eid) {
     const r = t.result;
     if (r.score === 5) {
       const nx = epsOf(ep.sid).find((e) => e.prev === eid);
-      html += '<div class="card result"><div style="font-size:42px">🎉</div><div class="big" style="color:var(--ok)">合格！</div><p>5問全部正解です。</p>'
-        + (nx ? '<p>次は「' + esc(nx.title) + '」です。</p><button class="btn wide" data-act="go" data-h="#/ep/' + encodeURIComponent(nx.id) + '">次の回へ</button>'
+      html += '<div class="card result"><div style="font-size:42px">🎉</div><div class="big pass">合格！</div><p>5問全部正解です。</p>'
+        + (nx ? '<p>次は「' + esc(nx.title) + '」です。</p><button class="btn wide next" data-act="go" data-h="#/ep/' + encodeURIComponent(nx.id) + '">次の回へ</button>'
           : '<p class="muted">このシリーズの最後の回です。</p><button class="btn wide" data-act="go" data-h="#/">一覧へ</button>') + '</div>';
     } else {
       html += '<div class="card result"><div class="muted">結果</div><div class="big">' + r.score + ' <span style="font-size:22px">/ 5</span></div>'
