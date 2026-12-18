@@ -11,7 +11,7 @@
  *   回ごとの問題づくり・問題CSV（任意）・公開・聞ける人・記録
  */
 'use strict';
-const APP_VER = 'pod v5';
+const APP_VER = 'pod v7';
 const OWNERS = ['j2DPDAccCygHmR9i5K3bTvHnH0V2', 'E4WT7EHai5c6WANUgASz42Euu1y1'];
 const HEARD_RATIO = 0.9;      // 9割聞いたら聞き終わり
 const SAVE_EVERY = 60000;     // 再生中、記録を書く間隔（ミリ秒）
@@ -107,7 +107,7 @@ async function saveProg(eid, extra) {
 
 // ---------- ログイン・入口 ----------
 function viewLogin(msg) {
-  view('<div class="hd"><h1>NAVIGATOR <small>pod</small></h1></div>'
+  view('<div class="hd"><h1>NAVIGATOR</h1></div><div class="hero" aria-hidden="true">pod</div>'
     + '<div class="card"><p class="muted" style="margin-top:0">NAVIGATOR と同じメールアドレスとパスワードでログインします。</p>'
     + '<label class="l">メールアドレス</label><input class="fld" id="li-mail" type="email" autocomplete="username" inputmode="email">'
     + '<label class="l">パスワード</label><input class="fld" id="li-pass" type="password" autocomplete="current-password">'
@@ -119,8 +119,8 @@ function viewGate(kind) {
   const msg = kind === 'wait'
     ? 'NAVIGATOR pod は、いまは試験中です。<br>聞けるようになったら、お知らせします。'
     : 'このアカウントでは使えません。<br>心当たりがない時は、運営に問い合わせてください。';
-  view('<div class="hd"><h1>NAVIGATOR <small>pod</small></h1></div>'
-    + '<div class="card center"><div style="font-size:40px">🎧</div><p>' + msg + '</p>'
+  view('<div class="hd"><h1>NAVIGATOR</h1></div><div class="hero" aria-hidden="true">pod</div>'
+    + '<div class="card center"><p>' + msg + '</p>'
     + '<p class="muted">' + esc(st.user && st.user.email || '') + '</p>'
     + '<button class="btn sub" data-act="logout">ログアウト</button></div>');
 }
@@ -160,11 +160,11 @@ window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); }
 
 function epState(ep) {
   if (!hasAudio(ep)) return { tag: '<span class="tag">準備中</span>', txt: '音声の準備中です' };
-  if (isPassed(ep.id)) return { tag: '<span class="tag ok">合格</span>', txt: '聞き終わり・テスト合格' };
-  if (isHeard(ep.id) && !hasTest(ep)) return { tag: '<span class="tag ok">聞いた</span>', txt: '聞き終わり' };
-  if (isHeard(ep.id)) { const p = P(ep.id); return { tag: '<span class="tag heard">テスト待ち</span>', txt: p.tries ? '前回のテスト ' + p.score + ' / 5' : '聞き終わり。確認テストを受けられます' }; }
+  if (isPassed(ep.id)) return { tag: '<span class="tag pass">合格</span>', txt: '聞き終わり・テスト合格' };
+  if (isHeard(ep.id) && !hasTest(ep)) return { tag: '<span class="tag done">聞いた</span>', txt: '聞き終わり' };
+  if (isHeard(ep.id)) { const p = P(ep.id); return { tag: '<span class="tag wait">テスト待ち</span>', txt: p.tries ? '前回のテスト ' + p.score + ' / 5' : '聞き終わり。確認テストを受けられます' }; }
   const pos = resumePos(ep);
-  if (pos > 0) return { tag: '<span class="tag new">途中</span>', txt: '続きから ' + fmt(pos) + (ep.dur ? ' / ' + fmt(ep.dur) : ''), pct: ep.dur ? Math.min(100, (P(ep.id).far || pos) / ep.dur * 100) : 0 };
+  if (pos > 0) return { tag: '<span class="tag mid">途中</span>', txt: '続きから ' + fmt(pos) + (ep.dur ? ' / ' + fmt(ep.dur) : ''), pct: ep.dur ? Math.min(100, (P(ep.id).far || pos) / ep.dur * 100) : 0 };
   return { tag: '<span class="tag new">NEW</span>', txt: ep.dur ? fmt(ep.dur) : '未再生' };
 }
 // 次に聞く回：最後に聞いた回が途中ならそれ。でなければ、シリーズ順で最初の「まだ終わっていない」回
@@ -207,7 +207,7 @@ function viewEp(eid) {
   const x = epState(ep), p = P(eid), heard = isHeard(eid);
   let html = '<button class="back" data-act="go" data-h="#/">‹ 一覧</button>'
     + '<div class="card"><div class="muted">' + esc(epLabel(ep)) + (ep.dur ? ' ・ ' + fmt(ep.dur) : '') + '</div>'
-    + '<h2 style="margin:4px 0 8px;font-size:19px">' + esc(ep.title) + '</h2>'
+    + '<h2 class="ttl-l">' + esc(ep.title) + '</h2>'
     + '<div class="row2">' + x.tag + '<span class="muted">' + esc(x.txt) + '</span></div>';
   {
     if (hasAudio(ep)) {
@@ -241,7 +241,7 @@ function viewTest(eid) {
   const ep = epById(eid), t = st.test;
   if (!ep || !t || t.eid !== eid) { go('#/ep/' + encodeURIComponent(eid)); return; }
   let html = '<button class="back" data-act="go" data-h="#/ep/' + encodeURIComponent(eid) + '">‹ 戻る</button>'
-    + '<div class="muted">' + esc(epLabel(ep)) + '</div><h2 style="margin:2px 0 12px;font-size:18px">確認テスト ・ ' + esc(ep.title) + '</h2>';
+    + '<div class="muted">' + esc(epLabel(ep)) + '</div><h2 class="ttl-l" style="margin-bottom:18px">確認テスト ・ ' + esc(ep.title) + '</h2>';
   if (t.result) {
     const r = t.result;
     if (r.score === 5) {
@@ -420,7 +420,7 @@ function setMediaSession(ep) {
   if (!('mediaSession' in navigator) || !ep) return;
   try {
     navigator.mediaSession.metadata = new MediaMetadata({ title: ep.title, artist: 'NAVIGATOR pod', album: epLabel(ep),
-      artwork: [{ src: 'icon-192.png?v=1', sizes: '192x192', type: 'image/png' }, { src: 'icon-512.png?v=1', sizes: '512x512', type: 'image/png' }] });
+      artwork: [{ src: 'icon-192.png?v=2', sizes: '192x192', type: 'image/png' }, { src: 'icon-512.png?v=2', sizes: '512x512', type: 'image/png' }] });
     const set = (k, f) => { try { navigator.mediaSession.setActionHandler(k, f); } catch (e) { /* 対応していない操作 */ } };
     const heard = () => cur && cur.heard;
     set('play', () => au.play());
@@ -678,7 +678,7 @@ function viewAdmEp(eid) {
     db.collection('podKeys').doc(eid).get().then((d) => { if (A.keyOf === eid) { A.key = d.exists ? d.data().a : null; render(); } }).catch(() => {});
   }
   let html = '<button class="back" data-act="go" data-h="#/admin">‹ 管理</button>'
-    + '<div class="muted">' + esc(epLabel(ep)) + '</div><h2 style="margin:2px 0 12px;font-size:19px">' + esc(ep.title) + '</h2>'
+    + '<div class="muted">' + esc(epLabel(ep)) + '</div><h2 class="ttl-l" style="margin-bottom:18px">' + esc(ep.title) + '</h2>'
     + '<div class="card"><label class="l">タイトル</label><input class="fld" id="ed-title" value="' + esc(ep.title) + '">'
     + '<label class="l">シリーズ</label><select class="fld" id="ed-ser">' + st.series.map((s) => '<option value="' + esc(s.id) + '"' + (s.id === ep.sid ? ' selected' : '') + '>' + esc(s.title) + '</option>').join('') + '</select>'
     + '<p class="muted" style="margin:0 0 10px">今は第' + ep.no + '回。順番は、管理の一覧でシリーズの「並べ替え」から変えます。シリーズを移すと、そのシリーズの最後に入ります。</p>'
