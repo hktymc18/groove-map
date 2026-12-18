@@ -315,6 +315,7 @@ async function signUp(email) {
   await pg.click('.back');
   await pg.waitForFunction(() => /合格/.test(document.getElementById('app').textContent), null, { timeout: 5000 }).catch(() => {});
   c('一覧に「合格」が出る', /合格/.test(await pg.textContent('#app')));
+  c('合格のタグは珊瑚色（文字は黒）', await pg.evaluate(() => { const el = document.querySelector('#app .tag.pass'); const cs = el && getComputedStyle(el); return !!cs && cs.backgroundColor === 'rgb(240, 128, 120)' && cs.color === 'rgb(0, 0, 0)'; }));
   await shot(pg, '35_home_after2');
   await pg.close();
 
