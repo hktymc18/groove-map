@@ -11,7 +11,7 @@
  *   回ごとの問題づくり・問題CSV（任意）・公開・聞ける人・記録
  */
 'use strict';
-const APP_VER = 'pod v6';
+const APP_VER = 'pod v7';
 const OWNERS = ['j2DPDAccCygHmR9i5K3bTvHnH0V2', 'E4WT7EHai5c6WANUgASz42Euu1y1'];
 const HEARD_RATIO = 0.9;      // 9割聞いたら聞き終わり
 const SAVE_EVERY = 60000;     // 再生中、記録を書く間隔（ミリ秒）
@@ -160,11 +160,11 @@ window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); }
 
 function epState(ep) {
   if (!hasAudio(ep)) return { tag: '<span class="tag">準備中</span>', txt: '音声の準備中です' };
-  if (isPassed(ep.id)) return { tag: '<span class="tag ok">合格</span>', txt: '聞き終わり・テスト合格' };
-  if (isHeard(ep.id) && !hasTest(ep)) return { tag: '<span class="tag ok">聞いた</span>', txt: '聞き終わり' };
-  if (isHeard(ep.id)) { const p = P(ep.id); return { tag: '<span class="tag heard">テスト待ち</span>', txt: p.tries ? '前回のテスト ' + p.score + ' / 5' : '聞き終わり。確認テストを受けられます' }; }
+  if (isPassed(ep.id)) return { tag: '<span class="tag pass">合格</span>', txt: '聞き終わり・テスト合格' };
+  if (isHeard(ep.id) && !hasTest(ep)) return { tag: '<span class="tag done">聞いた</span>', txt: '聞き終わり' };
+  if (isHeard(ep.id)) { const p = P(ep.id); return { tag: '<span class="tag wait">テスト待ち</span>', txt: p.tries ? '前回のテスト ' + p.score + ' / 5' : '聞き終わり。確認テストを受けられます' }; }
   const pos = resumePos(ep);
-  if (pos > 0) return { tag: '<span class="tag new">途中</span>', txt: '続きから ' + fmt(pos) + (ep.dur ? ' / ' + fmt(ep.dur) : ''), pct: ep.dur ? Math.min(100, (P(ep.id).far || pos) / ep.dur * 100) : 0 };
+  if (pos > 0) return { tag: '<span class="tag mid">途中</span>', txt: '続きから ' + fmt(pos) + (ep.dur ? ' / ' + fmt(ep.dur) : ''), pct: ep.dur ? Math.min(100, (P(ep.id).far || pos) / ep.dur * 100) : 0 };
   return { tag: '<span class="tag new">NEW</span>', txt: ep.dur ? fmt(ep.dur) : '未再生' };
 }
 // 次に聞く回：最後に聞いた回が途中ならそれ。でなければ、シリーズ順で最初の「まだ終わっていない」回
