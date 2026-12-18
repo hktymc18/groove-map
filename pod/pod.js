@@ -11,7 +11,7 @@
  *   回ごとの問題づくり・問題CSV（任意）・公開・聞ける人・記録
  */
 'use strict';
-const APP_VER = 'pod v7';
+const APP_VER = 'pod v8';
 const OWNERS = ['j2DPDAccCygHmR9i5K3bTvHnH0V2', 'E4WT7EHai5c6WANUgASz42Euu1y1'];
 const HEARD_RATIO = 0.9;      // 9割聞いたら聞き終わり
 const SAVE_EVERY = 60000;     // 再生中、記録を書く間隔（ミリ秒）
@@ -212,7 +212,7 @@ function viewEp(eid) {
   {
     if (hasAudio(ep)) {
       const pos = resumePos(ep), playing = cur && cur.eid === eid && !au.paused;
-      html += '<div style="margin-top:14px" class="row2"><button class="btn" data-act="play" data-id="' + esc(eid) + '">' + (playing ? ICON_PAUSE.replace('<svg', '<svg width="18" height="18"') + ' 一時停止' : ICON_PLAY.replace('<svg', '<svg width="18" height="18"') + (pos > 0 ? ' 続きから再生（' + fmt(pos) + '）' : ' 再生')) + '</button>'
+      html += '<div style="margin-top:14px" class="row2"><button class="btn play" data-act="play" data-id="' + esc(eid) + '">' + (playing ? ICON_PAUSE.replace('<svg', '<svg width="18" height="18"') + ' 一時停止' : ICON_PLAY.replace('<svg', '<svg width="18" height="18"') + (pos > 0 ? ' 続きから再生（' + fmt(pos) + '）' : ' 再生')) + '</button>'
         + (pos > 0 && heard ? '<button class="btn sub" data-act="play" data-id="' + esc(eid) + '" data-from="0">最初から</button>' : '') + '</div>';
       if (!heard) html += '<div class="rule">1回目は、早送り・速さの変更はできません（戻す・一時停止はできます）。9割聞くと「聞き終わり」になり、' + (hasTest(ep) ? '確認テストを受けられます。' : '2回目から早送りと速さの変更ができます。') + '</div>';
       else html += '<p class="muted" style="margin-bottom:0">聞き終わった回は、早送りと速さの変更ができます。</p>';

@@ -257,6 +257,10 @@ async function signUp(email) {
   await pg.waitForFunction(() => /架空の回2/.test((document.querySelector('.resume') || {}).textContent || ''), null, { timeout: 5000 }).catch(() => {});
   c('次は第2回をすすめる', /架空の回2/.test(await pg.textContent('.resume')));
   await shot(pg, '32_home_after1');
+  c('再生ボタンは橙（続きからの丸・再生の帯の大きいボタン）', await pg.evaluate(() => {
+    const bg = q => { const el = document.querySelector(q); return el ? getComputedStyle(el).backgroundColor : ''; };
+    return bg('.resume .pbtn') === 'rgb(252, 124, 1)' && bg('#pl-toggle') === 'rgb(252, 124, 1)';
+  }));
   c('タグの色：聞いた回は「聞いた」（ピンク）・途中の回は「途中」（オレンジ）・まだの回は NEW（青）', await pg.evaluate(() => {
     const t = [...document.querySelectorAll('.ep .tag')].map((x) => x.className + ':' + x.textContent);
     const bg = (sel) => { const e = document.querySelector(sel); return e ? getComputedStyle(e).backgroundColor : ''; };
