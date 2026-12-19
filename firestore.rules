@@ -639,6 +639,13 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/checkinConfig/beauty)
         && get(/databases/$(database)/documents/checkinConfig/beauty).data.get('testers', []).hasAny([request.auth.uid]);
     }
+    // 💜 NAVIGATOR v956: ユニオンの「Beauty を使う」（checkinConfig/beauty.un.{ユニオン}.on）がオンなら、
+    //   そのユニオンの人も、ユーザー台帳の取り込みのためにユーザーの名簿を読める（確認メンバーでなくても）
+    function ckBeautyUnOn(un) {
+      return signedIn() && notDisabled(request.auth.uid) && un is string && un != ''
+        && exists(/databases/$(database)/documents/checkinConfig/beauty)
+        && get(/databases/$(database)/documents/checkinConfig/beauty).data.get('un', {}).get(un, {}).get('on', false) == true;
+    }
     function ckMyUnion() {
       return profileExists(request.auth.uid)
         ? profile(request.auth.uid).get('union','') : '';
@@ -821,6 +828,8 @@ service cloud.firestore {
       // 💜 受付v145: DAY HOST（とオーナー・ユニオン管理者）は、そのユニオンのユーザーを読める（DAYの体感の参加者を名簿から選ぶ）
       allow get, list: if ckLoungeStaff(resource.data.get('union', ''));
       allow get, list: if isCkAdmin(resource.data.get('union', ''));
+      // 💜 NAVIGATOR v956: 「Beauty を使う」がオンのユニオンの人は、自分のユニオンのユーザーを読める（読むだけ）
+      allow get, list: if ckBeautyUnOn(resource.data.get('union', '')) && ckCanSee(resource.data.get('union', ''));
       // 💜 受付v119: 準備中は、オーナーが指定した確認メンバーも、自分が関わるユニオンのユーザーを見て・直して・消せる
       allow get, list, update, delete: if ckBeautyTester() && ckCanSee(resource.data.get('union', ''))
                     && (request.method in ['get', 'list', 'delete']
