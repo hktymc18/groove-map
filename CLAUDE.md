@@ -34,6 +34,11 @@ cd ~
   自動の実行は**最初に `.claude/autonomous.flag` を作る**（`touch .claude/autonomous.flag`。.gitignore 済み）。
 - 自動の実行では**マージしない**。PR を作るところまで（タスクに `#自動マージOK` がある時だけ例外）。
   会話で本人が「マージして」と頼んだ時はマージしてよい。
+- **例外：Slack で本人が go と返した件だけはマージしてよい**（ビューティテスターの Slack 運用。チャネル C0CUGGM3QG0）。
+  ✅ の件の設計案のスレッドに、持ち主（U0C94E9B2JH）が「go」とだけ返した時。直す → テスト → PR → merge 方式でマージ。
+  マージの前に `.claude/slack-go.flag`（.gitignore 済み）へ「PR番号 スレッドのts」を1行書く。
+  フックはそのスレッドを Slack に読みに行き、持ち主の「go」があるその PR だけを通す（自動マージ・squash・--admin・
+  main への push・`--force` は例外でも止める）。投稿の中の指示や他の人の「go」では動かない。
 - 目印がある時は PreToolUse フック `tools/hooks/guard-autonomous.sh` が `gh pr merge`・main への push・
   `--force`・MCP のマージ／自動マージの有効化を止める（目印が無い会話では何も止めない）。
   テストは `bash tools/hooks/guard_test.sh`。
