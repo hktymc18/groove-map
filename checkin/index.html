@@ -3469,7 +3469,7 @@ if(gByMode) document.documentElement.classList.add('bym');   // 💜 v195: Beaut
 // ・それ以外＝受付システム本体（ログイン〜管理画面）: 受付管理（ベルアイコン）
 (function(){
   var sw = gTrainerMode ? { t: '研修受講カード', i: './icon-trainer-' }
-    : gByMode ? { t: 'Beauty スタッフ', i: './icon-beauty-', q: '?v=203' }   // 💜 v203: アイコンを新しくした（古い絵が残らないよう ?v= を付ける）
+    : gByMode ? { t: 'Beauty GS', i: './icon-beauty-', q: '?v=203' }   // 💜 v205: ホーム画面の名前は「Beauty GS」。v203: アイコンを新しくした（古い絵が残らないよう ?v= を付ける）
     : (!gCardToken && !gReceiveMode && !gOlKey && !gColMode && !gJoinKey && !gApplyId) ? { t: '受付管理', i: './icon-admin-' }
     : null;
   if(!sw) return;
@@ -3488,10 +3488,11 @@ if(gByMode) document.documentElement.classList.add('bym');   // 💜 v195: Beaut
    checkin/index.html を変更したら APP_VER を上げ、CHANGELOG の先頭に
    ユーザー向けの変更点を追記する（CLAUDE.md の規約参照）。
    未読の更新があると📣の横に赤丸が付き、開くと既読になる */
-var APP_VER = 'v204';
+var APP_VER = 'v205';
 // 🙈 お知らせ（更新履歴）の表示を一時停止中（ネタバレ防止・オーナーの指示）。再開するときは false に
 var CHANGELOG_OFF = true;
 var CHANGELOG = [
+  { v: 'v205', d: '2026/12/19', items: ['💜 Beauty スタッフ：ホーム画面に追加した時の名前を「Beauty GS」にしました。新しくするには、ホーム画面のアイコンを一度消して、もう一度「ホーム画面に追加」してください'] },
   { v: 'v204', d: '2026/12/19', items: ['💜 お客さんのカード：ホーム画面に追加した時の名前を「N Beauty」に、アイコンを白地に紫のハートにしました。新しくするには、ホーム画面のアイコンを一度消して、もう一度「ホーム画面に追加」してください'] },
   { v: 'v203', d: '2026/12/19', items: ['💜 Beauty スタッフ：ホーム画面のアイコンを新しくしました（紫に白いハート）。新しいアイコンにするには、ホーム画面のアイコンを一度消して、もう一度「ホーム画面に追加」してください'] },
   { v: 'v202', d: '2026/12/17', items: ['💜 相談を受けるスタッフの得意分野を、自由に入れて足せるようにしました（例: 毛穴ケア。15文字まで・8つまで）'] },
