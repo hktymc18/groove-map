@@ -1,5 +1,5 @@
 // v512: アプリ本体（index.htmlから分離。ブラウザがコンパイル結果を保存でき、2回目以降の起動が速くなる）
-var APP_JS_VERSION = 'v954';
+var APP_JS_VERSION = 'v955';
 // index.htmlとapp.jsの版ズレ検知：アップロード途中や古いキャッシュで組み合わせが食い違ったら
 // app.jsのキャッシュを捨てて1回だけ読み直す。それでも合わなければ案内を出して起動を止める（壊れた組み合わせで保存させない）
 (function() {
@@ -5525,7 +5525,7 @@ function _evMarkIc(e) {
 
 // ── INIT ──
 function init() {
-  var DATA_VERSION = 'v954';
+  var DATA_VERSION = 'v955';
   populateUnionSelects(); // 登録フォームのユニオン選択肢を流し込む
   _unionCfgLoad(); // v838: オーナーが設定したユニオンとUPBD
   // localStorageを完全クリア（旧キャッシュ対策）
@@ -5680,7 +5680,7 @@ function switchView(v) {
   try { document.body.setAttribute('data-v', v); } catch (eDv) {}
   if (v !== 'stats') document.body.classList.remove('dt-lf', 'dt-rgx', 'dt-rgc'); // v646
   try { if (typeof mxOrbitClose === 'function') mxOrbitClose(); } catch (eMo) {} // v659 // v632: 左下の「‹ メニュー」を出すかの判定用
-  if (v === 'current') setTimeout(function() { try { ckTrAuto(); } catch (eCk) {} try { ckNewTrAuto(); } catch (eNt) {} try { if (_umMode) umCkSync(false); } catch (eU) {} }, 1500); // v623: MAPを開いた時に受付の研修記録を取り込む（1日1回）・v864: ユーザー台帳を開いていれば受付のユーザーも
+  if (v === 'current') setTimeout(function() { try { ckTrAuto(); } catch (eCk) {} try { ckNewTrAuto(); } catch (eNt) {} try { if (_umMode) umCkNew(); } catch (eU) {} }, 1500); // v623: MAPを開いた時に受付の研修記録を取り込む（1日1回）・v864: ユーザー台帳を開いていれば受付のユーザーも
   if (v !== 'ideal') { try { _p2BackHide(); } catch (eB) {} } // v575
   var _prevView = currentView;
   currentView = v;
@@ -7707,6 +7707,7 @@ function gameRankPaint() {
 }
 // ── お知らせ（リリースノート）：新バージョンを出したらここに追記 ──
 var RELEASE_NOTES = [
+  { v:'v955', d:'2026-12-20', items:['ユーザー台帳：お客さんが NAVIGATOR Beauty に登録したら、MAPの「ユーザー」を開いた時（アプリに戻った時も）すぐ出るようにしました'] },
   { v:'v954', d:'2026-12-17', items:['（テスト中）月のカレンダーの手帳の線：5週の月は下があいていたので、段を増やして6週の月と同じ間かくにしました（スマホ10段・PC7段。4週の月はスマホ12段・PC9段）。予定は今までと同じ時間の順に入ります'] },
   { v:'v953', d:'2026-12-17', items:['（テスト中）月のカレンダーの手帳の線：一番下の線はマスの区切りと重なっていたので、引かないようにしました（段と段の間だけ）'] },
   { v:'v952', d:'2026-12-17', items:['パソコンの左メニューに「設定」を足しました。通知・カレンダー・見た目・プロフィールなどを、スマホと同じ設定のページで変えられます（左下の自分の名前を押しても開きます）'] },
@@ -8548,6 +8549,7 @@ function _ibCss() {
 if ('serviceWorker' in navigator) { try { navigator.serviceWorker.addEventListener('message', function(ev) { if (ev && ev.data && ev.data.type === 'gmInbox') _ibRefresh(); }); } catch (eIb) {} }
 setTimeout(function() { try { _ibRefresh(); } catch (e) {} }, 2500);
 document.addEventListener('visibilitychange', function() { if (!document.hidden) setTimeout(function() { try { _ibRefresh(); } catch (e) {} }, 600); });
+document.addEventListener('visibilitychange', function() { if (!document.hidden && currentView === 'current' && typeof _umMode !== 'undefined' && _umMode) setTimeout(function() { try { umCkNew(); } catch (e) {} }, 800); }); // v955: アプリに戻った時も、新しく登録したお客さんを取り込む
 
 // ── デイリールーチン（朝AL→日中記録→夜締め） ──
 var AL_URL = 'https://hktymc18.github.io/hotlist/';
@@ -24830,7 +24832,7 @@ UX_INFO.um_fu = { t: 'その後の記録', h: 'DAY で体感したユーザー�
 UX_INFO.um_adp = { t: 'ADP（定期購入）', h: '定期購入をしているかどうか。「あり」の時は次の発送日を入れておくと、一覧に出ます。', ok: 'OK' };
 function umSet(on) {
   _umMode = !!on; try { localStorage.setItem('gm_umMode', _umMode ? '1' : '0'); } catch (e) {}
-  if (_umMode) setTimeout(function() { try { umCkSync(false); } catch (eS) {} }, 300); // v864: 受付のユーザーを取り込む（30分に1回）
+  if (_umMode) setTimeout(function() { try { umCkNew(); } catch (eS) {} }, 300); // v864: 受付のユーザーを取り込む（全員は30分に1回）・v955: 新しく登録した人はすぐ
   if (!_umMode) _umRef = '';
   if (currentView !== 'current') { switchView('current'); return; }
   renderCurrentView();
@@ -25187,7 +25189,33 @@ function _umCkBuy(k, r) {
   var it = Array.isArray(r.items) ? r.items : [], t = it.length ? (it[0].n || '') + (it[0].q > 1 ? '×' + it[0].q : '') + (it.length > 1 ? ' ほか' + (it.length - 1) + '点' : '') : (r.ev || 'お買い上げ');
   return { t: String(t).slice(0, 40), d: r.d || '', ck: k, amt: r.amt || 0 };
 }
-function umCkSync(force) {
+// v955: 新しく登録したお客さんは、MAP（ユーザー）を開くたび・アプリに戻るたびに、すぐ取り込む。
+//   全員を読み直すのは30分に1回のまま。間は「前に見た後に登録された人」（checkinUsers の createdAt）だけを読む。
+//   新しい人がいなければ読み込みは1回。台帳にまだいない人がいた時だけ、全員の取り込み（umCkSync）を動かす
+var _umNewBusy = false;
+function umCkNew() {
+  if (!db || !currentUser || viewingOwnerUid || !state.isEditor || _umCkBusy || _umNewBusy || !_umMode) return;
+  var kAll = 'gm_umCk_' + currentUser.uid, kNew = 'gm_umCkNew_' + currentUser.uid, tAll = 0, since = 0;
+  try { tAll = +localStorage.getItem(kAll) || 0; since = Math.max(tAll, +localStorage.getItem(kNew) || 0); } catch (e0) {}
+  if (!tAll || Date.now() - tAll >= 30 * 60000) { umCkSync(false); return; } // 30分たった（または初めて）は全員を読む
+  _umNewBusy = true;
+  var t0 = Date.now();
+  _bxLoad().then(function() {
+    if (!_bxOn()) return null;
+    return _ckUnionsList(false).then(function(unions) {
+      var un = _ckPickUnion(unions, ''); if (!un) return null;
+      return db.collection('checkinUsers').where('union', '==', un).where('createdAt', '>', firebase.firestore.Timestamp.fromMillis(since - 10 * 60000)).get(); // 端末の時計のずれに10分の余裕
+    });
+  }).then(function(qs) {
+    _umNewBusy = false;
+    if (!qs) return;
+    try { localStorage.setItem(kNew, String(t0)); } catch (e1) {}
+    var have = {}; (state.members || []).forEach(function(m) { if (m.ckNo) have[m.ckNo] = 1; }); // 台帳で消した人も（足し直さない）
+    var nw = 0; qs.forEach(function(d) { if (!have[d.id] && (d.data() || {}).active !== false) nw++; });
+    if (nw) umCkSync(true, true);
+  }).catch(function() { _umNewBusy = false; });
+}
+function umCkSync(force, quiet) {
   if (!db || !currentUser || viewingOwnerUid || !state.isEditor || _umCkBusy) return;
   var key = 'gm_umCk_' + currentUser.uid;
   if (!force) { try { var t0 = +localStorage.getItem(key) || 0; if (Date.now() - t0 < 30 * 60000) return; } catch (e0) {} }
@@ -25263,10 +25291,10 @@ function umCkSync(force) {
       if (res.tr) toast('🎓 受付で研修生になった人を、MAPの研修生にしました（' + res.tr + '人）');
       else if (res.back) toast('受付でユーザーに戻した人を、ユーザー台帳に戻しました（' + res.back + '人）');
       else if (res.add || res.link) toast('🎫 受付からユーザーを取り込みました（新しく ' + res.add + '人' + (res.link ? '・つないだ ' + res.link + '人' : '') + '）');
-      else if (force) toast('🎫 受付と同じです' + (res.noRef ? '（紹介者がMAPで受付とつながっていない人 ' + res.noRef + '人）' : ''));
+      else if (force && !quiet) toast('🎫 受付と同じです' + (res.noRef ? '（紹介者がMAPで受付とつながっていない人 ' + res.noRef + '人）' : ''));
       return res;
     });
-  }).catch(function(e) { _umCkBusy = false; if (force) toast('受付のユーザーを読めませんでした: ' + (e && e.message || '')); });
+  }).catch(function(e) { _umCkBusy = false; if (force && !quiet) toast('受付のユーザーを読めませんでした: ' + (e && e.message || '')); });
 }
 function _umCss() {
   if (document.getElementById('umCss')) return;
