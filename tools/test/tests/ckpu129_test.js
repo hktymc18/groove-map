@@ -59,7 +59,7 @@ const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebK
     const t = await o.ev(`document.getElementById('nwArea').innerText`);
     c('iPhone（Safari）は通知のボタンを出さず、ホーム画面に追加の案内に「通知も受け取れます」', !(await o.ev(`!!document.getElementById('nwPush')`)) && /お知らせの通知も受け取れます/.test(t), t);
     const h = JSON.parse(await o.ev(`(function(){ var m=document.querySelector('link[rel="manifest"]'); var mf=m?JSON.parse(decodeURIComponent(m.href.replace(/^data:application\\/manifest\\+json,/,''))):null; return JSON.stringify({ cap: (document.querySelector('meta[name="apple-mobile-web-app-capable"]')||{}).content||'', title: (document.querySelector('meta[name="apple-mobile-web-app-title"]')||{}).content||'', mf: mf }); })()`));
-    c('ユーザーのカードは「ホーム画面のアプリ」の印（このカードを開く・standalone）', h.cap === 'yes' && h.title === 'NAVIGATOR Beauty' && h.mf && h.mf.display === 'standalone' && h.mf.start_url === 'https://hktymc18.github.io/groove-map/checkin/index.html#c=' + tok, JSON.stringify(h));
+    c('ユーザーのカードは「ホーム画面のアプリ」の印（このカードを開く・standalone）', h.cap === 'yes' && h.title === 'N Beauty' && h.mf.name === 'N Beauty' && /icon-nb-192/.test(h.mf.icons[0].src) && h.mf && h.mf.display === 'standalone' && h.mf.start_url === 'https://hktymc18.github.io/groove-map/checkin/index.html#c=' + tok, JSON.stringify(h));
     await o.page.screenshot({ path: OUT + '/ckpu129_iphone.png' });
     c('エラーなし（iPhone）', !o.errs.length, o.errs.join('/'));
     await o.ctx.close();
