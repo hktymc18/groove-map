@@ -198,7 +198,7 @@ NAVIGATOR のタブで `JSON.stringify(window._nsLast)` を時々見る。`ym` �
 - テスト：`node tools/test/tests/ns891_test.js`（`ns_run.js`。偽の Nu Skin でグループ・チーム・プロキシを読み、確認の一覧まで出す。名前・「詳細」の中身を返さないこと、ログイン画面・無い月で止まることも見る）。`node tools/test/tests/ns890_test.js`（`read_table.js` と NAVIGATOR 側）。
 - `ns_run.js` の中には `read_table.js` と同じ中身が埋め込んである（コネクタはファイルを1つしか読めず、中から別のファイルも読めないため）。`read_table.js` を直したら `ns_run.js` の `READER` にも同じものを入れる。違うと ns891 が落ちる。
 - コネクタの `browser_run_code_unsafe` は、呼び出しをまたいで値を残さない。月は a で今のタブの `window.__nsArgs` に置いて渡す。
-- 本物で起きたこと（2026/11）：# だけ変えても前に開いたプロキシの画面が残り、グループとチームを取り違えた → `ns_run.js` はページを開き直す。閉じるボタンは文字の無いアイコン（`em.ns-icon-close`）。最後の BR のプロキシが1回目で開かないことがある → 1回だけやり直す。
+- 本物で起きたこと（2026/11）：# だけ変えても前に開いたプロキシの画面が残り、グループとチームを取り違えた → `ns_run.js` はページを開き直す。閉じるボタンは文字の無いアイコン（`em.ns-icon-close`）。最後の BR のプロキシが1回目で開かないことがある → 1回だけやり直す。別の月の MAP を開いたまま始めると、その月の MAP だけにいる人が外れた（12月を開いて11月を取り込んだ時）→ MAP の名前で絞らず、0 の人も全員渡す（一覧では折りたたまれる）。
 - NAVIGATOR 側：`app.js` の「v890: Nu Skin のポイント」の所。`nsImport`・`_nsItems`・`nsSave` がある。名前は空白・全角半角・髙／﨑をそろえて突き合わせる。手で選んだ人は `m.nsName` に覚える。
 - 本物の作り（2026/11 に確かめた）：月とレベルは `select`、表は `table.downline-table`（見出しは `th > span`）で `div.downlineScroller` がスクロールする。チームの表は BBLK・GSV・LTSV の並びで PSV が無い。テストの偽ページ D がこの作り。
 - 名前の字が違う人（例：「德」と「徳」）は自動では合わない。本人が一覧のプルダウンで選ぶと、次から自動で合う。
