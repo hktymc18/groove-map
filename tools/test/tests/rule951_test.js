@@ -8,6 +8,9 @@ T.run(async () => {
   w._featCfg = {};
   w.switchView('events'); w.setEventsMode('calendar'); await sleep(60);
   const grid = () => w.document.getElementById('evCalGrid');
+  const wk = () => grid().children.length; // 月の週の数（4〜6）
+  const want = (b) => String(wk() < 6 ? Math.round(b * 6 / wk()) : b); // v954：5週・4週の月は段を増やして、6週の月と同じ間かくに
+  const slots = () => $$('#evCalGrid .ev-cell')[10].querySelectorAll('.ev-cell-bars > .ev-slot').length;
   c('機能が出ていない人：線は出ない', !grid().classList.contains('ruled'));
   w.openCalSettings(); await sleep(30);
   c('機能が出ていない人：設定にも出ない', !!$('#calSetOv') && !/手帳の線/.test($('#calSetOv').textContent));
@@ -16,9 +19,11 @@ T.run(async () => {
   w._featCfg = { calrule: { on: false, testers: [me] } };
   w.renderCalendar(); await sleep(30);
   c('先に見られる人：最初からオンで線が出る', grid().classList.contains('ruled'));
-  c('線の数＝予定の段の数（スマホ 8）', grid().style.getPropertyValue('--rn') === '8' && $$('#evCalGrid .ev-cell')[10].querySelectorAll('.ev-cell-bars > .ev-slot').length <= 8);
+  c('線の数＝予定の段の数（スマホは6週の月で8・5週は10・4週は12）', grid().style.getPropertyValue('--rn') === want(8) && slots() <= +want(8), wk() + '週 ' + grid().style.getPropertyValue('--rn'));
   const css = [...w.document.querySelectorAll('style')].map((s) => s.textContent).join('\n') + w.document.documentElement.innerHTML;
-  c('線は段の高さ（マス ÷ 段の数）ごとの薄い線', /\.ev-cal-grid\.ruled \.ev-cell-bars\{background-image:linear-gradient\(to bottom,transparent calc\(100% - 1px\)/.test(css) && /background-size:100% calc\(100% \/ var\(--rn,8\)\)/.test(css));
+  c('線は段の高さ（マス ÷ 段の数）ごとの薄い線', /\.ev-cal-grid\.ruled \.ev-cell-bars::before\{[^}]*background-image:linear-gradient\(to bottom,transparent calc\(100% - 1px\)/.test(css));
+  c('v953：一番下の段の線は引かない（線を引く所は、上から 段の数−1 段分・1段の高さはそのまま）', /height:calc\(100% \* \(var\(--rn,8\) - 1\) \/ var\(--rn,8\)\)/.test(css) && /background-size:100% calc\(100% \/ \(var\(--rn,8\) - 1\)\)/.test(css));
+  c('v953：線は予定の帯の下（帯が隠れない）', /\.ev-cal-grid\.ruled \.ev-cell-bars\{position:relative;z-index:0\}/.test(css) && /::before\{[^}]*z-index:-1/.test(css));
   w.openCalSettings(); await sleep(30);
   c('設定に「手帳の線」とテスト中の印', /手帳の線/.test($('#calSetOv').textContent) && /テスト中/.test($('#calSetOv').textContent));
   w.setCalRule(false); await sleep(30);
@@ -28,11 +33,18 @@ T.run(async () => {
   w.closeCalSettings && w.closeCalSettings(); await sleep(260);
   // 6週の月でも段の数は同じ（段の高さに合わせて線も縮む）
   w.calShiftMonth(1); await sleep(40);
-  c('次の月（週の数が変わっても）線の数は段と同じ 8', grid().classList.contains('ruled') && grid().style.getPropertyValue('--rn') === '8');
+  c('次の月も、線の数は週の数に合わせた段と同じ', grid().classList.contains('ruled') && grid().style.getPropertyValue('--rn') === want(8), wk() + '週 ' + grid().style.getPropertyValue('--rn'));
+  // 6週・5週の両方を確かめる（どちらかになるまで月を進める）
+  const seen = {}; for (let i = 0; i < 14 && !(seen[5] && seen[6]); i++) { seen[wk()] = grid().style.getPropertyValue('--rn'); w.calShiftMonth(1); await sleep(15); }
+  c('v954：6週の月は8段・5週の月は10段（スマホ・段の間かくがそろう）', seen[6] === '8' && seen[5] === '10', JSON.stringify(seen));
+  w.setCalRule(false); await sleep(20);
+  c('v954：線がオフなら、5週の月も今まで通り8段', grid().style.getPropertyValue('--rn') === '8' && slots() === 8);
+  w.setCalRule(true); await sleep(20);
+  w.closeCalSettings && w.closeCalSettings(); await sleep(260);
   // 全員に公開
   w._featCfg = { calrule: { on: true, testers: [] } }; w.renderCalendar(); await sleep(20);
   c('全員に公開でも出る', grid().classList.contains('ruled'));
   // PC は 6段
   setWH(1440, 900); w._uxSync && w._uxSync(); w.renderCalendar(); await sleep(60);
-  c('PC：線の数は 6（PCの段の数）', w.isPCMode() ? grid().style.getPropertyValue('--rn') === '6' : true, grid().style.getPropertyValue('--rn'));
+  c('PC：線の数は PC の段の数（6週の月で6・5週は7）', w.isPCMode() ? grid().style.getPropertyValue('--rn') === want(6) : true, wk() + '週 ' + grid().style.getPropertyValue('--rn'));
 });

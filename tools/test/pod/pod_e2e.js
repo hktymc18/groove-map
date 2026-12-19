@@ -77,6 +77,8 @@ async function signUp(email) {
     pg.on('console', (m) => { if (m.type() === 'error') console.log('  [console]', m.type(), m.text().slice(0, 300)); });
     pg.on('dialog', (d) => { pg._dialogs = (pg._dialogs || 0) + 1; d.type() === 'prompt' ? d.accept(dialogs.length ? dialogs.shift() : d.defaultValue()) : d.accept(); });
     await pg.goto('http://127.0.0.1:8766/pod/?emu=1');
+    await pg.waitForSelector('#li-mail');
+    if (who === 'wait') await pg.screenshot({ path: path.join(OUT, '01_login.png') });
     await pg.fill('#li-mail', who + '@example.test'); await pg.fill('#li-pass', 'test-pass-1');
     await pg.click('[data-act=login]');
     await pg.waitForFunction(() => !/読み込み中/.test(document.getElementById('app').textContent) && !document.getElementById('li-mail'), null, { timeout: 15000 });
@@ -194,6 +196,17 @@ async function signUp(email) {
   // 聞ける人
   await pg.click('[data-act=go][data-h="#/admin/people"]');
   await pg.waitForSelector('#pq');
+  // 探す欄で日本語の変換ができる（変換中に欄が作り直されない・確定したら絞り込む）
+  await pg.evaluate(() => { window.__pq = document.getElementById('pq'); });
+  await pg.focus('#pq');
+  const cdp = await pg.context().newCDPSession(pg);
+  await cdp.send('Input.imeSetComposition', { text: 'きく', selectionStart: 2, selectionEnd: 2 });
+  await sleep(300);
+  c('探す欄：変換中に欄が作り直されない', await pg.evaluate(() => document.getElementById('pq') === window.__pq && document.activeElement === window.__pq));
+  await cdp.send('Input.insertText', { text: '聞く' });
+  await pg.waitForFunction(() => document.querySelectorAll('#plist tr').length === 2, null, { timeout: 5000 }).catch(() => {});
+  c('探す欄：確定した「聞く」で絞り込める', await pg.evaluate(() => document.getElementById('pq').value === '聞く' && document.querySelectorAll('#plist tr').length === 2 && /架空 聞く人/.test(document.getElementById('plist').textContent)));
+  await shot(pg, '17_admin_people');
   await (await pg.$('tr:has-text("架空 聞く人") [data-act=acc]')).click();
   await pg.waitForFunction(() => /聞ける人：3人/.test(document.getElementById('adm').textContent), null, { timeout: 8000 });
   c('運ぶ人が「聞く人」を聞ける人にできる', !!(await adminGet(env, 'podAccess/' + U.me)));
@@ -244,12 +257,29 @@ async function signUp(email) {
   await pg.waitForFunction(() => /架空の回2/.test((document.querySelector('.resume') || {}).textContent || ''), null, { timeout: 5000 }).catch(() => {});
   c('次は第2回をすすめる', /架空の回2/.test(await pg.textContent('.resume')));
   await shot(pg, '32_home_after1');
+  c('再生ボタンは橙（続きからの丸・再生の帯の大きいボタン）', await pg.evaluate(() => {
+    const bg = q => { const el = document.querySelector(q); return el ? getComputedStyle(el).backgroundColor : ''; };
+    return bg('.resume .pbtn') === 'rgb(252, 124, 1)' && bg('#pl-toggle') === 'rgb(252, 124, 1)';
+  }));
+  c('タグの色：聞いた回は「聞いた」（ピンク）・途中の回は「途中」（オレンジ）・まだの回は NEW（青）', await pg.evaluate(() => {
+    const t = [...document.querySelectorAll('.ep .tag')].map((x) => x.className + ':' + x.textContent);
+    const bg = (sel) => { const e = document.querySelector(sel); return e ? getComputedStyle(e).backgroundColor : ''; };
+    return t.some((x) => /done:聞いた/.test(x)) && t.some((x) => /mid:途中/.test(x)) && t.some((x) => /new:NEW/.test(x))
+      && bg('.ep .tag.done') === 'rgb(241, 192, 192)' && bg('.ep .tag.mid') === 'rgb(252, 124, 1)' && bg('.ep .tag.new') === 'rgb(77, 181, 254)';
+  }));
 
-  // 第2回（問題あり）
-  await pg.click('.resume .pbtn');
-  await pg.waitForFunction(() => /架空の回2/.test(document.getElementById('pl-ttl').textContent) && document.getElementById('au').currentTime > 1, null, { timeout: 15000 });
+  // 第2回（問題あり）：連続再生（既定は ON）で、第1回が終わると自動で始まる
+  c('連続再生のボタンは最初 ON', /連続再生 ON/.test(await pg.textContent('#pl-auto')));
+  await pg.waitForFunction(() => /架空の回2/.test(document.getElementById('pl-ttl').textContent) && !document.getElementById('au').paused && document.getElementById('au').currentTime > 1, null, { timeout: 20000 }).catch(() => {});
+  c('連続再生：第1回が終わると第2回が自動で始まる', await pg.evaluate(() => /架空の回2/.test(document.getElementById('pl-ttl').textContent) && !document.getElementById('au').paused));
+  await shot(pg, '36_autonext');
+  await pg.$eval('#pl-auto', (b) => b.click());   // 画面の下はエミュレータの注意書きが重なるので、直接押す
+  c('連続再生を OFF にできる（端末に覚える）', /連続再生 OFF/.test(await pg.textContent('#pl-auto')) && await pg.evaluate(() => localStorage.getItem('pod-auto') === '0'));
   await pg.waitForFunction(() => /確認テストを受けられます/.test(document.getElementById('toast').textContent), null, { timeout: 40000 });
   c('問題のある回：9割聞くと「確認テストを受けられます」', true);
+  await pg.waitForFunction(() => document.getElementById('au').ended, null, { timeout: 15000 }).catch(() => {});
+  await sleep(1500);
+  c('連続再生 OFF：終わっても次の回へ進まない', await pg.evaluate(() => /架空の回2/.test(document.getElementById('pl-ttl').textContent) && document.getElementById('au').paused));
   await pg.click('.ep:has-text("架空の回2")');
   const answer = async (wrongQ) => {
     await pg.click('[data-act=test]');
@@ -258,6 +288,10 @@ async function signUp(email) {
       const q = pg.locator('.q').nth(i);
       const n = Number(((await q.locator('.qt').textContent()).match(/問題(\d)/) || [])[1]);
       await q.locator('.ch', { hasText: n === wrongQ ? 'ちがう' : '答え' }).first().click();
+    }
+    if (wrongQ === 0) {
+      await shot(pg, '34_test_picked');
+      c('選んだ答えは黄（文字は黒）', await pg.evaluate(() => { const el = document.querySelector('.ch.on'); const cs = el && getComputedStyle(el); return !!cs && cs.backgroundColor === 'rgb(248, 212, 74)' && cs.color === 'rgb(0, 0, 0)'; }));
     }
     await pg.click('[data-act=submit]');
     await pg.waitForSelector('.result', { timeout: 15000 });
@@ -269,6 +303,11 @@ async function signUp(email) {
   await pg.click('.back');
   await answer(0);
   c('全部正解で合格', /合格/.test(await pg.textContent('.result')));
+  c('合格！は濃い橙・次の回へは空色（文字は黒）', await pg.evaluate(() => {
+    const big = document.querySelector('.result .big.pass'), nx = document.querySelector('.result .btn.next');
+    return !!big && !!nx && getComputedStyle(big).color === 'rgb(234, 97, 5)'
+      && getComputedStyle(nx).backgroundColor === 'rgb(77, 181, 254)' && getComputedStyle(nx).color === 'rgb(0, 0, 0)';
+  }));
   await shot(pg, '34_test_pass');
   const p2 = await adminGet(env, 'podProg/' + U.me + '_' + t2.id);
   c('記録に合格・回数（2回）・点数（5）が残る', p2 && p2.passedAt && p2.tries === 2 && p2.score === 5);
@@ -276,6 +315,7 @@ async function signUp(email) {
   await pg.click('.back');
   await pg.waitForFunction(() => /合格/.test(document.getElementById('app').textContent), null, { timeout: 5000 }).catch(() => {});
   c('一覧に「合格」が出る', /合格/.test(await pg.textContent('#app')));
+  c('合格のタグは珊瑚色（文字は黒）', await pg.evaluate(() => { const el = document.querySelector('#app .tag.pass'); const cs = el && getComputedStyle(el); return !!cs && cs.backgroundColor === 'rgb(240, 128, 120)' && cs.color === 'rgb(0, 0, 0)'; }));
   await shot(pg, '35_home_after2');
   await pg.close();
 

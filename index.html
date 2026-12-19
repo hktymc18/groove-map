@@ -1316,7 +1316,8 @@ body.light .ev-cell.alt{background:rgba(0,0,0,.04)}
 /* v302: マス内を10スロットの時間帯グリッドに（18時≒中央。空きスロット＝空き時間が見える） */
 .ev-cell-bars{display:flex;flex-direction:column;flex:1;min-height:0;gap:0;margin-top:0;width:100%}
 /* v951: 手帳の線（新機能のテスト calrule）。予定の段（.ev-slot・スマホ8／PC6）の境目に薄い線。段の高さに合わせて伸び縮みするので5週・6週の月でもそろう */
-.ev-cal-grid.ruled .ev-cell-bars{background-image:linear-gradient(to bottom,transparent calc(100% - 1px),color-mix(in srgb,var(--text-dim) 28%,transparent) calc(100% - 1px));background-size:100% calc(100% / var(--rn,8));background-repeat:repeat-y}
+/* v953: 一番下の段の線はマスの区切り線と重なるので引かない（段と段の間だけ＝段の数−1本）。線は予定の帯の下（z-index:-1） */
+.ev-cal-grid.ruled .ev-cell-bars{position:relative;z-index:0}.ev-cal-grid.ruled .ev-cell-bars::before{content:'';position:absolute;left:0;right:0;top:0;height:calc(100% * (var(--rn,8) - 1) / var(--rn,8));z-index:-1;pointer-events:none;background-image:linear-gradient(to bottom,transparent calc(100% - 1px),color-mix(in srgb,var(--text-dim) 28%,transparent) calc(100% - 1px));background-size:100% calc(100% / (var(--rn,8) - 1));background-repeat:repeat-y}
 .ev-slot{flex:1 1 0;min-height:0;overflow:visible;display:flex;align-items:stretch;padding-bottom:1px} /* v350: 連日帯が罫線の上まで塗れるようvisible（文字は.ev-bar側でクリップ） */
 .ev-slot .ev-bar{height:auto;display:flex;align-items:center;line-height:1;min-width:0;max-width:100%} /* v353: slotをvisibleにした副作用で文字幅に広がるのを防止 */
 .ev-slot .ev-bar.bar-tall{height:calc(100% - 1px);align-items:flex-start;padding-top:2px;white-space:normal;line-height:1.25;overflow:hidden} /* v386: 長時間予定の縦伸び帯 */
@@ -3188,6 +3189,7 @@ body .sm1-r .fb .fbr,body .p2fb .fbr{filter:drop-shadow(0 1px 0 rgba(140,90,0,.2
   <div class="pcs-item" id="pcsFit" style="display:none" onclick="fitOpen()" title="マイトレーニング（オーナー専用）"><span class="pcs-ic" style="background:linear-gradient(160deg,rgba(255,255,255,.45),transparent 55%),#F472B6;box-shadow:0 3px 12px rgba(244,114,182,.5)"><svg class="nav-svg" viewBox="0 0 24 24"><path d="M2.5 12h2M19.5 12h2"/><rect x="4.5" y="8" width="3" height="8" rx="1"/><rect x="16.5" y="8" width="3" height="8" rx="1"/><path d="M7.5 12h9"/></svg></span><span class="pcs-lb">筋トレ</span></div>
   <div class="pcs-item" id="pcsRv" style="display:none" onclick="rvOpen()" title="使い勝手レビュー"><span class="pcs-ic" style="background:linear-gradient(160deg,rgba(255,255,255,.45),transparent 55%),#F6C744;box-shadow:0 3px 12px rgba(246,199,68,.5)"><svg class="nav-svg" viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg></span><span class="pcs-lb">レビュー</span></div><!-- v818 -->
   <div class="pcs-item" id="pcsGuide" onclick="gdMenu()" title="使い方ガイド"><span class="pcs-ic" style="background:linear-gradient(160deg,rgba(255,255,255,.45),transparent 55%),#5AD7FF;box-shadow:0 3px 12px rgba(38,199,179,.5)"><svg class="nav-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 015 .9c0 1.7-2.5 2.2-2.5 3.7"/><circle cx="12" cy="17" r=".6"/></svg></span><span class="pcs-lb">使い方</span></div><!-- v755 -->
+  <div class="pcs-item" id="pcsSet" onclick="setOpen()" title="設定（通知・カレンダー・見た目・プロフィール）"><span class="pcs-ic" style="background:linear-gradient(160deg,rgba(255,255,255,.45),transparent 55%),#9CA3AF;box-shadow:0 3px 12px rgba(120,120,130,.45)"><svg class="nav-svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.65 1.65 0 004.6 15a1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 4.6a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg></span><span class="pcs-lb">設定</span></div><!-- v952: PCの設定（スマホと同じ設定のページ） -->
   <div class="pcs-spacer"></div>
 </aside>
 
@@ -3201,7 +3203,7 @@ body .sm1-r .fb .fbr,body .p2fb .fbr{filter:drop-shadow(0 1px 0 rgba(140,90,0,.2
     </div>
     <div id="sharedMapBtn" style="display:none;font-size:11px;padding:4px 10px;border-radius:12px;cursor:pointer;font-family:'Inter','IBM Plex Mono',monospace;border:1px solid var(--purple);color:var(--purple);background:var(--purple-dim);white-space:nowrap" onclick="openSharedDashboard()">共有MAP <span id="sharedMapCount"></span></div>
     <div class="user-dot" id="userDot" title=""></div>
-    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:1px"><div id="versionTag" onclick="openReleaseNotes()" style="font-size:9px;color:var(--text-dim);font-family:Inter,IBM Plex Mono,monospace;opacity:0.5;letter-spacing:0.5px;cursor:pointer" title="お知らせ（アップデート情報）">v951</div><div id="lastSavedTag" style="font-size:9px;color:var(--text-dim);font-family:Inter,IBM Plex Mono,monospace;opacity:0.5"></div></div>
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:1px"><div id="versionTag" onclick="openReleaseNotes()" style="font-size:9px;color:var(--text-dim);font-family:Inter,IBM Plex Mono,monospace;opacity:0.5;letter-spacing:0.5px;cursor:pointer" title="お知らせ（アップデート情報）">v954</div><div id="lastSavedTag" style="font-size:9px;color:var(--text-dim);font-family:Inter,IBM Plex Mono,monospace;opacity:0.5"></div></div>
   </div>
 </header>
 
@@ -4158,7 +4160,7 @@ body .sm1-r .fb .fbr,body .p2fb .fbr{filter:drop-shadow(0 1px 0 rgba(140,90,0,.2
   </div>
 </div>
 
-<script>window.GM_EXPECT_JS='v951';</script>
-<script src="app.js?v=v951"></script>
+<script>window.GM_EXPECT_JS='v954';</script>
+<script src="app.js?v=v954"></script>
 </body>
 </html>

@@ -985,19 +985,39 @@ service cloud.firestore {
 
     // 🖤 v26: 会員証デザインの解禁スイッチ（checkinConfig/launch）。
     //   会員証は未ログインで開くので誰でも読める（中身は解禁のON/OFFと予約日時だけ）。書けるのはオーナーだけ
+    // 💜 受付v201: ユニオンごとの Beauty の設定（checkinConfig/beauty.un.{ユニオン}）の形
+    function ckBunOk(u) {
+      return u is map
+        && u.keys().hasOnly(['on', 'inv', 'cs', 'instant', 'nos', 'csNos'])
+        && u.get('on', false) is bool && u.get('instant', false) is bool
+        && u.get('inv', 'test') in ['all', 'test'] && u.get('cs', 'test') in ['all', 'test']
+        && u.get('nos', []) is list && u.get('nos', []).size() <= 300
+        && u.get('csNos', []) is list && u.get('csNos', []).size() <= 100;
+    }
     match /checkinConfig/{id} {
       allow get: if true;
       allow list: if false;
       // 💜 受付v119: 準備中のユーザー機能を見られる確認メンバー（オーナーだけが指定）
       allow create, update: if isOwnerUid() && id == 'beauty'
         // 受付v199: un＝ユニオンごとの Beauty の設定（{ ユニオン: { on, inv, cs, instant } }）
-        && request.resource.data.keys().hasOnly(['testers', 'cardNos', 'csOpen', 'csNos', 'instant', 'un', 'by', 'at'])
+        && request.resource.data.keys().hasOnly(['testers', 'cardNos', 'csOpen', 'csNos', 'instant', 'un', 'eu', 'by', 'at'])
         && request.resource.data.get('un', {}) is map && request.resource.data.get('un', {}).size() <= 100
         && request.resource.data.get('testers', []) is list && request.resource.data.get('testers', []).size() <= 100
         && request.resource.data.get('csOpen', false) is bool
         && request.resource.data.get('instant', false) is bool
         && request.resource.data.get('csNos', []) is list && request.resource.data.get('csNos', []).size() <= 100
         && request.resource.data.get('cardNos', []) is list && request.resource.data.get('cardNos', []).size() <= 300
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.at == request.time;
+      // 💜 受付v201: ユニオン管理者・リーダーは、自分のユニオンの分（un.{eu}）だけ変えられる。
+      //   on・inv・cs・instant と、そのユニオンで試す人（nos＝INVITATION の会員番号・csNos＝相談を試す会員番号）
+      allow update: if id == 'beauty'
+        && request.resource.data.get('eu', '') is string && request.resource.data.get('eu', '').size() > 0
+        && (isCkCoreAdmin(request.resource.data.eu) || isCkLeader(request.resource.data.eu))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['un', 'eu', 'by', 'at'])
+        && request.resource.data.un is map
+        && request.resource.data.un.diff(resource.data.get('un', {})).affectedKeys().hasOnly([request.resource.data.eu])
+        && ckBunOk(request.resource.data.un[request.resource.data.eu])
         && request.resource.data.by == request.auth.uid
         && request.resource.data.at == request.time;
       allow create, update: if isOwnerUid() && id == 'launch'
@@ -1279,7 +1299,8 @@ service cloud.firestore {
         && d.tk is string && d.tk.size() == 32 && exists(/databases/$(database)/documents/cards/$(d.tk))
         && get(/databases/$(database)/documents/cards/$(d.tk)).data.get('union', '_') == d.un
         && d.sUid is string && ckDmStaffOk(d.un, d.sUid)
-        && d.topic in ['skin', 'inner', 'body', 'bust', 'other'] && d.st == 'open'
+        // 💜 受付v202: 分野はスタッフが自由に足した言葉も（15文字まで）
+        && d.topic is string && d.topic.size() > 0 && d.topic.size() <= 15 && d.st == 'open'
         && d.cname is string && d.cname.size() <= 40 && d.sName is string && d.sName.size() <= 40
         && d.last is map && d.last.keys().hasOnly(['by', 't', 'at']) && d.last.t is string && d.last.t.size() <= 40
         && d.uRead is int && d.sRead is int && d.upAt is int && d.at == request.time;
@@ -1364,7 +1385,7 @@ service cloud.firestore {
     function ckCsOk(d) {
       return d.keys().hasOnly(['name', 'tags', 'bio', 'off', 'ord', 'by', 'at'])
         && d.get('name', '') is string && d.get('name', '').size() > 0 && d.get('name', '').size() <= 40
-        && d.get('tags', []) is list && d.get('tags', []).size() <= 4 && d.get('tags', []).hasOnly(['skin', 'inner', 'body', 'bust'])
+        && d.get('tags', []) is list && d.get('tags', []).size() <= 8   // 💜 受付v202: 決まった4つ＋自由に足した分野（1つ15文字まで・画面で）
         && d.get('bio', '') is string && d.get('bio', '').size() <= 60
         && d.get('off', false) is bool && d.get('ord', 0) is int
         && d.get('by', '') == request.auth.uid;

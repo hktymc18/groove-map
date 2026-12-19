@@ -11,7 +11,7 @@
  *   回ごとの問題づくり・問題CSV（任意）・公開・聞ける人・記録
  */
 'use strict';
-const APP_VER = 'pod v3';
+const APP_VER = 'pod v9';
 const OWNERS = ['j2DPDAccCygHmR9i5K3bTvHnH0V2', 'E4WT7EHai5c6WANUgASz42Euu1y1'];
 const HEARD_RATIO = 0.9;      // 9割聞いたら聞き終わり
 const SAVE_EVERY = 60000;     // 再生中、記録を書く間隔（ミリ秒）
@@ -107,7 +107,7 @@ async function saveProg(eid, extra) {
 
 // ---------- ログイン・入口 ----------
 function viewLogin(msg) {
-  view('<div class="hd"><h1>NAVIGATOR <small>pod</small></h1></div>'
+  view('<div class="hd"><h1>NAVIGATOR</h1></div><div class="hero" aria-hidden="true">pod</div>'
     + '<div class="card"><p class="muted" style="margin-top:0">NAVIGATOR と同じメールアドレスとパスワードでログインします。</p>'
     + '<label class="l">メールアドレス</label><input class="fld" id="li-mail" type="email" autocomplete="username" inputmode="email">'
     + '<label class="l">パスワード</label><input class="fld" id="li-pass" type="password" autocomplete="current-password">'
@@ -119,8 +119,8 @@ function viewGate(kind) {
   const msg = kind === 'wait'
     ? 'NAVIGATOR pod は、いまは試験中です。<br>聞けるようになったら、お知らせします。'
     : 'このアカウントでは使えません。<br>心当たりがない時は、運営に問い合わせてください。';
-  view('<div class="hd"><h1>NAVIGATOR <small>pod</small></h1></div>'
-    + '<div class="card center"><div style="font-size:40px">🎧</div><p>' + msg + '</p>'
+  view('<div class="hd"><h1>NAVIGATOR</h1></div><div class="hero" aria-hidden="true">pod</div>'
+    + '<div class="card center"><p>' + msg + '</p>'
     + '<p class="muted">' + esc(st.user && st.user.email || '') + '</p>'
     + '<button class="btn sub" data-act="logout">ログアウト</button></div>');
 }
@@ -160,11 +160,11 @@ window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); }
 
 function epState(ep) {
   if (!hasAudio(ep)) return { tag: '<span class="tag">準備中</span>', txt: '音声の準備中です' };
-  if (isPassed(ep.id)) return { tag: '<span class="tag ok">合格</span>', txt: '聞き終わり・テスト合格' };
-  if (isHeard(ep.id) && !hasTest(ep)) return { tag: '<span class="tag ok">聞いた</span>', txt: '聞き終わり' };
-  if (isHeard(ep.id)) { const p = P(ep.id); return { tag: '<span class="tag heard">テスト待ち</span>', txt: p.tries ? '前回のテスト ' + p.score + ' / 5' : '聞き終わり。確認テストを受けられます' }; }
+  if (isPassed(ep.id)) return { tag: '<span class="tag pass">合格</span>', txt: '聞き終わり・テスト合格' };
+  if (isHeard(ep.id) && !hasTest(ep)) return { tag: '<span class="tag done">聞いた</span>', txt: '聞き終わり' };
+  if (isHeard(ep.id)) { const p = P(ep.id); return { tag: '<span class="tag wait">テスト待ち</span>', txt: p.tries ? '前回のテスト ' + p.score + ' / 5' : '聞き終わり。確認テストを受けられます' }; }
   const pos = resumePos(ep);
-  if (pos > 0) return { tag: '<span class="tag new">途中</span>', txt: '続きから ' + fmt(pos) + (ep.dur ? ' / ' + fmt(ep.dur) : ''), pct: ep.dur ? Math.min(100, (P(ep.id).far || pos) / ep.dur * 100) : 0 };
+  if (pos > 0) return { tag: '<span class="tag mid">途中</span>', txt: '続きから ' + fmt(pos) + (ep.dur ? ' / ' + fmt(ep.dur) : ''), pct: ep.dur ? Math.min(100, (P(ep.id).far || pos) / ep.dur * 100) : 0 };
   return { tag: '<span class="tag new">NEW</span>', txt: ep.dur ? fmt(ep.dur) : '未再生' };
 }
 // 次に聞く回：最後に聞いた回が途中ならそれ。でなければ、シリーズ順で最初の「まだ終わっていない」回
@@ -207,12 +207,12 @@ function viewEp(eid) {
   const x = epState(ep), p = P(eid), heard = isHeard(eid);
   let html = '<button class="back" data-act="go" data-h="#/">‹ 一覧</button>'
     + '<div class="card"><div class="muted">' + esc(epLabel(ep)) + (ep.dur ? ' ・ ' + fmt(ep.dur) : '') + '</div>'
-    + '<h2 style="margin:4px 0 8px;font-size:19px">' + esc(ep.title) + '</h2>'
+    + '<h2 class="ttl-l">' + esc(ep.title) + '</h2>'
     + '<div class="row2">' + x.tag + '<span class="muted">' + esc(x.txt) + '</span></div>';
   {
     if (hasAudio(ep)) {
       const pos = resumePos(ep), playing = cur && cur.eid === eid && !au.paused;
-      html += '<div style="margin-top:14px" class="row2"><button class="btn" data-act="play" data-id="' + esc(eid) + '">' + (playing ? ICON_PAUSE.replace('<svg', '<svg width="18" height="18"') + ' 一時停止' : ICON_PLAY.replace('<svg', '<svg width="18" height="18"') + (pos > 0 ? ' 続きから再生（' + fmt(pos) + '）' : ' 再生')) + '</button>'
+      html += '<div style="margin-top:14px" class="row2"><button class="btn play" data-act="play" data-id="' + esc(eid) + '">' + (playing ? ICON_PAUSE.replace('<svg', '<svg width="18" height="18"') + ' 一時停止' : ICON_PLAY.replace('<svg', '<svg width="18" height="18"') + (pos > 0 ? ' 続きから再生（' + fmt(pos) + '）' : ' 再生')) + '</button>'
         + (pos > 0 && heard ? '<button class="btn sub" data-act="play" data-id="' + esc(eid) + '" data-from="0">最初から</button>' : '') + '</div>';
       if (!heard) html += '<div class="rule">1回目は、早送り・速さの変更はできません（戻す・一時停止はできます）。9割聞くと「聞き終わり」になり、' + (hasTest(ep) ? '確認テストを受けられます。' : '2回目から早送りと速さの変更ができます。') + '</div>';
       else html += '<p class="muted" style="margin-bottom:0">聞き終わった回は、早送りと速さの変更ができます。</p>';
@@ -241,13 +241,13 @@ function viewTest(eid) {
   const ep = epById(eid), t = st.test;
   if (!ep || !t || t.eid !== eid) { go('#/ep/' + encodeURIComponent(eid)); return; }
   let html = '<button class="back" data-act="go" data-h="#/ep/' + encodeURIComponent(eid) + '">‹ 戻る</button>'
-    + '<div class="muted">' + esc(epLabel(ep)) + '</div><h2 style="margin:2px 0 12px;font-size:18px">確認テスト ・ ' + esc(ep.title) + '</h2>';
+    + '<div class="muted">' + esc(epLabel(ep)) + '</div><h2 class="ttl-l" style="margin-bottom:18px">確認テスト ・ ' + esc(ep.title) + '</h2>';
   if (t.result) {
     const r = t.result;
     if (r.score === 5) {
       const nx = epsOf(ep.sid).find((e) => e.prev === eid);
-      html += '<div class="card result"><div style="font-size:42px">🎉</div><div class="big" style="color:var(--ok)">合格！</div><p>5問全部正解です。</p>'
-        + (nx ? '<p>次は「' + esc(nx.title) + '」です。</p><button class="btn wide" data-act="go" data-h="#/ep/' + encodeURIComponent(nx.id) + '">次の回へ</button>'
+      html += '<div class="card result"><div style="font-size:42px">🎉</div><div class="big pass">合格！</div><p>5問全部正解です。</p>'
+        + (nx ? '<p>次は「' + esc(nx.title) + '」です。</p><button class="btn wide next" data-act="go" data-h="#/ep/' + encodeURIComponent(nx.id) + '">次の回へ</button>'
           : '<p class="muted">このシリーズの最後の回です。</p><button class="btn wide" data-act="go" data-h="#/">一覧へ</button>') + '</div>';
     } else {
       html += '<div class="card result"><div class="muted">結果</div><div class="big">' + r.score + ' <span style="font-size:22px">/ 5</span></div>'
@@ -316,10 +316,32 @@ async function playEp(eid, from) {
       if (au.readyState >= 1) seek(); else au.addEventListener('loadedmetadata', seek, { once: true });
     }
     await au.play();
+    prefetchNext(ep);
   } catch (e) { console.warn('play', e); toast('再生できませんでした（' + ((e && (e.code || e.name)) || '不明') + '）。'); }
   setMediaSession(ep);
   updatePlayer();
   render();
+}
+// 連続再生：聞き終わったら、一覧の順（シリーズの順→回の順）で次の公開中の回へ。既定は ON（端末ごとに覚える）
+const autoOn = () => recall('pod-auto') !== '0';
+function nextInList(ep) {
+  const L = [];
+  st.series.forEach((s) => epsOf(s.id).forEach((e) => { if (hasAudio(e) && e.pub !== false) L.push(e); }));
+  const i = L.findIndex((e) => e.id === ep.id);
+  return i >= 0 ? L[i + 1] || null : null;
+}
+// 画面を消している間に次へ移れるよう、次の回の音声の URL を先に取っておく（取りに行く間に止められないように）
+function prefetchNext(ep) {
+  const nx = autoOn() && nextInList(ep);
+  if (nx && !urlCache[nx.path]) storage.ref(nx.path).getDownloadURL().then((u) => { urlCache[nx.path] = u; }).catch(() => {});
+}
+function playNextAuto() {
+  if (!cur || !autoOn()) return false;
+  const nx = nextInList(epById(cur.eid));
+  if (!nx) return false;
+  toast('次の回：' + nx.title);
+  playEp(nx.id);
+  return true;
 }
 function flush() {
   if (!cur) return;
@@ -374,7 +396,7 @@ au.addEventListener('timeupdate', () => {
 });
 au.addEventListener('play', () => { if (cur) cur.wall = performance.now(); updatePlayer(); refreshPlayButtons(); });
 au.addEventListener('pause', () => { flush(); updatePlayer(); refreshPlayButtons(); });
-au.addEventListener('ended', () => { if (cur) { const d = epDur(); if (d) cur.far = Math.max(cur.far, d); } checkHeard(); flush(); updatePlayer(); render(); });
+au.addEventListener('ended', () => { if (cur) { const d = epDur(); if (d) cur.far = Math.max(cur.far, d); } checkHeard(); flush(); if (playNextAuto()) return; updatePlayer(); render(); });
 au.addEventListener('loadedmetadata', updatePlayer);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
 window.addEventListener('pagehide', flush);
@@ -390,13 +412,15 @@ function updatePlayer() {
   $('pl-time').textContent = fmt(au.currentTime) + ' / ' + fmt(d);
   $('pl-rate').textContent = (au.playbackRate || 1) + 'x';
   $('pl-rate').disabled = !cur.heard;
+  $('pl-auto').textContent = '連続再生 ' + (autoOn() ? 'ON' : 'OFF');
+  $('pl-auto').classList.toggle('on', autoOn());
   $('pl-note').textContent = cur.heard ? '' : '1回目：早送り・速さの変更はできません（' + Math.round(HEARD_RATIO * 100) + '%で聞き終わり）';
 }
 function setMediaSession(ep) {
   if (!('mediaSession' in navigator) || !ep) return;
   try {
     navigator.mediaSession.metadata = new MediaMetadata({ title: ep.title, artist: 'NAVIGATOR pod', album: epLabel(ep),
-      artwork: [{ src: 'icon-192.png?v=1', sizes: '192x192', type: 'image/png' }, { src: 'icon-512.png?v=1', sizes: '512x512', type: 'image/png' }] });
+      artwork: [{ src: 'icon-192.png?v=2', sizes: '192x192', type: 'image/png' }, { src: 'icon-512.png?v=2', sizes: '512x512', type: 'image/png' }] });
     const set = (k, f) => { try { navigator.mediaSession.setActionHandler(k, f); } catch (e) { /* 対応していない操作 */ } };
     const heard = () => cur && cur.heard;
     set('play', () => au.play());
@@ -654,7 +678,7 @@ function viewAdmEp(eid) {
     db.collection('podKeys').doc(eid).get().then((d) => { if (A.keyOf === eid) { A.key = d.exists ? d.data().a : null; render(); } }).catch(() => {});
   }
   let html = '<button class="back" data-act="go" data-h="#/admin">‹ 管理</button>'
-    + '<div class="muted">' + esc(epLabel(ep)) + '</div><h2 style="margin:2px 0 12px;font-size:19px">' + esc(ep.title) + '</h2>'
+    + '<div class="muted">' + esc(epLabel(ep)) + '</div><h2 class="ttl-l" style="margin-bottom:18px">' + esc(ep.title) + '</h2>'
     + '<div class="card"><label class="l">タイトル</label><input class="fld" id="ed-title" value="' + esc(ep.title) + '">'
     + '<label class="l">シリーズ</label><select class="fld" id="ed-ser">' + st.series.map((s) => '<option value="' + esc(s.id) + '"' + (s.id === ep.sid ? ' selected' : '') + '>' + esc(s.title) + '</option>').join('') + '</select>'
     + '<p class="muted" style="margin:0 0 10px">今は第' + ep.no + '回。順番は、管理の一覧でシリーズの「並べ替え」から変えます。シリーズを移すと、そのシリーズの最後に入ります。</p>'
@@ -833,24 +857,31 @@ async function admPeople() {
   } catch (e) { $('adm').innerHTML = '<div class="card">読み込めませんでした（' + esc(e.code || e.message) + '）</div>'; return; }
   drawPeople();
 }
+// 聞ける人：探す欄は描き直さない（描き直すと、日本語の変換が途中で消える）。下の一覧と人数だけを描き直す
 function drawPeople() {
-  const A = st.adm, qy = norm(A.q || '');
+  const A = st.adm;
+  if (!$('pq')) {
+    $('adm').innerHTML = '<div class="card"><p class="muted" style="margin-top:0">聞ける人：<b style="color:var(--text)" id="pcount"></b>（オーナーはいつでも聞けます）。退会（無効）にした人は、ここに残っていても聞けません。'
+      + (st.owner ? '<br>「運ぶ人」は、音声・問題を入れたり、聞ける人を選んだりできる人です（付け外しはオーナーだけ）。' : '') + '</p>'
+      + '<input class="fld" id="pq" placeholder="名前・ユニオン・メールで探す" value="' + esc(A.q || '') + '"><div id="plist"></div></div>';
+    const q = $('pq');
+    const upd = () => { A.q = q.value; drawPeople(); };
+    q.addEventListener('input', (ev) => { if (!ev.isComposing) upd(); });   // 変換中は待つ
+    q.addEventListener('compositionend', upd);                              // 確定したら探す
+  }
+  const qy = norm(A.q || '');
   const L = A.users.filter((u) => !qy || norm((u.name || '') + (u.union || '') + (u.email || '')).indexOf(qy) >= 0)
     .sort((x, y) => (A.acc[y.id] ? 1 : 0) - (A.acc[x.id] ? 1 : 0) || String(x.name || '').localeCompare(String(y.name || ''), 'ja'));
-  const n = Object.keys(A.acc).length;
-  let html = '<div class="card"><p class="muted" style="margin-top:0">聞ける人：<b style="color:var(--text)">' + n + '人</b>（オーナーはいつでも聞けます）。退会（無効）にした人は、ここに残っていても聞けません。'
-    + (st.owner ? '<br>「運ぶ人」は、音声・問題を入れたり、聞ける人を選んだりできる人です（付け外しはオーナーだけ）。' : '') + '</p>'
-    + '<input class="fld" id="pq" placeholder="名前・ユニオン・メールで探す" value="' + esc(A.q || '') + '">'
-    + '<table class="t"><tr><th>名前</th><th>聞ける</th>' + (st.owner ? '<th>運ぶ人</th>' : '') + '</tr>'
+  $('pcount').textContent = Object.keys(A.acc).length + '人';
+  $('plist').innerHTML = '<table class="t"><tr><th>名前</th><th>聞ける</th>' + (st.owner ? '<th>運ぶ人</th>' : '') + '</tr>'
     + L.slice(0, 300).map((u) => {
       const ac = A.acc[u.id], off = u.status === 'disabled', own = OWNERS.indexOf(u.id) >= 0;
       return '<tr><td>' + esc(u.name || '（名前なし）') + (off ? ' <span class="tag">退会</span>' : '') + (own ? ' <span class="tag ok">オーナー</span>' : '') + '<br><span class="muted">' + esc(u.union || '') + '</span></td>'
         + '<td><button class="sw' + (ac || own ? ' on' : '') + '" data-act="acc" data-id="' + esc(u.id) + '" ' + (own || (ac && ac.mgr && !st.owner) ? 'disabled' : '') + ' aria-label="聞ける"></button></td>'
         + (st.owner ? '<td><button class="sw mgr' + (ac && ac.mgr ? ' on' : '') + '" data-act="mgr" data-id="' + esc(u.id) + '" ' + (own ? 'disabled' : '') + ' aria-label="運ぶ人"></button></td>' : '') + '</tr>';
-    }).join('') + '</table>' + (L.length > 300 ? '<p class="muted">ほか ' + (L.length - 300) + ' 人（探す欄で絞ってください）</p>' : '') + '</div>';
-  $('adm').innerHTML = html;
-  const q = $('pq');
-  q.addEventListener('input', () => { A.q = q.value; const pos = q.selectionStart; drawPeople(); const q2 = $('pq'); q2.focus(); try { q2.setSelectionRange(pos, pos); } catch (e) { /* なし */ } });
+    }).join('') + '</table>'
+    + (!L.length ? '<p class="muted">見つかりません。NAVIGATOR のアカウントがある人だけが出ます（名前の書き方・メールでも探せます）。</p>' : '')
+    + (L.length > 300 ? '<p class="muted">ほか ' + (L.length - 300) + ' 人（探す欄で絞ってください）</p>' : '');
 }
 async function setAccess(uid, on, mgr) {
   const A = st.adm, u = A.users.find((x) => x.id === uid), ref = db.collection('podAccess').doc(uid);
@@ -911,6 +942,7 @@ document.addEventListener('click', async (ev) => {
   if (act === 'toggle') { if (!cur) return; if (au.paused) au.play().catch(() => {}); else au.pause(); return; }
   if (act === 'back') { au.currentTime = Math.max(0, au.currentTime - 15); return; }
   if (act === 'rate') { toggleRates(); return; }
+  if (act === 'auto') { remember('pod-auto', autoOn() ? '0' : '1'); updatePlayer(); toast(autoOn() ? '連続再生：聞き終わったら次の回へ進みます' : '連続再生をやめました'); if (autoOn() && cur) prefetchNext(epById(cur.eid)); return; }
   if (act === 'setrate') { const r = Number(b.dataset.r); au.playbackRate = r; au.defaultPlaybackRate = r; remember('pod-rate', String(r)); toggleRates(false); updatePlayer(); return; }
   if (act === 'test') { startTest(id); return; }
   if (act === 'pick') { st.test.pick[Number(b.dataset.q)] = Number(b.dataset.c); const y = window.scrollY; viewTest(st.test.eid); window.scrollTo(0, y); return; }
