@@ -23,7 +23,7 @@
 const crypto = require('crypto');
 
 // 使ってよい人（Firebase Auth の uid）。2026-12: 馬越さん（app.js の OWNER_UIDS[1]）
-const ALLOWED = ['E4WT7EHai5c6WANUgASz42Euu1y1'];
+const ALLOWED = ['E4WT7EHai5c6WANUgASz42Euu1y1', 'j2DPDAccCygHmR9i5K3bTvHnH0V2']; // 馬越さん・北斗（オーナーの2人）
 // Claude の戻り先として許すホスト（https だけ）
 const REDIRECT_HOSTS = ['claude.ai', 'claude.com'];
 const REDIRECT_PATH = '/api/mcp/auth_callback';

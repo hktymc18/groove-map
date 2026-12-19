@@ -4,7 +4,7 @@ Claude（claude.ai のカスタム接続・Claude Duet など）から、決ま�
 
 - 中身：`functions/navmcp.js`（入口は `functions/index.js` の `navMcp`）
 - テスト：`node tools/test/tests/navmcp_test.js`（にせのデータベース・架空データ）
-- 使える人：`functions/navmcp.js` の `ALLOWED`（Firebase Auth の uid）。今は馬越さんだけ
+- 使える人：`functions/navmcp.js` の `ALLOWED`（Firebase Auth の uid）。今は馬越さんと北斗（オーナーの2人）。人を足す時はここに uid を足して、デプロイし直す
 - 道具：予定は `list_events`・`create_event`・`update_event`、ToDo は `list_todos`・`create_todo`・`update_todo`（`done: true` で完了）
 - できないこと：消す・ユニオン予定・メンバーだけに出す予定や ToDo・ごみ箱や先送り／削除にした ToDo・ほかの人のデータ
 

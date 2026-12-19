@@ -37,6 +37,7 @@ const verifier = crypto.randomBytes(40).toString('base64url'), challenge = crypt
     ['maps/' + OTHER + '/events/x1']: { id: 'x1', type: 'event', title: 'ほかの人の予定', date: '2026-12-18', time: '10:00' }
   };
   const db = fakeDb(store);
+  c('使える人：オーナーの2人（馬越さん・北斗）だけ', N.ALLOWED.length === 2 && N.ALLOWED.indexOf('E4WT7EHai5c6WANUgASz42Euu1y1') >= 0 && N.ALLOWED.indexOf('j2DPDAccCygHmR9i5K3bTvHnH0V2') >= 0 && N.ALLOWED.indexOf(OTHER) < 0, JSON.stringify(N.ALLOWED));
   // ── 案内（.well-known） ──
   const pr = await R(db, 'GET', '/.well-known/oauth-protected-resource');
   c('保護された資源の案内：resource は /mcp・ログイン先はこの URL', pr.status === 200 && pr.body.resource === BASE + '/mcp' && pr.body.authorization_servers[0] === BASE);
