@@ -646,6 +646,12 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/checkinConfig/beauty)
         && get(/databases/$(database)/documents/checkinConfig/beauty).data.get('un', {}).get(un, {}).get('on', false) == true;
     }
+    // 💜 NAVIGATOR v957: NAVIGATOR の「機能のテスト」で「NAVIGATOR Beauty のユーザー台帳」（appConfig/features.flags.bxall）が
+    //   全員に公開、または先に見られる人に入っている（アプリが「受付から更新」を出す条件と同じ）
+    function ckBxFeat() {
+      let f = get(/databases/$(database)/documents/appConfig/features).data.get('flags', {}).get('bxall', {});
+      return f.get('on', false) == true || f.get('testers', []).hasAny([request.auth.uid]);
+    }
     function ckMyUnion() {
       return profileExists(request.auth.uid)
         ? profile(request.auth.uid).get('union','') : '';
@@ -828,12 +834,15 @@ service cloud.firestore {
       // 💜 受付v145: DAY HOST（とオーナー・ユニオン管理者）は、そのユニオンのユーザーを読める（DAYの体感の参加者を名簿から選ぶ）
       allow get, list: if ckLoungeStaff(resource.data.get('union', ''));
       allow get, list: if isCkAdmin(resource.data.get('union', ''));
-      // 💜 NAVIGATOR v956: 「Beauty を使う」がオンのユニオンの人は、自分のユニオンのユーザーを読める（読むだけ）
-      allow get, list: if ckBeautyUnOn(resource.data.get('union', '')) && ckCanSee(resource.data.get('union', ''));
       // 💜 受付v119: 準備中は、オーナーが指定した確認メンバーも、自分が関わるユニオンのユーザーを見て・直して・消せる
       allow get, list, update, delete: if ckBeautyTester() && ckCanSee(resource.data.get('union', ''))
                     && (request.method in ['get', 'list', 'delete']
                         || request.resource.data.get('union', '') == resource.data.get('union', ''));
+      // 💜 NAVIGATOR v956・v957: 「Beauty を使う」がオンのユニオンの人と、「NAVIGATOR Beauty のユーザー台帳」を使える人（機能のテスト）は、
+      //   自分のユニオン（プロフィールのユニオン）のユーザーを読める（読むだけ。ユーザー台帳の取り込み用）。
+      //   ルールは1回の判定で使える式の数に上限があるため、軽い判定だけにして、確認メンバーの判定の後に置く（前に置くと、確認メンバーの判定が上限にかかる）
+      allow get, list: if signedIn() && notDisabled(request.auth.uid) && ckMyUnion() == resource.data.get('union', '')
+                    && (ckBeautyUnOn(resource.data.get('union', '')) || (exists(/databases/$(database)/documents/appConfig/features) && ckBxFeat()));
       allow create: if request.resource.data.get('uid', '') == uid
                     && request.resource.data.keys().hasOnly(['uid', 'name', 'union', 'referrer', 'referrerNo', 'cardToken',
                          'active', 'visits', 'firstEv', 'lastEv', 'lastAt', 'createdAt', 'createdBy', 'byName', 'invUid', 'invName'])
