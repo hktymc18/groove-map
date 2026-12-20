@@ -831,6 +831,13 @@ service cloud.firestore {
     //   ・受付の人（どこかのユニオンの有効なメンバー＝合同イベントの受付も）は、ゲスト受付からの新規登録と、
     //     来場の回数（1ずつ）・最後の来場・最新の PRYSMiO の数値（受付v118）の更新だけ
     match /checkinUsers/{uid} {
+      // 💜 NAVIGATOR v958: 自分のユニオン（プロフィールのユニオン）のユーザーを、ユーザー台帳の取り込みのために読める（読むだけ）人＝
+      //   確認メンバー・「Beauty を使う」がオンのユニオンの人・「NAVIGATOR Beauty のユーザー台帳」を使える人（機能のテスト）。
+      //   ルールは1回の判定で使える式の数に上限（1000）があり、本番の大きさのデータだと下の重い判定（DAY HOST・管理者）で
+      //   上限を超えて、確認メンバーでも読めなかった。軽い判定にして、いちばん先に置く
+      allow get, list: if signedIn() && ckMyUnion() == resource.data.get('union', '') && notDisabled(request.auth.uid)
+                    && (ckBeautyTester() || ckBeautyUnOn(resource.data.get('union', ''))
+                        || (exists(/databases/$(database)/documents/appConfig/features) && ckBxFeat()));
       // 💜 受付v145: DAY HOST（とオーナー・ユニオン管理者）は、そのユニオンのユーザーを読める（DAYの体感の参加者を名簿から選ぶ）
       allow get, list: if ckLoungeStaff(resource.data.get('union', ''));
       allow get, list: if isCkAdmin(resource.data.get('union', ''));
@@ -838,11 +845,6 @@ service cloud.firestore {
       allow get, list, update, delete: if ckBeautyTester() && ckCanSee(resource.data.get('union', ''))
                     && (request.method in ['get', 'list', 'delete']
                         || request.resource.data.get('union', '') == resource.data.get('union', ''));
-      // 💜 NAVIGATOR v956・v957: 「Beauty を使う」がオンのユニオンの人と、「NAVIGATOR Beauty のユーザー台帳」を使える人（機能のテスト）は、
-      //   自分のユニオン（プロフィールのユニオン）のユーザーを読める（読むだけ。ユーザー台帳の取り込み用）。
-      //   ルールは1回の判定で使える式の数に上限があるため、軽い判定だけにして、確認メンバーの判定の後に置く（前に置くと、確認メンバーの判定が上限にかかる）
-      allow get, list: if signedIn() && notDisabled(request.auth.uid) && ckMyUnion() == resource.data.get('union', '')
-                    && (ckBeautyUnOn(resource.data.get('union', '')) || (exists(/databases/$(database)/documents/appConfig/features) && ckBxFeat()));
       allow create: if request.resource.data.get('uid', '') == uid
                     && request.resource.data.keys().hasOnly(['uid', 'name', 'union', 'referrer', 'referrerNo', 'cardToken',
                          'active', 'visits', 'firstEv', 'lastEv', 'lastAt', 'createdAt', 'createdBy', 'byName', 'invUid', 'invName'])
