@@ -16,7 +16,7 @@ import json, sys, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
 
 CH = 'C0CUGGM3QG0'
-STAFF = {'U0C94E9B2JH', 'U0C93GY2FA7', 'U0CA45ADVU0'}   # 運営（チャネルの持ち主・総括・エンジニア）は数えない
+STAFF = {'U0C94E9B2JH', 'U0C93GY2FA7', 'U0CA45ADVU0', 'U0CTM16004V'}   # 運営（チャネルの持ち主・総括・エンジニア・監視役）は数えない
 LAST_DAY = '2027-01-07'                                  # この日（の2部）までアナウンスする
 TAGS = ['不具合', '要望', '質問', '問題なし']
 JST = timezone(timedelta(hours=9))

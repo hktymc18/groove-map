@@ -3488,10 +3488,11 @@ if(gByMode) document.documentElement.classList.add('bym');   // 💜 v195: Beaut
    checkin/index.html を変更したら APP_VER を上げ、CHANGELOG の先頭に
    ユーザー向けの変更点を追記する（CLAUDE.md の規約参照）。
    未読の更新があると📣の横に赤丸が付き、開くと既読になる */
-var APP_VER = 'v205';
+var APP_VER = 'v206';
 // 🙈 お知らせ（更新履歴）の表示を一時停止中（ネタバレ防止・オーナーの指示）。再開するときは false に
 var CHANGELOG_OFF = true;
 var CHANGELOG = [
+  { v: 'v206', d: '2026/12/22', items: ['💜 お客さんのカード：招待のリンクやQRから登録した人も、カードをはじめて開いた時に「はじめの準備」が出るようにしました。'] },
   { v: 'v205', d: '2026/12/19', items: ['💜 Beauty スタッフ：ホーム画面に追加した時の名前を「Beauty GS」にしました。新しくするには、ホーム画面のアイコンを一度消して、もう一度「ホーム画面に追加」してください'] },
   { v: 'v204', d: '2026/12/19', items: ['💜 お客さんのカード：ホーム画面に追加した時の名前を「N Beauty」に、アイコンを白地に紫のハートにしました。新しくするには、ホーム画面のアイコンを一度消して、もう一度「ホーム画面に追加」してください'] },
   { v: 'v203', d: '2026/12/19', items: ['💜 Beauty スタッフ：ホーム画面のアイコンを新しくしました（紫に白いハート）。新しいアイコンにするには、ホーム画面のアイコンを一度消して、もう一度「ホーム画面に追加」してください'] },
@@ -5477,7 +5478,9 @@ function ckObFirst(){
 function ckObAuto(){
   if(!gUa || !gMp || gMp.token !== gUa.token || (gMp.plan && gMp.plan.course)) return;
   var c = gUa.c || {};
-  if((+c.visits || 0) > 1 || !c.lastVisit || c.lastVisit.d !== todayStr()) return;
+  var v = +c.visits || 0;
+  // 💜 v206: 招待から登録した人（来場0回）も、カードをはじめて開いた時に出す。来場1回の人は、その受付の当日だけ
+  if(v > 1 || (v === 1 && (!c.lastVisit || c.lastVisit.d !== todayStr()))) return;
   var k = 'bci_ob_' + gUa.token, seen = '';
   try{ seen = localStorage.getItem(k) || ''; }catch(e){}
   if(seen || document.querySelector('.modalback') || gUa.tab === 'qr') return;   // DAY の当日に受付QRを出している時は出さない

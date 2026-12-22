@@ -62,6 +62,15 @@ const on = (o) => o.ev(`document.querySelector('#uaApp .ua-pg.on').getAttribute(
     c('「はじめる」で準備が開く', await o.ev(`!!document.querySelector('.ob-wrap')`));
     await o.ctx.close();
   }
+  // ②-2 💜 v206: 招待から登録した人（来場0回・受付なし）は、はじめて開いた時に自動で出る。来場1回でも受付の当日でなければ出ない
+  {
+    const o = await P.open(b, { hash: '#c=' + TA, data: base({ ['cards/' + TA]: card({ visits: 0 }) }), wait: 2600 });
+    c('招待から登録した人（来場0回）には、はじめて開いた時に自動で出る', await o.ev(`!!document.querySelector('.ob-wrap')`));
+    await o.ctx.close();
+    const o2 = await P.open(b, { hash: '#c=' + TA, data: base({ ['cards/' + TA]: card({ visits: 1, lastVisit: { d: '2020-01-01', ev: 'DAY' } }) }), wait: 2600 });
+    c('来場1回で受付の当日でない人には自動で出ない', !(await o2.ev(`!!document.querySelector('.ob-wrap')`)));
+    await o2.ctx.close();
+  }
   // ③ 続けている人：真ん中の「今日」・時間帯・はじめの7日（6日目）・次のDAYまで・目標まで・ロック
   const days = {}; for (let i = 1; i <= 2; i++) days[day(-i)] = ['am'];
   const plan = { course: 'yuragi', goal: '夏までにきれいになりたい', why: '夏までにきれいになりたい', by: day(40), qs: ['am', 'pm', 'moist'], when: { am: 'am', pm: 'bed', moist: 'bed' }, lvl: 'std', ob: 1, start: day(-5), days, atMs: 1 };
