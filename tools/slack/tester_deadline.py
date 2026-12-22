@@ -9,7 +9,8 @@
   --dry を付けると投稿せずに文だけ出す。
 
 報告＝チャネルの新しい投稿（スレッドの返信は数えない）で、【不具合】【要望】【質問】【問題なし】のどれかが入っているもの。
-1部＝その日の 0:00〜19:00、2部＝19:00〜24:00。テスター＝チャネルのメンバーから運営とボットを除いた人。
+どの日・どの部の報告かは part_of() で決める：本文に「1部」「2部」と書いてあればそれ。朝6時より前の投稿は前の日の分
+（0時を過ぎて出した2部の報告が、次の日の1部に数えられないように）。書いていない時は 6:00〜19:00＝1部、19:00〜翌6:00＝2部。テスター＝チャネルのメンバーから運営とボットを除いた人。
 Slack の鍵は環境の network secret（slack.com・Authorization: Bearer）がプロキシで入る。ここではダミーを送る。
 """
 import json, sys, urllib.parse, urllib.request
@@ -72,6 +73,18 @@ def kind_of(text):
     return None
 
 
+def part_of(m):
+    """投稿 → (日付, 部)。"""
+    t = datetime.fromtimestamp(float(m['ts']), JST)
+    day = (t - timedelta(hours=6)).date()          # 朝6時より前は前の日の分
+    txt = m.get('text') or ''
+    if '1部' in txt and '2部' not in txt:
+        return day, 1
+    if '2部' in txt and '1部' not in txt:
+        return day, 2
+    return day, (1 if 6 <= t.hour < 19 else 2)
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
     dry = '--dry' in sys.argv
@@ -84,13 +97,13 @@ def main():
         print('期間外のため何もしません', day); return
     d0 = datetime(day.year, day.month, day.day, tzinfo=JST)
     part = 1 if k in ('pre1', 'dl1') else 2
-    t0 = d0 if part == 1 else d0 + timedelta(hours=19)
-    t1 = min(now, d0 + timedelta(hours=19 if part == 1 else 24))
+    t0 = d0 + timedelta(hours=6)                                  # その日の分＝その日の 6:00〜次の日の 6:00 の投稿
+    t1 = min(now, d0 + timedelta(hours=30))
     who = testers()
     done, cnt = set(), {t: 0 for t in TAGS}
     for m in posts(t0, t1):
         kd = kind_of(m.get('text'))
-        if kd and m['user'] in who:
+        if kd and m['user'] in who and part_of(m) == (day, part):
             done.add(m['user']); cnt[kd] += 1
     yet = [u for u in who if u not in done]
     dl = '19:00' if part == 1 else '24:00'

@@ -3435,6 +3435,11 @@ function ckAutoOutCheck(u){
 }
 // スリープ明け・タブに戻った時もすぐ確認（タイマーが止まっていても期限を守る）
 document.addEventListener('visibilitychange', function(){ if(!document.hidden && gAutoOutTimer) ckAutoTick(); });
+// 💜 v207: お客さんのカードに戻ってきた時、相談が出ていない・端末の確認ができていなければ、読み直す（30秒に1回まで）
+document.addEventListener('visibilitychange', function(){
+  if(document.hidden || !gUa || !gUa.c || !ckCsOn(gUa.c.union) || Date.now() - gBindAt < 30000) return;
+  if(!ckCsUi(gUa.c) || gUa.bind !== 'mine'){ try{ localStorage.removeItem('bci_cs_cfg'); }catch(e){} ckBindStart(gUa.c, gUa.token, true); }
+});
 
 /* ── スマホ会員証モード（#c=トークン で開くとログイン不要の会員証表示） ── */
 var gCardToken = (function(){ var m = /[#&]c=([A-Za-z0-9_-]+)/.exec(location.hash); return m ? m[1] : null; })();
@@ -3488,10 +3493,11 @@ if(gByMode) document.documentElement.classList.add('bym');   // 💜 v195: Beaut
    checkin/index.html を変更したら APP_VER を上げ、CHANGELOG の先頭に
    ユーザー向けの変更点を追記する（CLAUDE.md の規約参照）。
    未読の更新があると📣の横に赤丸が付き、開くと既読になる */
-var APP_VER = 'v206';
+var APP_VER = 'v207';
 // 🙈 お知らせ（更新履歴）の表示を一時停止中（ネタバレ防止・オーナーの指示）。再開するときは false に
 var CHANGELOG_OFF = true;
 var CHANGELOG = [
+  { v: 'v207', d: '2026/12/23', items: ['💜 お客さんのカード：「プランを変える」で、「いつまでに」と、クエストをやる時間（朝・昼・夜・寝る前）も変えられるようにしました。', '💜 お客さんのカード：「相談」が出たり消えたりすることがあったのを直しました。試しているメンバーが招待したお客さんにも、相談が出るようにしました。'] },
   { v: 'v206', d: '2026/12/22', items: ['💜 お客さんのカード：招待のリンクやQRから登録した人も、カードをはじめて開いた時に「はじめの準備」が出るようにしました。'] },
   { v: 'v205', d: '2026/12/19', items: ['💜 Beauty スタッフ：ホーム画面に追加した時の名前を「Beauty GS」にしました。新しくするには、ホーム画面のアイコンを一度消して、もう一度「ホーム画面に追加」してください'] },
   { v: 'v204', d: '2026/12/19', items: ['💜 お客さんのカード：ホーム画面に追加した時の名前を「N Beauty」に、アイコンを白地に紫のハートにしました。新しくするには、ホーム画面のアイコンを一度消して、もう一度「ホーム画面に追加」してください'] },
@@ -5155,14 +5161,27 @@ function mpToggle(qk){
 }
 function mpSetup(courseK){
   var cur = gMp.plan || {}, sel = courseK || cur.course || 'diet';
+  // 💜 v207: 「いつまでに」と、クエストをやる時間も、あとから変えられる（Slack T-010）
+  var wh = JSON.parse(JSON.stringify(cur.when || {})), by = cur.by || '', today = todayStr(), nxd = gUa && gUa.next && gUa.next.date > today ? gUa.next.date : '';
   var draw = function(){
     var co = mpCourse(sel), qs = (cur.course === sel && cur.qs && cur.qs.length) ? cur.qs : co.q.slice(0, 3).map(function(q){ return q[0]; });
     var h = ckPrysmHist(gMp.c), nx = h.length ? ckPrysmNext(h[h.length - 1].v) : null;
     modal('<h2>📝 マイプラン</h2>'
       + '<label>コース</label><div class="ulg-chips" id="mypCo">' + MP_COURSES.map(function(x){ return '<button type="button" data-k="' + x.k + '"' + (x.k === sel ? ' class="on"' : '') + '>' + esc(x.n) + '</button>'; }).join('') + '</div>'
-      + '<label style="margin-top:14px;">毎日のクエスト <small style="font-weight:400;color:var(--sub);">（1〜5こ選ぶ）</small></label><div id="mypQs">'
-      + co.q.map(function(q){ return '<label class="mpqs"><input type="checkbox" value="' + q[0] + '"' + (qs.indexOf(q[0]) >= 0 ? ' checked' : '') + '>' + esc(q[1]) + '</label>'; }).join('') + '</div>'
+      + '<label style="margin-top:14px;">毎日のクエストと、やる時間 <small style="font-weight:400;color:var(--sub);">（1〜5こ選ぶ）</small></label><div id="mypQs">'
+      + co.q.map(function(q){
+          var on = qs.indexOf(q[0]) >= 0, sl = wh[q[0]] || MP_SLOT_DEF[q[0]] || 'pm';
+          return '<div class="ob-q' + (on ? ' on' : '') + '"><label class="mpqs"><input type="checkbox" value="' + q[0] + '"' + (on ? ' checked' : '') + '>' + esc(q[1]) + '</label>'
+            + '<div class="ob-sl">' + MP_SLOTS.map(function(x){ return '<button type="button" data-q="' + q[0] + '" data-s="' + x[0] + '"' + (sl === x[0] ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div></div>';
+        }).join('') + '</div>'
       + '<label style="margin-top:14px;">今週の目標（週に何日）</label><div class="ulg-chips" id="mypWk">' + [3, 4, 5, 7].map(function(n){ return '<button type="button" data-w="' + n + '"' + ((+cur.wk || 4) === n ? ' class="on"' : '') + '>週' + n + '日</button>'; }).join('') + '</div>'
+      + (function(){
+          var bys = [['', '決めない']].concat(nxd ? [[nxd, '次のDAY（' + ckMd(nxd) + '）']] : []).concat([[mpAddDays(today, 30), '1か月後'], [mpAddDays(today, 90), '3か月後']]);
+          var other = by && !bys.some(function(b){ return b[0] === by; });
+          return '<label style="margin-top:14px;">いつまでに？' + (by ? ' <small style="font-weight:400;color:var(--sub);">（今：' + esc(ckMd(by)) + '）</small>' : '') + '</label><div class="ulg-chips" id="mypBy">'
+            + bys.map(function(b){ return '<button type="button" data-v="' + b[0] + '"' + (by === b[0] ? ' class="on"' : '') + '>' + esc(b[1]) + '</button>'; }).join('') + '</div>'
+            + '<input type="date" id="mypByD" min="' + today + '" value="' + esc(other ? by : '') + '" aria-label="日付を選ぶ">';
+        })()
       + '<label style="margin-top:14px;">目標 <small style="font-weight:400;color:var(--sub);">（なくても可）</small></label>'
       + '<input type="text" id="mypGoal" maxlength="40" value="' + esc(cur.goal || '') + '" placeholder="例: 30日つづける">'
       + '<div class="ulg-chips" id="mypGoalSug">' + ['30日つづける', '毎日1つはやる'].concat(nx ? ['次の測定で' + nx.b.n + 'にする'] : []).map(function(t){ return '<button type="button" data-g="' + esc(t) + '">' + esc(t) + '</button>'; }).join('') + '</div>'
@@ -5171,6 +5190,13 @@ function mpSetup(courseK){
     $('mypCo').onclick = function(e){ var b = e.target.closest ? e.target.closest('button[data-k]') : null; if(b){ cur.goal = $('mypGoal').value; sel = b.getAttribute('data-k'); draw(); } };
     $('mypWk').onclick = function(e){ var b = e.target.closest ? e.target.closest('button[data-w]') : null; if(!b) return; cur.wk = +b.getAttribute('data-w'); [].forEach.call($('mypWk').querySelectorAll('button'), function(x){ x.classList.toggle('on', x === b); }); };
     $('mypGoalSug').onclick = function(e){ var b = e.target.closest ? e.target.closest('button[data-g]') : null; if(b) $('mypGoal').value = b.getAttribute('data-g'); };
+    $('mypQs').onclick = function(e){
+      var t = e.target;
+      if(t.closest && t.closest('button[data-s]')){ var b = t.closest('button[data-s]'); wh[b.getAttribute('data-q')] = b.getAttribute('data-s'); [].forEach.call(b.parentNode.querySelectorAll('button'), function(x){ x.classList.toggle('on', x === b); }); return; }
+      if(t.tagName === 'INPUT') t.closest('.ob-q').classList.toggle('on', t.checked);
+    };
+    $('mypBy').onclick = function(e){ var b = e.target.closest ? e.target.closest('button[data-v]') : null; if(!b) return; by = b.getAttribute('data-v'); $('mypByD').value = ''; [].forEach.call($('mypBy').querySelectorAll('button'), function(x){ x.classList.toggle('on', x === b); }); };
+    $('mypByD').onchange = function(){ if($('mypByD').value){ by = $('mypByD').value; [].forEach.call($('mypBy').querySelectorAll('button'), function(x){ x.classList.remove('on'); }); } };
     $('mypCancel').onclick = closeModal;
     $('mypGo').onclick = function(){
       var pick = [].map.call(document.querySelectorAll('#mypQs input:checked'), function(x){ return x.value; });
@@ -5179,6 +5205,8 @@ function mpSetup(courseK){
       var plan = { course: sel, goal: $('mypGoal').value.trim().slice(0, 40), qs: pick, start: (gMp.plan && gMp.plan.start) || todayStr(), days: (gMp.plan && gMp.plan.days) || {} };
       ['why', 'by', 'when', 'lvl', 'ob', 'wk'].forEach(function(k){ if(gMp.plan && gMp.plan[k] != null) plan[k] = gMp.plan[k]; });
       if(cur.wk) plan.wk = +cur.wk;   // 💜 v173: 週の目標   // 💜 v172: 準備で決めたことは残す
+      var w2 = {}; pick.forEach(function(k){ w2[k] = wh[k] || MP_SLOT_DEF[k] || 'pm'; }); plan.when = w2;   // 💜 v207: やる時間
+      if(by) plan.by = by; else delete plan.by;   // 💜 v207: いつまでに
       closeModal();
       mpSave(plan).then(function(){ toast(gMp.plan && gMp.plan.course ? 'プランを保存しました' : 'マイプランを始めました'); });
     };
@@ -18320,7 +18348,9 @@ function ckCsUi(c){
 // 💜 v201: ユニオンの「相談を試すお客さん」（un.{ユニオン}.csNos。ユニオン管理者・リーダーが決める）も
 function ckCsHit(g, c){
   var u = (g.un || {})[c.union || ''] || {}, no = String(c.no || '').toUpperCase(), has = function(a){ return (a || []).map(function(x){ return String(x).toUpperCase(); }).indexOf(no) >= 0; };
-  return u.cs === 'all' || (g.open === true && c.union === 'REVE') || (!!no && (has(g.nos) || has(u.csNos)));
+  // 💜 v207: 「INVITATION を試すメンバー」（un.{ユニオン}.nos）が招待したお客さんにも、相談を出す（試すお客さんの番号を1人ずつ入れなくてよい）
+  var rf = String(c.referrerNo || '').toUpperCase(), hasRf = !!rf && (u.nos || []).map(function(x){ return String(x).toUpperCase(); }).indexOf(rf) >= 0;
+  return u.cs === 'all' || (g.open === true && c.union === 'REVE') || (!!no && (has(g.nos) || has(u.csNos))) || hasRf;
 }
 // 💜 v198: お客さんのアプリでは、相談がもう出ている人は30分覚える。まだ出ていない人は1分で読み直す（オーナーが番号を足したら、開き直すとすぐ出るように）
 function ckCsCfgLoad(c){
@@ -18336,7 +18366,11 @@ function ckCsCfgLoad(c){
     gCsCfg = { open: d.csOpen === true, nos: d.csNos || [], un: d.un || {} };
     try{ localStorage.setItem('bci_cs_cfg', JSON.stringify({ at: Date.now(), g: gCsCfg })); }catch(e){}
     return gCsCfg;
-  }).catch(function(){ gCsCfg = { open: false, nos: [] }; return gCsCfg; });
+  }).catch(function(){
+    // 💜 v207: 読めなかった時（ホーム画面から開いた直後など）は、前に読んだ設定を使う（古くても）。何もない時だけ「出さない」
+    var o = null; try{ o = JSON.parse(localStorage.getItem('bci_cs_cfg') || 'null'); }catch(e){}
+    gCsCfg = o && o.g ? o.g : { open: false, nos: [] }; gCsCfg.fail = !(o && o.g); return gCsCfg;
+  });
 }
 function ckCsTags(){ return [['skin', 'スキンケア'], ['inner', '体内ケア'], ['body', 'ボディマネジメント'], ['bust', 'バストアップ']]; }
 function ckCsOn(un){ return !!un; }
@@ -18377,9 +18411,16 @@ function ckBindEnsure(token){
     }, function(e){ return e && e.code === 'permission-denied' ? 'other' : 'na'; });
   }).catch(function(){ return 'na'; });
 }
-function ckBindStart(c, token){
+var gBindAt = 0;
+function ckBindStart(c, token, again){
+  gBindAt = Date.now();
   // 💜 v199: 相談を出す人だけ、端末をひもづける（出ない人は匿名ログインも読み込みもしない）
-  ckCsCfgLoad(c).then(function(){ return ckCsUi(c) ? ckBindEnsure(token) : 'na'; }).then(function(st){
+  // 💜 v207: 設定か端末の確認が失敗した時は、4秒あけて1回だけ読み直す（ホーム画面から開いた直後は、まだつながっていないことがある）
+  ckCsCfgLoad(c).then(function(g){
+    if(g && g.fail && !again){ setTimeout(function(){ if(gUa && gUa.token === token) ckBindStart(c, token, true); }, 4000); }
+    return ckCsUi(c) ? ckBindEnsure(token) : 'na';
+  }).then(function(st){
+    if(st === 'na' && ckCsUi(c) && !again){ setTimeout(function(){ if(gUa && gUa.token === token) ckBindStart(c, token, true); }, 4000); }
     if(!gUa || gUa.token !== token) return;
     gUa.bind = st;
     ckCsMount();

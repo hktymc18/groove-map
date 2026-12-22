@@ -92,6 +92,19 @@ const base = (x) => Object.assign({ ['cards/' + TA]: card(), ['cardClaims/' + UA
     await o.ev(`document.querySelector('#mypWk [data-w="3"]').click()`); await o.ev(`document.getElementById('mypGo').click()`); await o.wt(600);
     pl = JSON.parse(await o.ev(`JSON.stringify(window.__FBDATA['cards/${TA}/plan/me'])`));
     c('プランを変えると wk=3・なりたい私や準備の印は残る', pl.wk === 3 && pl.why && pl.ob > 0, JSON.stringify(pl));
+    // 💜 v207（Slack T-010）：プランを変えるで、いつまでに・やる時間も変えられる
+    await o.ev(`document.getElementById('mypEdit').click()`); await o.wt(200);
+    const q0 = pl.qs[0];
+    await o.ev(`document.querySelector('#mypQs [data-q="${q0}"][data-s="noon"]').click()`);
+    await o.ev(`document.querySelector('#mypBy [data-v=""]').click()`);
+    await o.ev(`var d = document.getElementById('mypByD'); d.value = '2099-12-31'; d.onchange();`);
+    await o.ev(`document.getElementById('mypGo').click()`); await o.wt(600);
+    pl = JSON.parse(await o.ev(`JSON.stringify(window.__FBDATA['cards/${TA}/plan/me'])`));
+    c('プランを変える：やる時間（昼）といつまでに（日付）を保存', pl.when && pl.when[q0] === 'noon' && pl.by === '2099-12-31', JSON.stringify(pl));
+    await o.ev(`document.getElementById('mypEdit').click()`); await o.wt(200);
+    await o.ev(`document.querySelector('#mypBy [data-v=""]').click()`); await o.ev(`document.getElementById('mypGo').click()`); await o.wt(600);
+    pl = JSON.parse(await o.ev(`JSON.stringify(window.__FBDATA['cards/${TA}/plan/me'])`));
+    c('プランを変える：「決めない」でいつまでにを消せる', !pl.by && pl.when[q0] === 'noon', JSON.stringify(pl));
     c('エラーなし（週の目標）', !o.errs.length, o.errs.join(' / '));
     await o.ctx.close();
   }
