@@ -1393,7 +1393,9 @@ service cloud.firestore {
     match /ckDmStop/{id} {
       allow get: if signedIn() && id.matches('.*_' + request.auth.uid + '$');
       allow create: if ckDmBound(id.split('_')[0]) && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time;
-      allow update, delete: if false;
+      allow update: if false;
+      // 受付v208: お客さんが止めたスタッフとの相談を再開する時は、印を消せる
+      allow delete: if ckDmBound(id.split('_')[0]);
     }
     // スタッフから先に送った印：ckDmCap/{会員証}_{スタッフ}_{年}_{月}（1人のお客さんに、1人のスタッフから月1回まで）
     match /ckDmCap/{id} {
