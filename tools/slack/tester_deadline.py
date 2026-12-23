@@ -9,7 +9,7 @@
   --dry を付けると投稿せずに文だけ出す。
 
 報告＝チャネルの新しい投稿（スレッドの返信は数えない）で、【不具合】【要望】【質問】【問題なし】のどれかが入っているもの。
-どの日・どの部の報告かは part_of() で決める：本文に「1部」「2部」と書いてあればそれ。朝6時より前の投稿は前の日の分
+どの日・どの部の報告かは part_of() で決める：本文に「1部」「2部」（「一部」「二部」も）と書いてあればそれ。朝6時より前の投稿は前の日の分
 （0時を過ぎて出した2部の報告が、次の日の1部に数えられないように）。書いていない時は 6:00〜19:00＝1部、19:00〜翌6:00＝2部。テスター＝チャネルのメンバーから運営とボットを除いた人。
 Slack の鍵は環境の network secret（slack.com・Authorization: Bearer）がプロキシで入る。ここではダミーを送る。
 """
@@ -77,7 +77,7 @@ def part_of(m):
     """投稿 → (日付, 部)。"""
     t = datetime.fromtimestamp(float(m['ts']), JST)
     day = (t - timedelta(hours=6)).date()          # 朝6時より前は前の日の分
-    txt = m.get('text') or ''
+    txt = (m.get('text') or '').replace('一部', '1部').replace('二部', '2部').replace('１部', '1部').replace('２部', '2部')   # 漢数字・全角も
     if '1部' in txt and '2部' not in txt:
         return day, 1
     if '2部' in txt and '1部' not in txt:
