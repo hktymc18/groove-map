@@ -3063,9 +3063,9 @@ function ckUnionLoad(){
 }
 // 🔁 v114: アカウント（NAVIGATOR・ATTACK LIST・GOAL共通の users）は旧ユニオン名のまま残っている人がいる
 //   （NAVIGATORはログイン時に直すが、ATTACK LISTだけ使う人などは直らない）。受付でアカウントを探す時は旧名も同じユニオンとして探す
-function ckUnionNames(un){ var a = [un]; Object.keys(CK_UNION_RENAMED).forEach(function(k){ if(CK_UNION_RENAMED[k] === un) a.push(k); }); return a; }
+function ckUnionAlias(un){ var a = [un]; Object.keys(CK_UNION_RENAMED).forEach(function(k){ if(CK_UNION_RENAMED[k] === un) a.push(k); }); return a; }
 function ckUsersOf(un){
-  var ns = ckUnionNames(un || '');
+  var ns = ckUnionAlias(un || '');
   return (ns.length > 1 ? db.collection('users').where('union', 'in', ns) : db.collection('users').where('union', '==', un || '')).get();
 }
 // オーナーが受付を開いた時に、旧ユニオン名のままのアカウントを新しい名前へ直す（裏で・毎回。該当がいなければ何もしない）
@@ -3513,10 +3513,11 @@ if(gByMode) document.documentElement.classList.add('bym');   // 💜 v195: Beaut
    checkin/index.html を変更したら APP_VER を上げ、CHANGELOG の先頭に
    ユーザー向けの変更点を追記する（CLAUDE.md の規約参照）。
    未読の更新があると📣の横に赤丸が付き、開くと既読になる */
-var APP_VER = 'v208';
+var APP_VER = 'v209';
 // 🙈 お知らせ（更新履歴）の表示を一時停止中（ネタバレ防止・オーナーの指示）。再開するときは false に
 var CHANGELOG_OFF = true;
 var CHANGELOG = [
+  { v: 'v209', d: '2026/12/24', items: ['🔧 新規登録とプロフィールで、所属ユニオンを選んでも「一覧から選んでください」と出て進めなかった問題を直しました。', '🏷 オーナーが「ユニオンを追加」で足したユニオンは、NAVIGATOR の登録の選択肢にも入るようにしました。'] },
   { v: 'v208', d: '2026/12/24', items: ['💜 相談：止めたスタッフとの相談を、「再開する」でまた始められるようにしました。', '💜 相談の返事を書く時に、iPhone で画面が縦に揺れることがあったのを直しました。'] },
   { v: 'v207', d: '2026/12/23', items: ['💜 お客さんのカード：「プランを変える」で、「いつまでに」と、クエストをやる時間（朝・昼・夜・寝る前）も変えられるようにしました。', '💜 お客さんのカード：「相談」が出たり消えたりすることがあったのを直しました。試しているメンバーが招待したお客さんにも、相談が出るようにしました。'] },
   { v: 'v206', d: '2026/12/22', items: ['💜 お客さんのカード：招待のリンクやQRから登録した人も、カードをはじめて開いた時に「はじめの準備」が出るようにしました。'] },
@@ -8675,6 +8676,18 @@ function coreAdminsModal(un, rows, kind, opt){
     }).catch(function(e){ $('caSave').disabled = false; toast(permMsg(e, day ? CK_DAY_NAME + 'を決められるのは、オーナー・ユニオン管理者・リーダーだけです' : (bty ? '確認メンバー' : lead ? 'リーダー' : 'ユニオン管理者') + 'の指定はオーナーのみ可能です')); });
   };
 }
+// 🏷 v209: 受付で足したユニオンを、NAVIGATOR の登録・プロフィールの選択肢（appConfig/unions）にも足す（オーナーだけ）
+function ckUnionListAdd(name){
+  if(!isOwner()) return Promise.resolve();
+  var ref = db.collection('appConfig').doc('unions'), ng = '⚠ NAVIGATOR の選択肢には足せませんでした。NAVIGATOR の「アカウント管理 › 設定 › ユニオンとUPBD」から足してください';
+  return ref.get().then(function(sn){
+    var L = sn.exists && Array.isArray((sn.data() || {}).list) ? sn.data().list.filter(function(x){ return x && x.name; }) : [];
+    if(!L.length){ toast(ng); return; }
+    if(L.some(function(x){ return x.name === name; })) return;
+    L.push({ name: name, upbd: '' });
+    return ref.set({ list: L, names: L.map(function(x){ return x.name; }), at: Date.now(), by: gUser.uid });
+  }).catch(function(){ toast(ng); });
+}
 $('btnAddUnion').onclick = function(){
   modal('<h2>ユニオン追加' + hq('追加すると、名簿の取込先・合同イベントの選択肢に表示されます。') + '</h2>'
     + '<label>ユニオン名' + hq('NAVIGATOR（MAP）のプロフィールのユニオン名と同じ表記にしてください（MAPとの連携に使います）。') + '</label><input type="text" id="nuName" placeholder="例: REVE">'
@@ -8694,6 +8707,7 @@ $('btnAddUnion').onclick = function(){
     }).then(function(){
       gUnionPrefix[name] = pre;
       closeModal(); toast('「' + name + '」を追加しました');
+      ckUnionListAdd(name);   // 🏷 v209: NAVIGATOR の登録の選択肢にも
       gUnions.push(name); gUnions.sort();
       gRosterUnion = name;
       refreshUnionSelectors();
@@ -8916,7 +8930,7 @@ function ckRenameUnion(oldUn, newUn, log){
           return true;
         });
         if(!n) return '0件';
-        return db.collection('appConfig').doc('unions').set({ list: L, at: Date.now(), by: gUser.uid }).then(function(){ return n + '件'; });
+        return db.collection('appConfig').doc('unions').set({ list: L, names: L.map(function(x){ return x.name; }), at: Date.now(), by: gUser.uid }).then(function(){ return n + '件'; });
       });
     });
   }).then(function(){
