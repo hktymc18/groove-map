@@ -10,18 +10,19 @@ function fakeDb(store) {
   const ref = (p) => ({ path: p, id: p.split('/').pop(), get: async () => snap(p),
     set: async (d, o) => { store[p] = o && o.merge ? Object.assign({}, store[p] || {}, cp(d)) : cp(d); },
     delete: async () => { delete store[p]; }, collection: (n) => col(p + '/' + n) });
-  const cmp = { '>=': (a, b) => a >= b, '<=': (a, b) => a <= b, '==': (a, b) => a === b };
-  const col = (p, fs) => ({ doc: (id) => ref(p + '/' + id), where: (f, op, v) => col(p, (fs || []).concat([[f, op, v]])),
+  const cmp = { '>=': (a, b) => a >= b, '<=': (a, b) => a <= b, '==': (a, b) => a === b, '<': (a, b) => typeof a === typeof b && a < b };
+  const col = (p, fs, lim) => ({ limit: (n) => col(p, fs, n), doc: (id) => ref(p + '/' + id), where: (f, op, v) => col(p, (fs || []).concat([[f, op, v]])),
     get: async () => { reads.n++; const docs = Object.keys(store).filter((k) => k.indexOf(p + '/') === 0 && k.slice(p.length + 1).indexOf('/') < 0)
-      .filter((k) => (fs || []).every(([f, op, v]) => store[k][f] !== undefined && cmp[op](store[k][f], v))).map(snap); return { docs }; } });
+      .filter((k) => (fs || []).every(([f, op, v]) => store[k][f] !== undefined && cmp[op](store[k][f], v))).slice(0, lim || Infinity).map(snap); return { docs }; } });
   const reads = { n: 0 };
-  return { collection: (n) => col(n), reads };
+  return { collection: (n) => col(n), reads, runTransaction: (f) => f({ get: (r) => r.get(), set: (r, d) => { r.set(d); } }) };
 }
 const MAKO = N.ALLOWED[0], OTHER = 'uOther123';
 const signIn = async (email, pw) => (email === 'mako@example.com' && pw === 'pw-ok' ? MAKO : (email === 'other@example.com' && pw === 'pw-ok' ? OTHER : null));
+const verify = async (t) => { if (t.indexOf('idtok-') !== 0) throw new Error('bad'); return { uid: t.slice(6).replace(/_+$/, '') }; };
 const NOW = Date.UTC(2026, 11, 17, 3, 0); // 2026-12-17 12:00 JST
 const H = { host: 'navmcp-abc-an.a.run.app' }, BASE = 'https://navmcp-abc-an.a.run.app';
-const R = (db, method, p, o) => N.handle(db, Object.assign({ method, path: p, headers: Object.assign({}, H, (o && o.headers) || {}), query: (o && o.query) || {}, body: o && o.body }), { now: (o && o.now) || NOW, signIn });
+const R = (db, method, p, o) => N.handle(db, Object.assign({ method, path: p, headers: Object.assign({}, H, (o && o.headers) || {}), query: (o && o.query) || {}, body: o && o.body }), { verify, now: (o && o.now) || NOW, signIn });
 const CB = 'https://claude.ai/api/mcp/auth_callback';
 const verifier = crypto.randomBytes(40).toString('base64url'), challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
 (async () => {
@@ -37,7 +38,7 @@ const verifier = crypto.randomBytes(40).toString('base64url'), challenge = crypt
     ['maps/' + OTHER + '/events/x1']: { id: 'x1', type: 'event', title: 'ほかの人の予定', date: '2026-12-18', time: '10:00' }
   };
   const db = fakeDb(store);
-  c('使える人：オーナーの2人（馬越さん・北斗）だけ', N.ALLOWED.length === 2 && N.ALLOWED.indexOf('E4WT7EHai5c6WANUgASz42Euu1y1') >= 0 && N.ALLOWED.indexOf('j2DPDAccCygHmR9i5K3bTvHnH0V2') >= 0 && N.ALLOWED.indexOf(OTHER) < 0, JSON.stringify(N.ALLOWED));
+  c('いつでも使える人：オーナーの2人だけ', N.ALLOWED.length === 2 && N.ALLOWED.indexOf('E4WT7EHai5c6WANUgASz42Euu1y1') >= 0 && N.ALLOWED.indexOf('j2DPDAccCygHmR9i5K3bTvHnH0V2') >= 0 && N.ALLOWED.indexOf(OTHER) < 0, JSON.stringify(N.ALLOWED));
   // ── 案内（.well-known） ──
   const pr = await R(db, 'GET', '/.well-known/oauth-protected-resource');
   c('保護された資源の案内：resource は /mcp・ログイン先はこの URL', pr.status === 200 && pr.body.resource === BASE + '/mcp' && pr.body.authorization_servers[0] === BASE);
@@ -91,7 +92,7 @@ const verifier = crypto.randomBytes(40).toString('base64url'), challenge = crypt
   const nt = await R(db, 'POST', '/mcp', { headers: auth, body: { jsonrpc: '2.0', method: 'notifications/initialized' } });
   c('知らせ（id なし）は 202', nt.status === 202);
   const tl = await call('tools/list', {});
-  c('道具は予定と ToDo の「見る・足す・変える」だけ（消すは無い）', tl.body.result.tools.map((t) => t.name).join() === 'list_events,create_event,update_event,list_todos,create_todo,update_todo' && !tl.body.result.tools.some((t) => /delete|remove/.test(t.name)));
+  c('道具は予定と ToDo の「見る・足す・変える」だけ（消すは無い）', tl.body.result.tools.map((t) => t.name).join() === 'list_events,find_free_time,create_event,update_event,list_todos,create_todo,update_todo' && !tl.body.result.tools.some((t) => /delete|remove/.test(t.name)));
   const ls = await call('tools/call', { name: 'list_events', arguments: { from: '2026-12-18', to: '2026-12-18' } });
   const ev = ls.body.result.structuredContent.events, ids = ev.map((e) => e.id).join();
   c('見る：その日の自分の予定（時刻順・2日以上の予定も）', ids === 'ev5,ev1,ev2', ids);
@@ -185,6 +186,81 @@ const verifier = crypto.randomBytes(40).toString('base64url'), challenge = crypt
   const wrong = await R(db, 'POST', '/mcp', { headers: { authorization: 'Bearer ' + 'A'.repeat(43) }, body: { jsonrpc: '2.0', id: 1, method: 'ping' } });
   c('違う合い言葉は 401', wrong.status === 401);
   c('合い言葉そのものは保存しない（ハッシュだけ）', !JSON.stringify(store).includes(AT) && !JSON.stringify(store).includes(t1.body.refresh_token));
+  // ── v956：ほかの人にも（新機能のテスト）・止めた人・試し過ぎ・空き時間・切る・掃除 ──
+  const why = N._t.whyNot, U = 'users/' + OTHER, F = (o) => { store['appConfig/features'] = { flags: { mcp: o } }; };
+  store[U] = { name: '見本 他', status: 'active', union: '見本ユニオン' };
+  F({ on: false, testers: [] });
+  c('テスト中：選ばれていない人は使えない', /テスト中/.test(await why(db, OTHER)));
+  F({ on: false, testers: [OTHER] });
+  c('テスト中：先に見られる人は使える', await why(db, OTHER) === '');
+  F({ on: true, testers: [] });
+  c('全員に公開：だれでも使える', await why(db, OTHER) === '');
+  store['appAccess/mode'] = { mode: 'early' };
+  c('公開範囲（先行利用だけ）の外の人は使えない', /公開範囲/.test(await why(db, OTHER)));
+  store['appAccess/mode'] = { mode: 'union', unions: ['見本ユニオン'] };
+  c('公開範囲（ユニオン単位）に入っていれば使える', await why(db, OTHER) === '');
+  delete store['appAccess/mode'];
+  store[U].status = 'pending'; c('承認待ちは使えない', /承認待ち/.test(await why(db, OTHER)));
+  store[U].status = 'disabled'; c('停止中は使えない', /停止/.test(await why(db, OTHER)));
+  store[U].status = 'active'; store[U].ckNo = '0001'; store['checkinMembers/0001'] = { active: false };
+  c('受付の名簿で無効の人は使えない', /停止/.test(await why(db, OTHER)));
+  delete store[U].ckNo;
+  c('アカウントが無い人は使えない', !!(await why(db, 'uNone')));
+  const login = async (email, pw, h, now) => R(db, 'POST', '/authorize', { now, headers: h, body: Object.assign({}, q, { email, password: pw }) });
+  const o1 = await login('other@example.com', 'pw-ok'), oc = new URL(o1.headers.Location).searchParams.get('code');
+  const ot = await R(db, 'POST', '/token', { body: { grant_type: 'authorization_code', code: oc, client_id: cid, redirect_uri: CB, code_verifier: verifier } });
+  const ocall = (now, name, args) => R(db, 'POST', '/mcp', { now, headers: { authorization: 'Bearer ' + ot.body.access_token }, body: { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: name || 'list_events', arguments: args || { from: '2026-12-18', to: '2026-12-18' } } } });
+  const ol = await ocall(NOW);
+  c('ほかの人が使うと、その人の予定だけ（ほかの人の予定は出ない）', ol.body.result.structuredContent.events.map((e) => e.id).join() === 'x1');
+  store[U].status = 'disabled';
+  c('使っている途中で止めたら、1分後には使えない（401）', (await ocall(NOW + 61000)).status === 401);
+  const orf = await R(db, 'POST', '/token', { now: NOW + 61000, body: { grant_type: 'refresh_token', refresh_token: ot.body.refresh_token, client_id: cid } });
+  c('止めた人は合い言葉の取り直しもできない', orf.status === 400);
+  store[U].status = 'active';
+  c('戻したら、また使える', (await ocall(NOW + 62000)).status === 200);
+  // 試し過ぎ
+  for (let i = 0; i < 8; i++) await login('try@example.com', 'bad' + i);
+  c('同じメールで8回間違えると止まる（9回目）', /15分/.test((await login('TRY@example.com', 'x')).body));
+  c('ほかのメールは止まらない', /違います/.test((await login('try2@example.com', 'x')).body));
+  c('15分たつとまた試せる', /違います/.test((await login('try@example.com', 'x', null, NOW + 901000)).body));
+  for (let i = 0; i < 7; i++) await login('mako@example.com', 'bad');
+  await login('mako@example.com', 'pw-ok');
+  c('ログインできたら、間違えた数は0に戻る', /違います/.test((await login('mako@example.com', 'bad')).body));
+  for (let i = 0; i < 60; i++) await login('ip' + i + '@example.com', 'x', { 'x-forwarded-for': i + '.1.1.1, 9.9.9.9' });
+  c('同じ場所（IP の最後の1つ）から60回で止まる・ほかの場所は止まらない', /15分/.test((await login('ipz@example.com', 'x', { 'x-forwarded-for': '7.7.7.7, 9.9.9.9' })).body) && /違います/.test((await login('ipz@example.com', 'x', { 'x-forwarded-for': '9.9.9.9, 8.8.8.8' })).body));
+  c('メール・IP はそのまま保存しない', !Object.keys(store).some((k) => /^mcpLimit/.test(k) && /@|9\.9/.test(k + JSON.stringify(store[k]))));
+  // 空いている時間（12/18：10:00〜11:30 と 25:00〜27:00・合宿が終日。12/19 の夜中は前の日の 25〜27時でふさがる）
+  Object.keys(store).filter((k) => k.indexOf('maps/' + OTHER + '/') === 0).forEach((k) => delete store[k]);
+  const put = (o) => { store['maps/' + OTHER + '/events/' + o.id] = Object.assign({ type: 'event' }, o); };
+  put({ id: 'f1', title: 'FT', date: '2026-12-18', time: '10:00', endTime: '11:30' }); put({ id: 'f2', title: '深夜', date: '2026-12-18', time: '25:00', endTime: '27:00' });
+  put({ id: 'f3', title: '合宿', date: '2026-12-16', endDate: '2026-12-18', allDay: true }); put({ id: 'f4', title: '重なり', date: '2026-12-18', time: '11:00', endTime: '12:00' });
+  put({ id: 'f5', title: '消した', date: '2026-12-18', time: '15:00', endTime: '16:00', deleted: true }); put({ id: 'f6', title: 'タスク', type: 'task', date: '2026-12-18', time: '15:00', done: false });
+  const ff = async (a, now) => (await ocall(now || NOW + 63000, 'find_free_time', a)).body.result, fs = (d) => d.free.map((x) => x.start_time + '-' + x.end_time).join();
+  const f1 = await ff({ from: '2026-12-18', to: '2026-12-19' });
+  c('空き時間：予定（重なりも）を引いて出す・ToDo と消した予定は引かない', fs(f1.structuredContent.days[0]) === '09:00-10:00,12:00-22:00', fs(f1.structuredContent.days[0]));
+  c('空き時間：終日の予定は横に書く・ユニオン予定が入っていないと書く', f1.structuredContent.days[0].all_day_events.join() === '合宿' && !f1.structuredContent.days[1].all_day_events.length && /ユニオン全体の予定は入っていません/.test(f1.content[0].text));
+  const f2 = await ff({ from: '2026-12-19', to: '2026-12-19', day_start: '00:00', day_end: '05:00' });
+  c('空き時間：前の日の 25〜27時は、次の日の夜中 1〜3時をふさぐ', fs(f2.structuredContent.days[0]) === '00:00-01:00,03:00-05:00', fs(f2.structuredContent.days[0]));
+  const f3 = await ff({ from: '2026-12-18', to: '2026-12-18', buffer_minutes: 30, min_minutes: 120, day_end: '27:00' });
+  c('空き時間：余裕と、何分以上', fs(f3.structuredContent.days[0]) === '12:30-24:30', fs(f3.structuredContent.days[0]));
+  const f4 = await ff({ from: '2026-12-17', to: '2026-12-17' });
+  c('空き時間：今日は、過ぎた時間を出さない（12:01→12:15から）', fs(f4.structuredContent.days[0]) === '12:15-22:00', fs(f4.structuredContent.days[0]));
+  const fb = [await ff({ day_start: '22:00', day_end: '09:00' }), await ff({ min_minutes: 5 }), await ff({ buffer_minutes: 1.5 }), await ff({ from: '2026-12-01', to: '2027-02-01' })];
+  c('空き時間：おかしい入れ方は断る', fb.every((r) => r.isError === true));
+  // 設定の画面から：つながっているか・切る
+  const app = (p, tok) => R(db, 'POST', p, { headers: tok ? { authorization: 'Bearer ' + tok } : {} });
+  const pad = (u) => ('idtok-' + u).padEnd(24, '_');
+  c('設定の画面：ログインの印が無い・違う時は 401', (await app('/app/status')).status === 401 && (await app('/app/disconnect', 'x'.repeat(30))).status === 401);
+  const s1 = await app('/app/status', pad(OTHER));
+  c('設定の画面：つながっている・アプリの場所だけに許す', s1.status === 200 && s1.body.connected === 1 && s1.headers['Access-Control-Allow-Origin'] === 'https://hktymc18.github.io', JSON.stringify(s1.body));
+  const nM = Object.keys(store).filter((k) => /^mcpAuth/.test(k) && store[k].uid === MAKO).length;
+  const s2 = await app('/app/disconnect', pad(OTHER));
+  c('切る：その人の合い言葉が全部消え、すぐ 401・ほかの人はそのまま', s2.body.connected === 0 && (await ocall(NOW + 63000)).status === 401 && nM > 0 && Object.keys(store).filter((k) => /^mcpAuth/.test(k) && store[k].uid === MAKO).length === nM);
+  // 掃除
+  store['mcpClients/nc_old'] = { redirect_uris: [CB], exp: NOW - 1 }; store['mcpAuth/old'] = { kind: 'access', uid: MAKO, exp: NOW - 1 }; store['mcpAuth/live'] = { kind: 'access', uid: MAKO, exp: NOW + 1000 };
+  await N._t.sweep(db, NOW);
+  c('掃除：期限切れだけ消す・使っている接続は残す', !store['mcpClients/nc_old'] && !store['mcpAuth/old'] && !!store['mcpAuth/live'] && !!store['mcpClients/' + cid] && store['mcpClients/' + cid].exp === null);
+  c('ログイン画面の説明：ToDo もできる・名前が Claude に渡る', /予定と ToDo を見る・足す・変える/.test(g.body) && /メンバーの名前も/.test(g.body) && !/できないこと：消す・ToDo/.test(g.body));
   // 小さい道具
   c('時刻：9:05→09:05・29:59 まで・30:00 はだめ', N._t.normTime('9:05') === '09:05' && N._t.normTime('29:59') === '29:59' && N._t.normTime('30:00') === null && N._t.normTime('10:60') === null);
   c('日本時間の今日', N._t.jstToday(Date.UTC(2026, 11, 17, 15, 30)) === '2026-12-18');

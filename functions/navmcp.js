@@ -11,18 +11,22 @@
  *     POST /authorize   … 入れた内容を Firebase Auth で確かめる → 使ってよい人なら Claude に戻す
  *     POST /token       … 期限付きの合い言葉（1時間）と、取り直し用（30日）を出す
  *     POST /mcp         … 予定の道具（JSON-RPC）。合い言葉が無い・違う時は 401
+ *     POST /app/status・/app/disconnect … NAVIGATOR の設定の画面から（Firebase のログインの印で本人を確かめる）。つながっているか・全部切る
  *
  *   データ
  *     予定        maps/{uid}/events/{id}（アプリと同じ形。updatedBy:'claude' を付ける）
  *     通知の予約  notifQueue/{uid}_{id}（アプリの _notifSync と同じ形。sendReminders が送る）
  *     接続の記録  mcpClients/{client_id}・mcpAuth/{合い言葉のハッシュ}（ルールに無いので、アプリからは読めない）
- *   合い言葉そのものは保存しない（SHA-256 のハッシュだけ）。止める時は mcpAuth を消すか、ALLOWED から外す。
+ *     ログインの回数  mcpLimit/{メール・IP のハッシュ}（試し過ぎを止める。15分で切れる）
+ *   合い言葉そのものは保存しない（SHA-256 のハッシュだけ）。期限が切れた記録は、合い言葉を出すついでに少しずつ消す（sweep）。
+ *   使える人：オーナー（ALLOWED）＋アカウント管理 › 新機能のテスト「Claude との接続」（appConfig/features.flags.mcp）の人。
+ *   停止・承認待ち・受付で無効の人は使えない（使うたびに確かめる。最大1分は覚えた答えを使う）。
  *
  * firebase-admin・firebase-functions はここでは読み込まない（テストで、にせの db を渡せるように）
  */
 const crypto = require('crypto');
 
-// 使ってよい人（Firebase Auth の uid）。2026-12: 馬越さん（app.js の OWNER_UIDS[1]）
+// いつでも使える人（Firebase Auth の uid。app.js の OWNER_UIDS と同じ）。ほかの人は「新機能のテスト」で決める（canUse）
 const ALLOWED = ['E4WT7EHai5c6WANUgASz42Euu1y1', 'j2DPDAccCygHmR9i5K3bTvHnH0V2']; // 馬越さん・北斗（オーナーの2人）
 // Claude の戻り先として許すホスト（https だけ）
 const REDIRECT_HOSTS = ['claude.ai', 'claude.com'];
@@ -30,6 +34,10 @@ const REDIRECT_PATH = '/api/mcp/auth_callback';
 const PROTOCOLS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const CODE_SEC = 300, ACCESS_SEC = 3600, REFRESH_SEC = 30 * 86400;
 const MAX_DAYS = 31;      // 一度に見られる期間（読み過ぎ防止）
+const FEAT = 'mcp';       // appConfig/features.flags の名前（app.js の FEATURES と同じ）
+const OK_SEC = 60;        // 使ってよいかの答えを覚えておく時間
+const TRY_SEC = 900, TRY_MAIL = 8, TRY_IP = 60; // ログインを試せる回数（15分）。会場の Wi-Fi は同じ IP になるので IP は多め
+const CLIENT_SEC = 30 * 86400; // 登録だけして一度もログインしなかった接続を消すまで
 const SPAN_BACK = 14;     // 2日以上の予定を拾うために、前に何日さかのぼって読むか
 // Firebase の Web API キー（app.js の firebaseConfig と同じ。公開してよい値）
 const API_KEY = 'AIzaSyBHLz19p4wsSi043V0hhE-Crjwv6VBKBro';
@@ -82,6 +90,52 @@ function jstAt(ds, tm) { const [y, mo, d] = ds.split('-').map(Number), [h, mi] =
 const WD = '日月火水木金土';
 function dayLb(ds) { const [y, m, d] = ds.split('-').map(Number); return m + '/' + d + '（' + WD[new Date(Date.UTC(y, m - 1, d)).getUTCDay()] + '）'; }
 
+// ── 使ってよい人か ──
+//  返す形：'' ＝ 使える、それ以外 ＝ 使えない理由
+async function whyNot(db, uid) {
+  const get = async (c, id) => { const s = await db.collection(c).doc(id).get(); return s.exists ? (s.data() || {}) : null; };
+  const owner = ALLOWED.indexOf(uid) >= 0, u = await get('users', uid);
+  if (u && (u.status === 'disabled' || u.deleted === true)) return 'このアカウントは停止されています';
+  if (owner) return '';
+  if (!u) return 'このアカウントは、この接続を使えません';
+  const f = (((await get('appConfig', 'features')) || {}).flags || {})[FEAT] || {}, tester = Array.isArray(f.testers) && f.testers.indexOf(uid) >= 0;
+  if (f.on !== true && !tester) return 'このアカウントは、この接続を使えません（いまは一部の人だけのテスト中です）';
+  if (u.status === 'pending') return 'このアカウントは承認待ちです。承認されたら使えます';
+  if (u.role === 'admin') return '';
+  if (typeof u.ckNo === 'string' && u.ckNo && u.ckNo.indexOf('/') < 0) { // 受付の名簿で「無効」の人（ルールの rosterOff と同じ）
+    const m = await get('checkinMembers', u.ckNo); if (m && m.active === false) return 'このアカウントは停止されています';
+  }
+  if (!tester && u.early !== true) { // NAVIGATOR の公開範囲（app.js の _accAllowed と同じ）
+    const a = (await get('appAccess', 'mode')) || {};
+    if (a.mode === 'early' || (a.mode === 'union' && !(u.union && Array.isArray(a.unions) && a.unions.indexOf(u.union) >= 0))) return 'このアカウントは、まだ NAVIGATOR の公開範囲に入っていません';
+  }
+  return '';
+}
+const okMemo = new WeakMap(); // db → { uid: 使ってよいと分かった時刻 }（「使える」だけを1分覚える）
+async function canUse(db, uid, now) {
+  let m = okMemo.get(db); if (!m) { m = new Map(); okMemo.set(db, m); }
+  const at = m.get(uid); if (at !== undefined && now >= at && now - at < OK_SEC * 1000) return true;
+  if (await whyNot(db, uid)) { m.delete(uid); return false; }
+  if (m.size > 2000) m.clear();
+  m.set(uid, now); return true;
+}
+// ── ログインの試し過ぎを止める（先に1回数えてから確かめる。同時に送られても数え漏れない）──
+function clientIp(req) { const L = String(hdr(req, 'x-forwarded-for') || '').split(',').map((x) => x.trim()).filter(Boolean); return L.length ? L[L.length - 1] : ''; } // 最後の1つだけが Google が付けた物（前の方は偽れる）
+async function tryOk(db, key, max, now) {
+  const ref = db.collection('mcpLimit').doc(sha(key));
+  return db.runTransaction(async (t) => {
+    const s = await t.get(ref), d = s.exists ? s.data() : null, live = d && d.exp > now;
+    if (live && d.n >= max) return false;
+    t.set(ref, live ? { n: d.n + 1, exp: d.exp } : { n: 1, exp: now + TRY_SEC * 1000 }); return true;
+  });
+}
+// 期限が切れた記録を少しずつ消す（1回の合い言葉で2件増えるので、それより多く消す）
+async function sweep(db, now) {
+  for (const c of ['mcpAuth', 'mcpLimit', 'mcpClients']) {
+    try { const s = await db.collection(c).where('exp', '<', now).limit(10).get(); await Promise.all(s.docs.map((d) => db.collection(c).doc(d.id).delete())); } catch (e) { console.log('navMcp sweep ' + c + ' ' + e); }
+  }
+}
+
 // ── OAuth ──
 function asMeta(base) {
   return { issuer: base, authorization_endpoint: base + '/authorize', token_endpoint: base + '/token', registration_endpoint: base + '/register',
@@ -96,7 +150,7 @@ async function register(db, req, now) {
   const p = params(req), uris = Array.isArray(p.redirect_uris) ? p.redirect_uris.map(String) : [];
   if (!uris.length || uris.length > 5 || !uris.every(redirectOk)) return oerr(400, 'invalid_redirect_uri', '戻り先は https://claude.ai か https://claude.com の ' + REDIRECT_PATH + ' だけです');
   const id = 'nc_' + rand().slice(0, 24), name = str(p.client_name, 80) || 'Claude';
-  await db.collection('mcpClients').doc(id).set({ redirect_uris: uris, client_name: name, at: new Date(now).toISOString() });
+  await db.collection('mcpClients').doc(id).set({ redirect_uris: uris, client_name: name, at: new Date(now).toISOString(), exp: now + CLIENT_SEC * 1000 }); // ログインしたら exp を外す（authorizePost）
   return json(201, { client_id: id, client_name: name, redirect_uris: uris, grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: 'none', client_id_issued_at: Math.floor(now / 1000) });
 }
 async function authReq(db, p) { // /authorize の中身を確かめる
@@ -119,11 +173,11 @@ function loginPage(a, msg, email) {
     + 'label{display:block;font-size:12.5px;font-weight:700;color:#A8A3A4;margin:12px 0 6px}input[type=email],input[type=password]{width:100%;box-sizing:border-box;height:48px;border-radius:12px;border:1.5px solid #3E3A3B;background:#1C1A1B;color:#F3F2EE;font-size:16px;padding:0 12px}'
     + 'button{width:100%;height:50px;margin-top:20px;border:0;border-radius:999px;background:#EFFF40;color:#373334;font-size:16px;font-weight:800;cursor:pointer}.e{background:#3a2326;color:#FF9AA2;border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:6px}'
     + 'ul{color:#A8A3A4;font-size:12.5px;line-height:1.8;padding-left:18px;margin:14px 0 0}</style></head><body><form class="c" method="post" action="authorize">'
-    + '<h1>NAVIGATOR にログイン</h1><p>Claude が、あなたの NAVIGATOR の予定を使えるようにします。パスワードは Claude には渡りません。</p>'
+    + '<h1>NAVIGATOR にログイン</h1><p>Claude が、あなたの NAVIGATOR の予定と ToDo を使えるようにします。パスワードは Claude には渡りません。</p>'
     + (msg ? '<div class="e">' + esc(msg) + '</div>' : '')
     + '<label>メールアドレス</label><input type="email" name="email" autocomplete="username" required value="' + esc(email || '') + '">'
     + '<label>パスワード</label><input type="password" name="password" autocomplete="current-password" required>' + hid
-    + '<button type="submit">ログインして許可する</button><ul><li>できること：自分の予定を見る・足す・変える</li><li>できないこと：消す・ToDo・ほかの人のデータ</li></ul></form></body></html>';
+    + '<button type="submit">ログインして許可する</button><ul><li>できること：自分の予定と ToDo を見る・足す・変える</li><li>できないこと：消す・ほかの人のデータを見る</li><li>予定と ToDo のタイトル・場所・メモ（書いてあるメンバーの名前も）が、あなたの Claude に渡ります</li><li>やめる時：NAVIGATOR の 設定 › Claude との接続</li></ul></form></body></html>';
 }
 // Firebase Auth（メールとパスワード）で確かめる → uid。違う時は null
 async function firebaseSignIn(email, password) {
@@ -144,11 +198,13 @@ async function authorizePost(db, req, now, signIn) {
   const email = str(p.email, 200), pw = typeof p.password === 'string' ? p.password.slice(0, 200) : '';
   const page = (msg) => ({ status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY' }, body: loginPage(a, msg, email) });
   if (!email || !pw) return page('メールアドレスとパスワードを入れてください');
+  const mk = 'mail:' + email.toLowerCase(), ip = clientIp(req);
+  if ((ip && !(await tryOk(db, 'ip:' + ip, TRY_IP, now))) || !(await tryOk(db, mk, TRY_MAIL, now))) return page('ログインを何度も試したため、止めています。15分たってからもう一度試してください');
   let uid = null; try { uid = await signIn(email, pw); } catch (e) { uid = null; }
   if (!uid) return page('メールアドレスかパスワードが違います');
-  if (ALLOWED.indexOf(uid) < 0) return page('このアカウントは、この接続を使えません');
-  const us = await db.collection('users').doc(uid).get();
-  if (us.exists && (us.data() || {}).status === 'disabled') return page('このアカウントは停止されています');
+  await db.collection('mcpLimit').doc(sha(mk)).delete();
+  const ng = await whyNot(db, uid); if (ng) return page(ng);
+  await db.collection('mcpClients').doc(a.cid).set({ exp: null, usedAt: new Date(now).toISOString() }, { merge: true });
   const code = rand();
   await db.collection('mcpAuth').doc(sha(code)).set({ kind: 'code', uid, client_id: a.cid, redirect_uri: a.ru, code_challenge: a.ch, exp: now + CODE_SEC * 1000, at: new Date(now).toISOString() });
   const u = new URL(a.ru); u.searchParams.set('code', code); if (a.state) u.searchParams.set('state', a.state);
@@ -158,6 +214,7 @@ async function issue(db, uid, cid, now) {
   const at = rand(), rt = rand(), iso = new Date(now).toISOString();
   await db.collection('mcpAuth').doc(sha(at)).set({ kind: 'access', uid, client_id: cid, exp: now + ACCESS_SEC * 1000, at: iso });
   await db.collection('mcpAuth').doc(sha(rt)).set({ kind: 'refresh', uid, client_id: cid, exp: now + REFRESH_SEC * 1000, at: iso });
+  await sweep(db, now);
   return json(200, { access_token: at, token_type: 'Bearer', expires_in: ACCESS_SEC, refresh_token: rt, scope: 'calendar' });
 }
 async function token(db, req, now) {
@@ -170,12 +227,12 @@ async function token(db, req, now) {
     if (cid !== d.client_id || str(p.redirect_uri, 500) !== d.redirect_uri) return oerr(400, 'invalid_grant', 'client_id か redirect_uri が違います');
     const v = str(p.code_verifier, 200);
     if (!/^[A-Za-z0-9._~-]{43,128}$/.test(v) || b64url(crypto.createHash('sha256').update(v).digest()) !== d.code_challenge) return oerr(400, 'invalid_grant', 'PKCE が合いません');
-    if (ALLOWED.indexOf(d.uid) < 0) return oerr(400, 'invalid_grant', '使えないアカウントです');
+    if (!(await canUse(db, d.uid, now))) return oerr(400, 'invalid_grant', '使えないアカウントです');
     return issue(db, d.uid, d.client_id, now);
   }
   if (gt === 'refresh_token') {
     const rt = str(p.refresh_token, 200), ref = db.collection('mcpAuth').doc(sha(rt)), s = rt ? await ref.get() : null, d = s && s.exists ? s.data() : null;
-    if (!d || d.kind !== 'refresh' || d.exp < now || (cid && cid !== d.client_id) || ALLOWED.indexOf(d.uid) < 0) return oerr(400, 'invalid_grant', '取り直しの合い言葉が使えません');
+    if (!d || d.kind !== 'refresh' || d.exp < now || (cid && cid !== d.client_id) || !(await canUse(db, d.uid, now))) return oerr(400, 'invalid_grant', '取り直しの合い言葉が使えません');
     await ref.delete(); // 取り直したら、古い物は使えない
     return issue(db, d.uid, d.client_id, now);
   }
@@ -185,8 +242,19 @@ async function bearer(db, req, now) { // 合い言葉 → uid（だめなら nul
   const m = /^Bearer\s+([A-Za-z0-9_-]{20,200})$/.exec(String(hdr(req, 'authorization') || ''));
   if (!m) return null;
   const s = await db.collection('mcpAuth').doc(sha(m[1])).get(), d = s.exists ? s.data() : null;
-  if (!d || d.kind !== 'access' || d.exp < now || ALLOWED.indexOf(d.uid) < 0) return null;
+  if (!d || d.kind !== 'access' || d.exp < now || !(await canUse(db, d.uid, now))) return null;
   return d.uid;
+}
+// ── NAVIGATOR の設定の画面から（つながっているか・切る）。本人かは Firebase のログインの印（ID トークン）で確かめる ──
+const CORS = { 'Access-Control-Allow-Origin': APP_ORIGIN.replace(/\/$/, ''), Vary: 'Origin' };
+async function appApi(db, req, now, verify, cut) {
+  const m = /^Bearer\s+(\S{20,4000})$/.exec(String(hdr(req, 'authorization') || ''));
+  let uid = ''; try { uid = m && verify ? String((await verify(m[1])).uid || '') : ''; } catch (e) { uid = ''; }
+  if (!uid) return json(401, { error: 'login_required' }, CORS);
+  const s = await db.collection('mcpAuth').where('uid', '==', uid).get();
+  if (cut) { await Promise.all(s.docs.map((d) => db.collection('mcpAuth').doc(d.id).delete())); return json(200, { connected: 0 }, CORS); }
+  const L = s.docs.map((d) => d.data()).filter((d) => d.kind === 'refresh' && d.exp > now);
+  return json(200, { connected: L.length, last: L.map((d) => d.at || '').sort().pop() || '' }, CORS);
 }
 
 // ── 予定 ──
@@ -257,6 +325,11 @@ const TOOLS = [
   { name: 'list_events', title: '予定を見る', description: 'NAVIGATOR の自分の予定を、期間を決めて見る（最長31日）。日付は YYYY-MM-DD・日本時間。from を省くと今日、to を省くと from から7日間。深夜の予定は 25:00 のように、その日の予定として出る。',
     inputSchema: { type: 'object', properties: { from: { type: 'string', description: '始めの日 YYYY-MM-DD（省くと今日）' }, to: { type: 'string', description: '終わりの日 YYYY-MM-DD（省くと from の6日後）' } }, additionalProperties: false },
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
+  { name: 'find_free_time', title: '空いている時間を出す', description: 'NAVIGATOR の自分の予定を見て、空いている時間を日ごとに出す（最長31日）。日程調整の候補を出す時に使う。from を省くと今日、to を省くと from から7日間。day_start〜day_end（省くと 09:00〜22:00。深夜は 27:00 のように）の間で、min_minutes（省くと60分）以上空いている所を返す。移動などの余裕は buffer_minutes。終日の予定は空き時間から引かず all_day_events に出すので、使う人に確かめること。ユニオン全体の予定は入っていないので、そのことも伝えること。',
+    inputSchema: { type: 'object', properties: { from: { type: 'string', description: '始めの日 YYYY-MM-DD（省くと今日）' }, to: { type: 'string', description: '終わりの日 YYYY-MM-DD（省くと from の6日後）' },
+      day_start: { type: 'string', description: '1日の始まり HH:MM（省くと 09:00）' }, day_end: { type: 'string', description: '1日の終わり HH:MM（省くと 22:00・29:59 まで）' },
+      min_minutes: { type: 'integer', description: '何分以上空いている所を出すか（15〜720・省くと60）' }, buffer_minutes: { type: 'integer', description: '予定の前と後ろに空ける分（0〜180・省くと0）' } }, additionalProperties: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
   { name: 'create_event', title: '予定を足す', description: 'NAVIGATOR のカレンダーに自分の予定を1件足す。時刻は HH:MM（深夜は 25:00〜29:59 で、その日の予定のまま）。start_time を省くと終日。end_time を省くと1時間。reminder_minutes で通知（0＝開始時刻、30＝30分前、省く＝通知なし）。',
     inputSchema: { type: 'object', required: ['title', 'date'], additionalProperties: false, properties: {
       title: { type: 'string', description: 'タイトル（100字まで）' }, date: { type: 'string', description: '日付 YYYY-MM-DD' },
@@ -318,19 +391,56 @@ function applyTodo(e, a, isNew) {
   }
   return '';
 }
+// ── 空いている時間 ──
+const hm = (n) => String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
+//  L＝予定（自分の物）。分で数える（from の 0:00 から）。終日・2日以上の予定は、ふさがっているか分からないので「終日の予定」として横に書く
+function freeSlots(L, from, to, o) {
+  const busy = [];
+  L.forEach((e) => {
+    if (e.allDay || !e.time || (e.endDate && e.endDate > e.date)) return;
+    const b = dayDiff(from, e.date) * 1440, s = tmin(e.time), x = e.endTime ? tmin(e.endTime) : s + 60;
+    busy.push([b + s - o.buffer, b + (x > s ? x : s + 60) + o.buffer]);
+  });
+  busy.sort((a, b) => a[0] - b[0]);
+  const out = [];
+  for (let i = 0; i <= dayDiff(from, to); i++) {
+    const date = addDays(from, i), b = i * 1440, end = b + o.end, slots = [];
+    let cur = Math.max(b + o.start, o.nowMin);
+    busy.forEach(([s, x]) => { if (x <= cur || s >= end) return; if (s - cur >= o.min) slots.push([cur, s]); cur = Math.max(cur, x); });
+    if (end - cur >= o.min) slots.push([cur, end]);
+    out.push({ date, free: slots.map(([s, x]) => ({ start_time: hm(s - b), end_time: hm(x - b) })),
+      all_day_events: L.filter((e) => (e.allDay || !e.time || (e.endDate && e.endDate > e.date)) && e.date <= date && (e.endDate && e.endDate > e.date ? e.endDate : e.date) >= date).map((e) => e.title || '') });
+  }
+  return out;
+}
 const toolText = (text, data, isError) => Object.assign({ content: [{ type: 'text', text }] }, data ? { structuredContent: data } : {}, isError ? { isError: true } : {});
 async function callTool(db, uid, name, a, now) {
   a = a && typeof a === 'object' ? a : {};
   const col = db.collection('maps').doc(uid).collection('events');
-  if (name === 'list_events') {
-    const today = jstToday(now), from = a.from === undefined || a.from === '' ? today : a.from;
+  if (name === 'list_events' || name === 'find_free_time') {
+    const free = name === 'find_free_time', today = jstToday(now), from = a.from === undefined || a.from === '' ? today : a.from;
     if (!okDate(from)) return toolText('from は YYYY-MM-DD で入れてください', null, true);
     const to = a.to === undefined || a.to === '' ? addDays(from, 6) : a.to;
     if (!okDate(to)) return toolText('to は YYYY-MM-DD で入れてください', null, true);
     if (to < from) return toolText('to が from より前です', null, true);
     if (dayDiff(from, to) > MAX_DAYS - 1) return toolText('一度に見られるのは31日までです。期間を分けてください', null, true);
+    const o = {};
+    if (free) {
+      const n = (v, d, lo, hi) => { if (v === undefined || v === null) return d; return Number.isInteger(v) && v >= lo && v <= hi ? v : NaN; };
+      const ds = normTime(a.day_start === undefined ? '09:00' : a.day_start), de = normTime(a.day_end === undefined ? '22:00' : a.day_end);
+      if (!ds || !de || tmin(de) <= tmin(ds)) return toolText('day_start・day_end は HH:MM（0:00〜29:59）で、終わりを後にしてください', null, true);
+      o.start = tmin(ds); o.end = tmin(de); o.min = n(a.min_minutes, 60, 15, 720); o.buffer = n(a.buffer_minutes, 0, 0, 180);
+      if (isNaN(o.min) || isNaN(o.buffer)) return toolText('min_minutes は 15〜720、buffer_minutes は 0〜180 で入れてください', null, true);
+      o.nowMin = Math.ceil((now - jstAt(from, '00:00')) / 60000 / 15) * 15; // 過ぎた時間は出さない（15分きざみ）
+    }
     const snap = await col.where('date', '>=', addDays(from, -SPAN_BACK)).where('date', '<=', to).get();
-    const L = snap.docs.map((d) => Object.assign({ id: d.id }, d.data())).filter(usable)
+    const mine = snap.docs.map((d) => Object.assign({ id: d.id }, d.data())).filter(usable);
+    if (free) {
+      const days = freeSlots(mine, from, to, o);
+      const txt = days.map((d) => '- ' + dayLb(d.date) + ' ' + (d.free.length ? d.free.map((x) => x.start_time + '〜' + x.end_time).join('、') : '空きなし') + (d.all_day_events.length ? '（終日の予定：' + d.all_day_events.join('、') + '）' : '')).join('\n');
+      return toolText(dayLb(from) + '〜' + dayLb(to) + ' の空いている時間（' + hm(o.start) + '〜' + hm(o.end) + '・' + o.min + '分以上）\n' + txt + '\n※ ユニオン全体の予定は入っていません。終日の予定がある日は、空いているか確かめてください', { from, to, days, union_events_included: false });
+    }
+    const L = mine
       .filter((e) => (e.endDate && e.endDate > e.date ? e.endDate : e.date) >= from)
       .sort((x, y) => (x.date + (x.allDay || !x.time ? '' : x.time)).localeCompare(y.date + (y.allDay || !y.time ? '' : y.time))).map(evOut);
     const head = dayLb(from) + '〜' + dayLb(to) + ' の予定：' + L.length + '件';
@@ -417,7 +527,7 @@ async function rpc(db, uid, m, now) {
   switch (m.method) {
     case 'initialize': return ok({ protocolVersion: PROTOCOLS.indexOf(p.protocolVersion) >= 0 ? p.protocolVersion : PROTOCOLS[0], capabilities: { tools: { listChanged: false } },
       serverInfo: { name: 'navigator-calendar', title: 'NAVIGATOR カレンダー', version: '1.0.0' },
-      instructions: 'NAVIGATOR（GROOVE MAP）の、ログインした人の予定と ToDo を見る・足す・変える接続です（ToDo は完了にもできる）。日付は YYYY-MM-DD（日本時間）、時刻は HH:MM。深夜は 25:00〜29:59 と書くと、その日の予定のまま入ります。消すことはできません。朝・夜のまとめには list_events と list_todos を使ってください。' });
+      instructions: 'NAVIGATOR（GROOVE MAP）の、ログインした人の予定と ToDo を見る・足す・変える接続です（ToDo は完了にもできる）。日付は YYYY-MM-DD（日本時間）、時刻は HH:MM。深夜は 25:00〜29:59 と書くと、その日の予定のまま入ります。消すことはできません。朝・夜のまとめには list_events と list_todos、日程調整の候補には find_free_time を使ってください。' });
     case 'ping': return ok({});
     case 'tools/list': return ok({ tools: TOOLS });
     case 'tools/call': {
@@ -449,6 +559,7 @@ async function handle(db, req, o) {
   if (meth === 'OPTIONS') return { status: 204, headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Authorization, Content-Type, Mcp-Protocol-Version, Mcp-Session-Id' }, body: '' };
   if (/^\/\.well-known\/oauth-protected-resource(\/mcp)?$/.test(path) && meth === 'GET') return json(200, prMeta(base), { 'Access-Control-Allow-Origin': '*' });
   if (/^\/\.well-known\/(oauth-authorization-server|openid-configuration)(\/mcp)?$/.test(path) && meth === 'GET') return json(200, asMeta(base), { 'Access-Control-Allow-Origin': '*' });
+  if ((path === '/app/status' || path === '/app/disconnect') && meth === 'POST') return appApi(db, req, now, o && o.verify, path === '/app/disconnect');
   if (path === '/register' && meth === 'POST') return register(db, req, now);
   if (path === '/authorize' && meth === 'GET') return authorizeGet(db, req);
   if (path === '/authorize' && meth === 'POST') return authorizePost(db, req, now, signIn);
@@ -461,4 +572,4 @@ async function handle(db, req, o) {
   return json(404, { error: 'not_found' });
 }
 
-module.exports = { handle, firebaseSignIn, ALLOWED, TOOLS, _t: { normTime, okDate, jstAt, jstToday, addDays, redirectOk, applyFields, notifSync, sha } };
+module.exports = { handle, firebaseSignIn, ALLOWED, TOOLS, _t: { whyNot, freeSlots, sweep, normTime, okDate, jstAt, jstToday, addDays, redirectOk, applyFields, notifSync, sha } };

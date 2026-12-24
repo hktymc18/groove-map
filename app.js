@@ -1,5 +1,5 @@
 // v512: アプリ本体（index.htmlから分離。ブラウザがコンパイル結果を保存でき、2回目以降の起動が速くなる）
-var APP_JS_VERSION = 'v955';
+var APP_JS_VERSION = 'v956';
 // index.htmlとapp.jsの版ズレ検知：アップロード途中や古いキャッシュで組み合わせが食い違ったら
 // app.jsのキャッシュを捨てて1回だけ読み直す。それでも合わなければ案内を出して起動を止める（壊れた組み合わせで保存させない）
 (function() {
@@ -5024,6 +5024,7 @@ var FEATURES = [
   { k: 'nsimp', t: 'Nu Skin のポイントを取り込む', d: 'Claude のスキル（nuskin-points）が読んだ Nu Skin の GSV を、確認の一覧から MAP のその月に書き込む（v890）' },
   { k: 'hwimp', t: '日程表から追加', d: 'ハウディの日程表（improveonline.jp など）を、ブックマーク・貼り付けでまとめてカレンダーに入れる（v874）' },
   { k: 'calrule', t: 'カレンダーの線（手帳のように）', d: '月のカレンダーの1日のマスに、予定の段に合わせた薄い線を引く（スマホ8本・PC6本。5週・6週の月でも段とそろう）。出ている人は「…」→ カレンダー設定でオン・オフ（v951）' },
+  { k: 'mcp', t: 'Claude との接続', d: 'Claude（AI）から自分の予定と ToDo を見る・足す・変える・空き時間を出す。出ている人は 設定 ›「Claude との接続」からつなげる（v956）。外すと最大1分でつながらなくなる' },
   { k: 'bxall', t: 'NAVIGATOR Beauty のユーザー台帳', d: '受付のユーザー・DAYの体感をユーザー台帳に取り込み、その後（会員登録・購入・定期）の記録を受付の集計に送る（v876）。オフの時はオーナーと受付の確認メンバーだけ' }
 ];
 var _featCfg = null, _featUnsub = null, _featEd = null;
@@ -5525,7 +5526,7 @@ function _evMarkIc(e) {
 
 // ── INIT ──
 function init() {
-  var DATA_VERSION = 'v955';
+  var DATA_VERSION = 'v956';
   populateUnionSelects(); // 登録フォームのユニオン選択肢を流し込む
   _unionCfgLoad(); // v838: オーナーが設定したユニオンとUPBD
   // localStorageを完全クリア（旧キャッシュ対策）
@@ -7707,6 +7708,7 @@ function gameRankPaint() {
 }
 // ── お知らせ（リリースノート）：新バージョンを出したらここに追記 ──
 var RELEASE_NOTES = [
+  { v:'v956', d:'2026-12-24', items:['（テスト中・先に見られる人だけ）設定に「Claude との接続」を足しました。Claude（AI）から自分の予定と ToDo を見る・足す・変える・空いている時間を出すことができます。つなぎ方の案内と、接続を切るボタンもここにあります'] },
   { v:'v955', d:'2026-12-20', items:['ユーザー台帳：お客さんが NAVIGATOR Beauty に登録したら、MAPの「ユーザー」を開いた時（アプリに戻った時も）すぐ出るようにしました'] },
   { v:'v954', d:'2026-12-17', items:['（テスト中）月のカレンダーの手帳の線：5週の月は下があいていたので、段を増やして6週の月と同じ間かくにしました（スマホ10段・PC7段。4週の月はスマホ12段・PC9段）。予定は今までと同じ時間の順に入ります'] },
   { v:'v953', d:'2026-12-17', items:['（テスト中）月のカレンダーの手帳の線：一番下の線はマスの区切りと重なっていたので、引かないようにしました（段と段の間だけ）'] },
@@ -23416,14 +23418,15 @@ function _stRender() {
   _uxCss(); _ux2Css(); _tdyCss(); _efCss(); _ppCss();
   var u = currentUser || {}, h = '', light = document.body.classList.contains('light');
   var _pst = _pushSt(), pushOn = _pst === 'on' || _pst === 'need'; // v860: 最初からオン
-  var crumb = { prof: 'プロフィール', look: '見た目', ntf: '通知' }[_stPg];
+  var crumb = { prof: 'プロフィール', look: '見た目', ntf: '通知', mcp: 'Claude との接続' }[_stPg];
   h += '<div class="ux-top"><span class="ux-crumb" onclick="' + (_stPg ? 'setOpen()' : 'setClose()') + '">' + (_stPg ? '設定 › <b>' + crumb + '</b>' : 'HOME › <b>設定</b>') + '</span><span class="ux-home" onclick="setClose()" title="閉じる">✕</span></div>';
   if (!_stPg) {
     h += '<h2 class="ux-h2">設定</h2>'
       + '<div class="st-gh">自分</div><div class="st-ls">' + _stLi(icn('user'), 'プロフィール', evEsc([u.name, u.union, u.area].filter(Boolean).join('・')), "setOpen('prof')")
       + _stLi('🎨', '見た目', (light ? 'ライト' : 'ダーク') + '・HOMEのタイル ' + (_homeImgOn() ? '画像あり' : '画像なし'), "setOpen('look')")
       + _stLi(icn('bell'), '通知', _pst === 'need' ? 'オン（この端末の許可がまだ）' : _pst === 'denied' ? 'ブロック中' : (pushOn ? 'オン' : 'オフ'), "setOpen('ntf')") + '</div>'
-      + '<div class="st-gh">予定・ToDo</div><div class="st-ls">' + _stLi(icn('calendar'), 'カレンダー', (currentUser && currentUser.union ? 'ユニオン予定・' : '') + '週の始まり・スクロール・予定の帯', 'openCalSettings()') + '</div>'
+      + '<div class="st-gh">予定・ToDo</div><div class="st-ls">' + _stLi(icn('calendar'), 'カレンダー', (currentUser && currentUser.union ? 'ユニオン予定・' : '') + '週の始まり・スクロール・予定の帯', 'openCalSettings()')
+      + (_mcpOn() ? _stLi('🤖', 'Claude との接続' + _featBadge('mcp'), 'AI に予定と ToDo を聞く・入れてもらう', "mcpOpen()") : '') + '</div>'
       + '<div class="st-gh">MAP・データ</div><div class="st-ls">' + (state.isEditor && !viewingOwnerUid ? _stLi('→', '翌月コピー', '今月のMAPを来月へ', 'copyToNextMonth()') : '')
       + _stLi('📄', '変更履歴', '追加・削除・タイトル変更', 'showHistoryModal()')
       + (typeof openShareModal === 'function' && !viewingOwnerUid ? _stLi(icn('link'), 'MAPの共有', '見せる・一緒に編集', 'openShareModal()') : '')
@@ -23457,6 +23460,7 @@ function _stRender() {
       + (den ? '<div class="ux-hint">ブラウザ側で通知がブロックされています。iPhoneの設定→通知（またはSafariの設定）から許可してください</div>'
         : '<div class="ppb sm" style="--n:2;margin-top:10px"><span class="' + (pushOn ? 'on' : '') + '" onclick="pushSetEnabled(true);setTimeout(_stRender,600)">オン</span><span class="' + (!pushOn ? 'on' : '') + '" onclick="pushSetEnabled(false);setTimeout(_stRender,600)">オフ</span></div>' + (_pst === 'need' ? _pushNeedHtml() : ''));
   }
+  else if (_stPg === 'mcp') h += _mcpHtml(); // v956
   if (_stPg !== 'prof') h += '<div class="ux-btm"><span class="ux-bk" onclick="' + (_stPg ? 'setOpen()' : 'setClose()') + '">‹ 戻る</span></div>';
   var pg = document.getElementById('setPg');
   if (!pg) { pg = document.createElement('div'); pg.id = 'setPg'; document.body.appendChild(pg); }
@@ -23467,6 +23471,50 @@ function _stRender() {
   var si = document.getElementById('pcsSet'); if (si) si.classList.toggle('active', pc);
   pg.innerHTML = h; pg.scrollTop = 0;
   if (_stPg === 'prof') { var su = document.getElementById('stUnion'); if (su) { _unionSelSet(su, u.unionSelectedV2 ? (u.union || '') : ''); _profUnionLock(su); } var sa = document.getElementById('stArea'); if (sa) _areaSelectSet(sa, u.area || ''); }
+}
+// ════ v956: Claude との接続（functions/navmcp.js）。つなぐ URL・つながっているか・全部切る ════
+//  使える人は「新機能のテスト」の mcp（サーバーも同じ設定を見て止める）。オーナーはいつでも
+var MCP_URL = 'https://navmcp-2zalpo6qsq-an.a.run.app';
+var _mcpSt = { uid: '', st: '', n: 0, last: '' }; // st: '' | load | ok | err | cut
+function _mcpOn() { return !!(currentUser && currentUser.uid && (isOwnerUid(currentUser.uid) || featOn('mcp'))); }
+function _mcpApi(path) {
+  var u = auth && auth.currentUser; if (!u) return Promise.reject(new Error('login'));
+  return u.getIdToken().then(function(t) { return fetch(MCP_URL + path, { method: 'POST', headers: { Authorization: 'Bearer ' + t } }); })
+    .then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+}
+function mcpOpen() { if (!_mcpOn()) return; setOpen('mcp'); mcpLoad(); }
+function mcpLoad() {
+  var uid = currentUser && currentUser.uid;
+  _mcpSt = { uid: uid, st: 'load', n: 0, last: '' }; _mcpRe();
+  _mcpApi('/app/status').then(function(d) { if (currentUser && currentUser.uid === uid) { _mcpSt = { uid: uid, st: 'ok', n: +d.connected || 0, last: String(d.last || '') }; _mcpRe(); } })
+    .catch(function() { if (currentUser && currentUser.uid === uid) { _mcpSt = { uid: uid, st: 'err', n: 0, last: '' }; _mcpRe(); } });
+}
+function _mcpRe() { var b = document.getElementById('mcpStBox'); if (b) b.outerHTML = _mcpStHtml(); }
+function _mcpStHtml() {
+  var S = _mcpSt, me = currentUser && S.uid === currentUser.uid ? S.st : '', t;
+  if (me === 'ok') {
+    t = S.n ? '<b style="color:var(--green)">● つながっています</b>' : '<b>つながっていません</b>';
+    if (S.n && S.last) { var d = new Date(S.last); if (!isNaN(d)) t += '<br>最後に使われた時のめやす：' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2); }
+  } else t = me === 'err' ? '確かめられませんでした（通信を確認してください）' : me === 'cut' ? '切っています…' : '確かめています…';
+  return '<div id="mcpStBox"><div class="ux-hint">' + t + '</div>'
+    + (me === 'ok' && S.n ? '<button class="fol-add" style="margin-top:10px;color:var(--red)" onclick="mcpCut()">Claude との接続を切る</button>' : '')
+    + (me === 'err' ? '<button class="fol-add" style="margin-top:10px" onclick="mcpLoad()">もう一度確かめる</button>' : '') + '</div>';
+}
+function mcpCut() {
+  if (!confirm('Claude との接続を切りますか？\n\nClaude（Duet も）から予定と ToDo を見られなくなります。もう一度使う時は、Claude でつなぎ直してログインします。')) return;
+  var uid = currentUser && currentUser.uid; _mcpSt.st = 'cut'; _mcpRe();
+  _mcpApi('/app/disconnect').then(function() { if (currentUser && currentUser.uid === uid) { _mcpSt = { uid: uid, st: 'ok', n: 0, last: '' }; _mcpRe(); } toast('Claude との接続を切りました'); })
+    .catch(function() { if (currentUser && currentUser.uid === uid) { _mcpSt.st = 'err'; _mcpRe(); } toast('切れませんでした（通信を確認してください）'); });
+}
+function _mcpHtml() {
+  var ol = 'margin:10px 0 0;padding-left:22px;font-size:14px;font-weight:700;line-height:1.9;color:var(--text)';
+  return '<h2 class="ux-h2">Claude との接続' + _featBadge('mcp') + '</h2><div class="ux-sub">Claude（AI）に、あなたの予定と ToDo を聞いたり、入れてもらったりできます</div>'
+    + _mcpStHtml()
+    + '<div class="ppl">つなぎ方</div><ol style="' + ol + '"><li>下の URL をコピーする</li><li>ブラウザで claude.ai を開き、設定 › コネクタ ›「カスタムコネクタを追加」</li><li>URL を貼って追加し、「接続」を押す</li><li>NAVIGATOR のメールとパスワードでログインする</li></ol>'
+    + '<div style="margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--surface);border:1px solid var(--border2);font-size:13px;font-weight:700;word-break:break-all;user-select:all;-webkit-user-select:all">' + MCP_URL + '/mcp</div>'
+    + '<button class="fol-add" style="margin-top:10px" onclick="_fitCopyDirect(MCP_URL+\'/mcp\')">URL をコピー</button>'
+    + '<div class="ppl">頼み方の例</div><ul style="' + ol + '"><li>来週、2時間空いている所を教えて</li><li>金曜の19時に「見本さんとCT」を入れて</li><li>今日と明日の予定と ToDo をまとめて</li></ul>'
+    + '<div class="ux-hint">・できるのは、自分の予定と ToDo を見る・足す・変えるだけです（消すことはできません。ユニオン予定は出ません）<br>・予定と ToDo のタイトル・場所・メモ（書いてあるメンバーの名前も）が、あなたの Claude に渡ります<br>・Claude のアカウントが必要です</div>';
 }
 function _stPcCss() {
   if (document.getElementById('stPcCss')) return;

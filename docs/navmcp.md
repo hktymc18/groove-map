@@ -1,17 +1,18 @@
 # NAVIGATOR カレンダーの接続（リモート MCP サーバー）
 
-Claude（claude.ai のカスタム接続・Claude Duet など）から、決まった人の NAVIGATOR の **予定と ToDo を見る・足す・変える** ための接続（ToDo は完了にもできる）。
+Claude（claude.ai のカスタム接続・Claude Duet など）から、使ってよい人の NAVIGATOR の **予定と ToDo を見る・足す・変える** ための接続（ToDo は完了にもできる）。
 
 - 中身：`functions/navmcp.js`（入口は `functions/index.js` の `navMcp`）
 - テスト：`node tools/test/tests/navmcp_test.js`（にせのデータベース・架空データ）
-- 使える人：`functions/navmcp.js` の `ALLOWED`（Firebase Auth の uid）。今は馬越さんと北斗（オーナーの2人）。人を足す時はここに uid を足して、デプロイし直す
-- 道具：予定は `list_events`・`create_event`・`update_event`、ToDo は `list_todos`・`create_todo`・`update_todo`（`done: true` で完了）
+- 使える人：オーナーの2人（`functions/navmcp.js` の `ALLOWED`）はいつでも。ほかの人は **アカウント管理 › 設定 › 新機能のテスト「Claude との接続」** で決める（`appConfig/features.flags.mcp`。デプロイはいらない）。
+  停止・承認待ち・受付の名簿で無効・公開範囲の外の人は使えない（使うたびに確かめる。「使える」の答えだけ最大1分覚える）
+- 道具：予定は `list_events`・`find_free_time`（空いている時間）・`create_event`・`update_event`、ToDo は `list_todos`・`create_todo`・`update_todo`（`done: true` で完了）
 - できないこと：消す・ユニオン予定・メンバーだけに出す予定や ToDo・ごみ箱や先送り／削除にした ToDo・ほかの人のデータ
 
 ## しくみ
 
 - ログインは OAuth（MCP の決まり）。Claude で接続を追加すると、この関数のログイン画面が開く。
-  NAVIGATOR のメールとパスワードを入れると、Firebase Auth で確かめて、`ALLOWED` の人だけ Claude に戻す。
+  NAVIGATOR のメールとパスワードを入れると、Firebase Auth で確かめて、使ってよい人だけ Claude に戻す。
   パスワードは Claude に渡らない。Claude に渡るのは期限付きの合い言葉（1時間・取り直し用は30日）だけ。
 - Claude の戻り先として許すのは `https://claude.ai` と `https://claude.com` の `/api/mcp/auth_callback` だけ。
 - 予定と ToDo はアプリと同じ `maps/{uid}/events/{id}` に入る（ToDo は `type: 'task'`。`updatedBy: 'claude'` の印付き）。
@@ -21,6 +22,10 @@ Claude（claude.ai のカスタム接続・Claude Duet など）から、決ま�
 - 接続の記録は `mcpClients`・`mcpAuth`（合い言葉そのものではなく SHA-256 のハッシュ）。
   ルールに書いていないので、アプリ（ブラウザ）からは読み書きできない（関数だけ）。
 - 一度に見られる期間は31日まで（読み過ぎ防止）。
+- 空いている時間（`find_free_time`）は、時刻のある自分の予定を引いて出す。終日・2日以上の予定は引かずに横に書く。**ユニオン予定は入っていない**（返事にもそう書く）。
+- ログインの試し過ぎ：15分で、同じメール8回・同じ IP 60回まで（`mcpLimit`。メールと IP はハッシュ）。
+- 期限が切れた記録（`mcpAuth`・`mcpLimit`・30日ログインしなかった `mcpClients`）は、合い言葉を出すついでに10件ずつ消す。
+- アプリの 設定 ›「Claude との接続」は `/app/status`・`/app/disconnect` を呼ぶ（Firebase の ID トークンで本人を確かめる。その人の `mcpAuth` を全部消すと、すぐ使えなくなる）。
 
 ## デプロイ（オーナーが Cloud Shell で。Functions は自動デプロイされない）
 
@@ -34,7 +39,7 @@ cd ~
   出てこない時は、Google Cloud コンソール → Cloud Run → `navmcp` の URL。
 - 動いているかの確認：ブラウザで `https://navmcp-…-an.a.run.app/` を開くと「NAVIGATOR カレンダーの接続です」と出る。
 
-## 馬越さんがやること（Claude に追加）
+## 使う人がやること（Claude に追加。アプリの 設定 ›「Claude との接続」にも同じ案内がある）
 
 1. claude.ai → 設定 → コネクタ（https://claude.ai/customize/connectors）→「カスタムコネクタを追加」
 2. URL に `https://navmcp-…-an.a.run.app/mcp` を入れて追加 →「接続」
@@ -44,10 +49,12 @@ cd ~
 
 ## 止めたい時
 
-- すぐ止める：Firebase コンソール → Firestore → `mcpAuth` の中を消す（Claude は次からログインし直しになる）
-- ずっと止める：`ALLOWED` から外してデプロイ、または `firebase functions:delete navMcp --region asia-northeast1`
+- 本人が切る：アプリの 設定 ›「Claude との接続」›「Claude との接続を切る」
+- 1人だけ止める：新機能のテスト「Claude との接続」の「先に見られる人」から外す（最大1分で止まる）
+- 全員をすぐ止める：Firebase コンソール → Firestore → `mcpAuth` の中を消す（Claude は次からログインし直しになる）
+- ずっと止める： `firebase functions:delete navMcp --region asia-northeast1`
 
 ## 費用
 
-- Firestore：1回の問い合わせで、合い言葉の確認1件＋その期間の予定の数（数十件）。1日に何十回使っても無料枠（1日5万件）に届かない。
+- Firestore：1回の問い合わせで、合い言葉の確認1件＋その期間の予定の数（数十件）。朝と夜のまとめなら1人1日300件くらいの見込み（100人で約3万件。無料枠は1日5万件）。広げる時は「利用状況」で実際の数を見る。
 - Cloud Functions：呼び出しは無料枠（月200万回）の中。使っていない時は0台（費用なし）。
