@@ -31,6 +31,27 @@ const fail = (n) => `window.__FBGETFAIL = { re: /checkinConfig\\/beauty/, n: ${n
   o = await P.open(b, { hash: '#c=' + TA, data: data({ cs: 'test', nos: ['MIHON002'], csNos: [] }, { referrerNo: 'MIHON009' }), init: 'window.__FBANON = "dev-1";', wait: 2800 });
   c('③ 試すメンバー以外が招待したお客さんには出ない', !(await shown(o)));
   await o.ctx.close();
+  // ④ 💜 v210: 端末の確認（匿名ログイン）が終わらなくても、タブは先に出る。8秒で止めてやり直し、使えるようになる
+  o = await P.open(b, { hash: '#c=' + TA, data: Object.assign(data({ cs: 'all' }), { ['ckBind/' + TA]: { uids: [], by: 'self', at: 1 } }), init: 'window.__FBANON = "dev-1"; window.__FBANONHOLD = 1;', wait: 2500 });
+  c('④ 端末の確認が終わらなくても「相談」のタブは出る', await shown(o));
+  await o.page.click('#uaTabs [data-tab="friends"]').catch(() => {}); await o.page.click('#uaSegCs').catch(() => {}); await o.wt(300);
+  c('④ その間は「相談の準備をしています」', /相談の準備をしています/.test(await o.ev(`(document.getElementById('csArea') || {}).innerText || ''`)));
+  await o.wt(13000);
+  c('④ 8秒で止めてやり直すと、相談が使える（「電波の良い所で」にならない）', !/電波の良い所で|準備をしています/.test(await o.ev(`(document.getElementById('csArea') || {}).innerText || ''`)) && !!(await o.ev(`!!document.getElementById('csNew') || /相談する/.test(document.getElementById('csArea').innerText)`)));
+  c('エラーなし（④）', !o.errs.length, o.errs.join(' / '));
+  await o.ctx.close();
+  // ⑤ 💜 v210: ホーム画面から開いた時は「今日」に、アイコンの数字の意味を出す（Slack T-015）
+  const T = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+  const pl = { ['cards/' + TA + '/plan/me']: { course: 'diet', qs: ['water', 'walk'], start: T, days: {}, atMs: 1, ob: 1 } };
+  const SA = `Object.defineProperty(window.navigator, 'standalone', { get: function(){ return true; } });`;
+  o = await P.open(b, { hash: '#c=' + TA, data: Object.assign(data({ cs: 'test' }), pl), init: SA + 'window.__FBANON = "dev-1";', wait: 2600 });
+  await o.page.click('#uaTabs [data-tab="today"]').catch(() => {}); await o.wt(300);
+  c('⑤ ホーム画面から開くと「アイコンの数字「2」は、今日のこりのクエストの数」', /アイコンの数字「2」は、今日のこりのクエストの数/.test(await o.ev(`(document.getElementById('tdBadge') || {}).innerText || ''`)));
+  await o.ctx.close();
+  o = await P.open(b, { hash: '#c=' + TA, data: Object.assign(data({ cs: 'test' }), pl), init: 'window.__FBANON = "dev-1";', wait: 2600 });
+  await o.page.click('#uaTabs [data-tab="today"]').catch(() => {}); await o.wt(300);
+  c('⑤ ブラウザで開いた時は出さない', !(await o.ev(`!!document.getElementById('tdBadge')`)));
+  await o.ctx.close();
   await b.close();
   console.log(fails ? 'FAIL ' + fails : 'ALL PASS'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error('exception', e); process.exit(1); });
