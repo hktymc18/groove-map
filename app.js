@@ -1,5 +1,5 @@
 // v512: アプリ本体（index.htmlから分離。ブラウザがコンパイル結果を保存でき、2回目以降の起動が速くなる）
-var APP_JS_VERSION = 'v956';
+var APP_JS_VERSION = 'v957';
 // index.htmlとapp.jsの版ズレ検知：アップロード途中や古いキャッシュで組み合わせが食い違ったら
 // app.jsのキャッシュを捨てて1回だけ読み直す。それでも合わなければ案内を出して起動を止める（壊れた組み合わせで保存させない）
 (function() {
@@ -5217,7 +5217,7 @@ function unAdmSave() {
 var FEATURES = [
   { k: 'sheet2', t: '計画シートにまとめる', d: '「○月の目標」をなくし、目標の数字を計画シートの「数字と改善点」に移す' },
   { k: 'nsimp', t: 'Nu Skin のポイントを取り込む', d: 'Claude のスキル（nuskin-points）が読んだ Nu Skin の GSV を、確認の一覧から MAP のその月に書き込む（v890）' },
-  { k: 'hwimp', t: '日程表から追加', d: 'ハウディの日程表（improveonline.jp など）を、ブックマーク・貼り付けでまとめてカレンダーに入れる（v874）' },
+  { k: 'hwimp', t: '日程表からまとめて入れる', d: 'COM のハウディの日程表を、スクショを Claude に送る（スマホ）か、ページを貼り付ける（パソコン）だけで、ユニオン全員のカレンダーに入れる。日程が変わった時も、変わった所だけ直せる。先に見られる人のうち、管理者と予定係だけに出る（v957）' },
   { k: 'calrule', t: 'カレンダーの線（手帳のように）', d: '月のカレンダーの1日のマスに、予定の段に合わせた薄い線を引く（スマホ8本・PC6本。5週・6週の月でも段とそろう）。出ている人は「…」→ カレンダー設定でオン・オフ（v951）' },
   { k: 'mcp', t: 'Claude との接続', d: 'Claude（AI）から自分の予定と ToDo を見る・足す・変える・空き時間を出す。出ている人は 設定 ›「Claude との接続」からつなげる（v956）。外すと最大1分でつながらなくなる' },
   { k: 'bxall', t: 'NAVIGATOR Beauty のユーザー台帳', d: '受付のユーザー・DAYの体感をユーザー台帳に取り込み、その後（会員登録・購入・定期）の記録を受付の集計に送る（v876）。オフの時はオーナーと受付の確認メンバーだけ' }
@@ -5721,7 +5721,7 @@ function _evMarkIc(e) {
 
 // ── INIT ──
 function init() {
-  var DATA_VERSION = 'v956';
+  var DATA_VERSION = 'v957';
   populateUnionSelects(); // 登録フォームのユニオン選択肢を流し込む
   _unionCfgLoad(); // v838: オーナーが設定したユニオンとUPBD
   // localStorageを完全クリア（旧キャッシュ対策）
@@ -7903,6 +7903,7 @@ function gameRankPaint() {
 }
 // ── お知らせ（リリースノート）：新バージョンを出したらここに追記 ──
 var RELEASE_NOTES = [
+  { v:'v957', d:'2026-12-25', items:['（テスト中・先に見られる人だけ）COM の日程表を、ユニオン全員のカレンダーにまとめて入れられるように作り直しました。スマホはスクショを Claude に送るだけ、パソコンはページを貼り付けるだけです。日程が変わった時も、もう一度読めば、変わった所だけ直せます（「＋ 予定」から）'] },
   { v:'v956', d:'2026-12-24', items:['（テスト中・先に見られる人だけ）設定に「Claude との接続」を足しました。Claude（AI）から自分の予定と ToDo を見る・足す・変える・空いている時間を出すことができます。つなぎ方の案内と、接続を切るボタンもここにあります', '（オーナー）アカウント管理の「ユニオンとUPBD」から、新しいユニオンを NAVIGATOR と受付の両方にまとめて足せるようにしました。ユニオンごとの準備の状態と、管理者もここで決められます'] },
   { v:'v955', d:'2026-12-20', items:['ユーザー台帳：お客さんが NAVIGATOR Beauty に登録したら、MAPの「ユーザー」を開いた時（アプリに戻った時も）すぐ出るようにしました'] },
   { v:'v954', d:'2026-12-17', items:['（テスト中）月のカレンダーの手帳の線：5週の月は下があいていたので、段を増やして6週の月と同じ間かくにしました（スマホ10段・PC7段。4週の月はスマホ12段・PC9段）。予定は今までと同じ時間の順に入ります'] },
@@ -22144,9 +22145,8 @@ function _cvSync() {
     var on = _cvOn();
     document.body.classList.toggle('cv2', on);
     try { _pcvSync(!on); } catch (eP) {} // v744: PCも同じ「月・週・日・ToDo」の切りかえ
-    if (!on) return;
-    _cvCss();
-    _cvDecorate();
+    if (on) { _cvCss(); _cvDecorate(); }
+    try { _hwSync(); } catch (eH) {} // v957: 「日程表」のボタン（入れられる人だけ）
   } catch (e) {}
 }
 // v744: PCのカレンダー・ToDo：左のToDoメニューはToDoの時だけ。上に「月・週・日｜ToDo」の切りかえ（スマホと同じ形）と「今日」「＋ 予定」
@@ -22715,7 +22715,7 @@ function epDup() {
 function _efHtml(o) {
   var add = _ef.mode === 'add', op = _ef.open || {}, t = evTodayYmd();
   var rel = o.date === t ? '今日' : (o.date === _evYmdAdd(t, 1) ? '明日' : (o.date === _evYmdAdd(t, -1) ? '昨日' : ''));
-  var h = '<div class="efh"><b>' + icn('calendar') + ' ' + (add ? '予定を足す' : '予定') + '</b>' + (add && _hwOn() ? '<span class="eflk" style="margin-left:auto;margin-right:10px" onclick="hwOpen()">日程表からまとめて</span>' : '') + '<span class="x" onclick="efClose()" title="閉じる">✕</span></div>'; // v874
+  var h = '<div class="efh"><b>' + icn('calendar') + ' ' + (add ? '予定を足す' : '予定') + '</b>' + '<span class="x" onclick="efClose()" title="閉じる">✕</span></div>'; // v874
   h += '<div class="eft"><input id="efTitle" placeholder="例：佐藤CT（名前から入れてOK）" value="' + evEsc(o.title) + '" autocomplete="off"'
     + (add ? ' oninput="efTitleIn(this.value)"' : ' onchange="efTitleCh(this.value)" onkeydown="if(event.key===\'Enter\')this.blur()"') + '>'
     + (add ? '<span class="tp' + (op.tpl ? ' on' : '') + '" onclick="efTgl(\'tpl\')" title="テンプレ">⧉</span>' : '') + '</div>';
@@ -31440,7 +31440,7 @@ function loadEvents(uid) {
     state.trashEvents = _all.filter(function(e){ return !!e.deleted; });
     state.events = _all.filter(function(e){ return !e.deleted; });
     window._evLoadedUid = uid; setTimeout(function() { try { _olEvMigrate(); } catch (eMg) {} try { _tsEvMigrate(); } catch (eMt) {} }, 800); // v567・v571
-    setTimeout(function() { try { _hwPending(); } catch (eHw) {} }, 900); // v874: ブックマークから開いた日程表
+    setTimeout(function() { try { _hwSync(); } catch (eHw) {} }, 900); // v957: Claude から届いた日程表
     try {
       var _cut = new Date(Date.now() - 30 * 86400000).toISOString();
       state.trashEvents = state.trashEvents.filter(function(e){
@@ -33157,6 +33157,7 @@ function evUnionArea(mine) {
   if (a1) a1.classList.toggle('sel', !!mine);
 }
 function _evUnionRowUpdate() {
+  var hr = document.getElementById('evHwRow'); if (hr) hr.style.display = !_evEditId && _evType === 'event' && typeof _hwShow === 'function' && _hwShow() ? '' : 'none'; // v957
   var row = document.getElementById('evUnionRow');
   if (!row) return;
   var show = !_evEditId && _evType === 'event' && typeof _canUnionEv === 'function' && _canUnionEv(currentUser && currentUser.union) // v923: 予定係も
@@ -33296,6 +33297,7 @@ function _unionSaveFromModal(editRawId) {
     createdAt: prev.createdAt || new Date().toISOString(),
     updatedAt: new Date().toISOString()
   };
+  if (prev.hwKey) { doc.hwKey = prev.hwKey; if (prev.hwSrc) doc.hwSrc = prev.hwSrc; } // v957: 日程表から入れた印は残す（次に読んだ時に同じ予定と分かるように）
   if (!editRawId && !confirm('「' + un + '」の' + (area ? '「' + area + '」地域の' : '全') + 'メンバーのカレンダーに表示されます。よろしいですか？')) return;
   db.doc('unions/' + un + '/events/' + id).set(doc).then(function() {
     toast('ユニオン予定を保存しました ✓');
@@ -34751,7 +34753,6 @@ function openCalSettings() {
     + '<div class="ms-hd"><div class="ms-hinfo"><div class="ms-name">' + icn('gear') + ' カレンダー設定</div></div>'
     + '<span class="ms-x" onclick="closeCalSettings()">✕</span></div>'
     + '<div style="padding:4px 16px 20px">'
-    + (eventsUid() && !viewingOwnerUid && _hwOn() ? '<div class="fr"><label class="fl">日程表から追加</label><button class="fol-add" style="margin-top:0" onclick="closeCalSettings();hwOpen()">' + icn('calendar') + ' ハウディの日程表からまとめて入れる</button></div>' : '') // v874
     + (currentUser && currentUser.union ? '<div class="fr"><label class="fl">ユニオン予定</label><button class="fol-add" style="margin-top:0" onclick="closeCalSettings();openUnionListSheet()">' + icn('calendar') + ' ' + evEsc(currentUser.union) + 'のユニオン予定を見る</button></div>' : '') // v684: HOMEから移動
     + '<div class="fr"><label class="fl">ToDoの最初の表示</label><div class="rg"><div class="rb' + (_tdDefType() === 'all' ? ' sel' : '') + '" data-tdd="all" onclick="setTdDef(\'all\')">すべて</div><div class="rb' + (_tdDefType() === 'today' ? ' sel' : '') + '" data-tdd="today" onclick="setTdDef(\'today\')">' + icn('sun') + ' 今日</div></div></div>' // v855
     + '<div class="fr"><label class="fl">週の始まり（月・週ビュー共通）</label>'
@@ -46385,16 +46386,13 @@ function gdMenuTour(k) {
 // 画面を切りかえた時にスポットライトを確かめる（switchView・p2Go・setEventsMode・dtTab を包む）
 (function() { ['switchView', 'p2Go', 'setEventsMode', 'dtTab', 'ppOpen', 'openEdit', 'naOpen', 'ckPgRender'].forEach(function(n) { var f = window[n]; if (typeof f !== 'function' || f._gd) return; var w = function() { var r = f.apply(this, arguments); try { _gdTourSoon(); } catch (e) {} return r; }; w._gd = 1; window[n] = w; }); })();
 
-// ════ v874: ハウディの日程表からカレンダーにまとめて入れる（AIは使わない・無料）
-//  ① ブックマーク「NAVIGATORに送る」：日程表のページで押すと、そのページの表を読み取ってコピー → ここに貼り付け
-//  ② パソコン：表をなぞってコピー → ここに貼り付け（コピーした表をそのまま読む）
-//  自分の予定に入れる。ユニオンの管理者は、ユニオン予定（全メンバーのカレンダー）にも入れられる
-var HW_MARK = 'NAVIGATOR日程:';
-var HW_APP_URL = 'https://hktymc18.github.io/groove-map/';
+// ════ v957: COM の日程表（ハウディの日程表・improveonline.jp）を、ユニオン全員のカレンダーにまとめて入れる（v874 の作り直し）
+//  スマホ：スクショを Claude に送る → Claude の道具 send_schedule（functions/navmcp.js）が下書きを置く → ここで確かめて入れる
+//  パソコン：日程表のページを全部選んでコピー → 貼り付け → 同じ確かめの画面
+//  もう一度読むと「新しい・変わった・無くなった」に分ける。入れられるのはユニオン予定を入れられる人（管理者・予定係）だけ
 var _hw = null;
-// 表を読む。ブックマークの中身にもそのまま使うので、この関数の中だけで完結させる（中にコメントと「%」を書かない）
-function _hwBm(D, ret) {
-  D = D || document;
+// 表を読む（コピーしたページの中から、見出しに「内容」「時間」がある表を探す）
+function _hwTable(D) {
   var L = D.location || { search: '', hostname: '' };
   function tx(el) {
     var s = '';
@@ -46442,49 +46440,13 @@ function _hwBm(D, ret) {
   if (m1) ym = m1[1] + '-' + pd(m1[2]);
   if (!ym) { var m2 = /(\d{4})\s*年\s*(\d{1,2})\s*月/.exec(tx(D.body || D.documentElement)); if (m2) ym = m2[1] + '-' + pd(m2[2]); }
   var P = { v: 1, ym: ym, src: L.hostname || '', rows: best || [] };
-  if (ret) return P;
-  if (!P.rows.length) { alert('日程表が見つかりませんでした。日程表のページを開いてから押してください'); return; }
-  var s = 'NAVIGATOR日程:' + JSON.stringify(P);
-  var old = D.getElementById('nvHwBox'); if (old) old.parentNode.removeChild(old);
-  var bx = D.createElement('div'); bx.id = 'nvHwBox';
-  bx.setAttribute('style', 'position:fixed;left:12px;right:12px;bottom:12px;z-index:2147483647;background:#fff;color:#111;border:2px solid #2ee6b8;border-radius:16px;padding:14px 16px;font:15px/1.6 sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.3);text-align:left');
-  var nn = 0; for (var q2 = 0; q2 < P.rows.length; q2++) { if (P.rows[q2].c) nn++; }
-  bx.innerHTML = '<b style="font-size:16px">NAVIGATOR</b><div>' + nn + '件の日程を読み取りました</div>'
-    + '<button id="nvHwCp" type="button" style="display:block;box-sizing:border-box;width:calc(100vw - 60px);max-width:100vw;margin-top:10px;padding:12px;border:0;border-radius:12px;background:#2ee6b8;color:#06281f;font:bold 16px sans-serif">コピーする</button>'
-    + '<div id="nvHwMsg" style="margin-top:8px;font-size:13px;color:#444">コピーしたら、NAVIGATOR のカレンダー → ⚙ →「日程表から追加」に貼り付けてください</div>'
-    + '<a href="https://hktymc18.github.io/groove-map/#hw=' + encodeURIComponent(JSON.stringify(P)) + '" target="_blank" style="display:block;margin-top:6px;font-size:13px;color:#0a6">このブラウザで NAVIGATOR を開く</a>'
-    + '<span id="nvHwX" style="position:absolute;top:6px;right:14px;font-size:22px;cursor:pointer;color:#888">×</span>';
-  (D.body || D.documentElement).appendChild(bx);
-  var done = function(ok) {
-    var mg = D.getElementById('nvHwMsg');
-    if (ok) { mg.innerHTML = '<b style="color:#0a7">コピーしました。</b>NAVIGATOR のカレンダー → ⚙ →「日程表から追加」に貼り付けてください'; return; }
-    mg.innerHTML = 'コピーできませんでした。下の文字を長押しして、すべて選んでコピーしてください';
-    var ta = D.createElement('textarea'); ta.value = s; ta.setAttribute('readonly', ''); ta.setAttribute('style', 'width:100' + String.fromCharCode(37) + ';height:70px;margin-top:6px;font-size:12px'); mg.appendChild(ta);
-  };
-  D.getElementById('nvHwCp').onclick = function() {
-    var fb = function() {
-      var ta = D.createElement('textarea'); ta.value = s; ta.setAttribute('readonly', ''); ta.setAttribute('style', 'position:fixed;top:0;left:0;opacity:0');
-      D.body.appendChild(ta); ta.select(); try { ta.setSelectionRange(0, s.length); } catch (e1) {}
-      var ok = false; try { ok = D.execCommand('copy'); } catch (e2) {}
-      D.body.removeChild(ta); done(ok);
-    };
-    try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(s).then(function() { done(true); }, fb); return; } } catch (e3) {}
-    fb();
-  };
-  D.getElementById('nvHwX').onclick = function() { bx.parentNode.removeChild(bx); };
+  return P;
 }
-// ブックマークに入れる文字（javascript:…）。日本語は \u の形にして、どのブラウザでも崩れないようにする
-function _hwBmCode() {
-  var src = String(_hwBm).replace(/\n\s*/g, ' ');
-  src = src.replace(/[^\x00-\x7f]/g, function(ch) { return '\\u' + ('000' + ch.charCodeAt(0).toString(16)).slice(-4); });
-  return 'javascript:void((' + src + ')())';
-}
-// 貼り付けた中身を読む：ブックマークの文字／コピーした表（HTML）／ふつうの文字
+// 貼り付けた中身を読む：コピーした表・ページ全体（HTML）／ふつうの文字
 function _hwParse(txt, html) {
-  var s = String(txt || ''), P = null, at = s.indexOf(HW_MARK);
-  if (at >= 0) { try { P = JSON.parse(s.slice(at + HW_MARK.length).trim()); } catch (e) { P = null; } }
-  if (!P && html && /<table/i.test(html) && typeof DOMParser !== 'undefined') {
-    try { P = _hwBm(new DOMParser().parseFromString(String(html), 'text/html'), true); } catch (e2) { P = null; }
+  var s = String(txt || ''), P = null;
+  if (html && /<table/i.test(html) && typeof DOMParser !== 'undefined') {
+    try { P = _hwTable(new DOMParser().parseFromString(String(html), 'text/html')); } catch (e2) { P = null; }
     if (P && !(P.rows || []).length) P = null;
   }
   if (!P && s.trim()) P = _hwFromText(s);
@@ -46539,63 +46501,180 @@ function _hwAddMin(hm, min) {
   t = Math.min(t, 29 * 60 + 59);
   return evPad2(Math.floor(t / 60)) + ':' + evPad2(t % 60);
 }
-// 読み取った行 → 入れる予定の候補
+function _hwMin(hm) { var q = String(hm).split(':'); return (+q[0]) * 60 + (+q[1]); }
+function _hwNextDay(ds) { var p = ds.split('-'); return evYmd(new Date(+p[0], +p[1] - 1, +p[2] + 1)); }
+// 日程表に書いてあった中身（src）→ メモの行
+function _hwMemoL(S) { return [S.sp ? 'SP：' + S.sp : '', S.mc ? 'MC/AC：' + S.mc : '', S.on ? 'オンライン：' + S.on : '', S.n || ''].filter(Boolean); }
+// 読み取った行 → 入れる予定の候補。src＝日程表に書いてあったまま（次に読んだ時に「日程表の方が変わったか」を見るために、予定と一緒に残す）
 function _hwItems(P) {
-  var ym = /^\d{4}-\d{2}$/.test(P.ym || '') ? P.ym : '', nd = new Date(), cy = nd.getFullYear(), cm = nd.getMonth() + 1, out = [];
-  var have = {};
-  (state.events || []).forEach(function(e) { if (e && !e.deleted && e.date) { have[e.hwKey || _hwKey(e.date, e.title)] = 1; have[_hwKey(e.date, e.title)] = 1; } });
-  (_unionRaw || []).forEach(function(u) { if (u && u.date) { have[u.hwKey || _hwKey(u.date, u.title)] = 1; have[_hwKey(u.date, u.title)] = 1; } });
+  var ym = /^\d{4}-\d{2}$/.test(P.ym || '') ? P.ym : '', nd = new Date(), cy = nd.getFullYear(), cm = nd.getMonth() + 1, out = [], days = [];
+  var line = function(x) { return String(x || '').replace(/\s*\n\s*/g, ' ').trim(); };
   (P.rows || []).forEach(function(r) {
     var dm = /(\d{1,2})\s*[.\/／月]\s*(\d{1,2})/.exec(_hwNk(r.d)); if (!dm) return;
     var mo = +dm[1], da = +dm[2]; if (mo < 1 || mo > 12 || da < 1 || da > 31) return;
     var y = ym ? +ym.slice(0, 4) : cy;
     if (ym) { var ymo = +ym.slice(5); if (ymo === 12 && mo === 1) y++; else if (ymo === 1 && mo === 12) y--; }
     else if (mo < cm - 6) y++; else if (mo > cm + 6) y--;
-    var date = y + '-' + evPad2(mo) + '-' + evPad2(da);
+    var date = y + '-' + evPad2(mo) + '-' + evPad2(da); days.push(date);
     var title = _hwTitle(r.c); if (!title) return; // 空いている日
     var tt = _hwNk(r.t || ''), tm = tt.match(/[0-2]?\d[:：][0-5]\d/g) || [];
     var nh = function(x) { var q = x.replace('：', ':').split(':'); return evPad2(+q[0]) + ':' + q[1]; };
-    var time = tm[0] ? nh(tm[0]) : '', end = tm[1] ? nh(tm[1]) : (time ? _hwAddMin(time, 120) : '');
-    if (end && time && end <= time) end = _hwAddMin(time, 120);
+    var time = tm[0] ? nh(tm[0]) : '', end = tm[1] ? nh(tm[1]) : '';
+    if (end && end <= time) end = '';
     var note = tt.replace(/[0-2]?\d[:：][0-5]\d/g, '').replace(/[-〜~～－]/g, ' ').replace(/\s+/g, ' ').trim();
-    var line = function(x) { return String(x || '').replace(/\s*\n\s*/g, ' ').trim(); };
-    var memo = [];
-    if (line(r.sp)) memo.push('SP：' + line(r.sp));
-    if (line(r.mc)) memo.push('MC/AC：' + line(r.mc));
-    if (line(r.on)) memo.push('オンライン：' + (/利用/.test(r.on) ? 'あり' : line(r.on)));
-    if (note) memo.push(note);
-    memo.push('（日程表から入れた予定）');
-    var tent = /^[\(（].*[\)）]$/.test(title), key = _hwKey(date, title), dup = !!have[key];
-    out.push({ i: out.length, date: date, time: time, end: end, title: title, place: line(r.pl), memo: memo.join('\n'), key: key, dup: dup, tent: tent, on: !!time && !dup && !tent });
+    var src = { ti: title, t: time, e: end, p: line(r.pl), sp: line(r.sp), mc: line(r.mc), on: line(r.on) ? (/利用/.test(r.on) ? 'あり' : line(r.on)) : '', n: note, ed: '' };
+    var tent = /^[\(（][^()（）]*[\)）]$/.test(title), last = out[out.length - 1];
+    // 時間の無い同じ予定が続く日は、1つの「何日も続く予定」に（例：旅行）
+    if (last && !time && !tent && !last.time && !last.tent && last.title === title && last.place === src.p && _hwNextDay(last.endDate || last.date) === date) { last.endDate = last.src.ed = date; return; }
+    out.push({ i: out.length, date: date, endDate: '', time: time, end: time ? (end || _hwAddMin(time, 120)) : '', title: title, place: src.p, memo: _hwMemoL(src).concat('（日程表から入れた予定）').join('\n'), key: _hwKey(date, title), src: src, tent: tent, st: 'new', on: !tent });
   });
+  days.sort();
+  out.from = P.from || days[0] || ''; out.to = P.to || days[days.length - 1] || ''; // 日程表に写っていた範囲（「無くなった」はこの中だけで見る）
   return out;
 }
-// v875: まだテスト中。新機能のテスト（hwimp）の「先に見られる人」だけに出す
+// 前に入れた時に日程表に書いてあった中身。覚えていない古い予定は、今の予定から作る
+function _hwSrcOf(e) {
+  if (e.hwSrc) return e.hwSrc;
+  var g = function(k) { var m = new RegExp('^' + k + '：(.*)$', 'm').exec(e.memo || ''); return m ? m[1].trim() : ''; };
+  return { ti: e.title || '', t: e.allDay ? '' : (e.time || ''), e: '', p: e.place || '', sp: g('SP'), mc: g('MC/AC'), on: g('オンライン'), n: null, ed: e.endDate || '' };
+}
+var HW_LB = { ti: '内容', t: '時間', e: '終わり', p: '会場', sp: 'SP', mc: 'MC/AC', on: 'オンライン', n: '注意', ed: '最後の日' };
+// 今カレンダーに入っている予定（base）と見比べて、新しい・変わった・同じ・無くなった に分ける
+//   変わった：日程表の方が変わった欄だけ（人が NAVIGATOR で直した所は、日程表が変わらないかぎりそのまま）
+function _hwDiff(items, base) {
+  var used = {}, nk = function(t) { return _hwNk(t).replace(/\s+/g, '').toUpperCase(); }, br = function(t) { var m = /^[【\[][^】\]]*[】\]]/.exec(_hwNk(t)); return m ? nk(m[0]) : ''; };
+  base = (base || []).filter(function(e) { return e && e.date && !e.deleted; });
+  var hit = function(x, e) {
+    used[e.id] = 1; x.ref = e; x.st = 'same'; x.on = false; x.ch = [];
+    if (!e.hwKey) return; // 手で入れた予定：さわらない
+    var S = _hwSrcOf(e);
+    Object.keys(HW_LB).forEach(function(k) {
+      var a = S[k], b = x.src[k] || ''; if (a === null || a === undefined || (k === 'e' && !e.hwSrc)) return;
+      if (_hwNk(a).replace(/\s+/g, '') !== _hwNk(b).replace(/\s+/g, '')) x.ch.push([k, a, b]);
+    });
+    if (x.ch.length) { x.st = 'chg'; x.on = true; }
+  };
+  items.forEach(function(x) { x.st = 'new'; x.ref = null; x.on = !x.tent; x.ch = []; });
+  items.forEach(function(x) {
+    var e = base.filter(function(b) { return !used[b.id] && (b.hwKey === x.key || _hwKey(b.date, b.title) === x.key); })[0];
+    if (e) hit(x, e);
+  });
+  // 名前が変わった（テーマが後から決まった など）：同じ日の、日程表から入れた予定で、時間か【 】が同じ物
+  items.forEach(function(x) {
+    if (x.st !== 'new') return;
+    var e = base.filter(function(b) {
+      if (used[b.id] || !b.hwKey || b.date !== x.date) return false;
+      var S = _hwSrcOf(b), a = nk(S.ti), t = nk(x.title);
+      return (br(S.ti) && br(S.ti) === br(x.title)) || (S.t && S.t === x.src.t) || (a && t && (a.indexOf(t) >= 0 || t.indexOf(a) >= 0));
+    })[0];
+    if (e) hit(x, e);
+  });
+  var gone = base.filter(function(b) { return b.hwKey && !used[b.id] && b.date >= items.from && b.date <= items.to; }).sort(function(a, b) { return a.date < b.date ? -1 : 1; });
+  return gone.map(function(e, j) { return { j: j, ref: e, on: false }; });
+}
+// 変わった欄だけを、今の予定に反映した中身
+function _hwPatch(x) {
+  var e = x.ref, S = _hwSrcOf(e), p = { hwKey: x.key, hwSrc: x.src }, ch = {}, memo = false;
+  x.ch.forEach(function(c) { ch[c[0]] = 1; });
+  if (ch.ti) p.title = x.title;
+  if (ch.p) p.place = x.place;
+  if (ch.ed) p.endDate = x.endDate;
+  if (ch.t || ch.e) {
+    p.time = x.time; p.allDay = !x.time;
+    p.endTime = !x.time ? '' : x.src.e ? x.end : _hwAddMin(x.time, (e.time && e.endTime && _hwMin(e.endTime) > _hwMin(e.time)) ? _hwMin(e.endTime) - _hwMin(e.time) : 120); // 長さはそのまま
+  }
+  ['sp', 'mc', 'on', 'n'].forEach(function(k) { if (ch[k]) memo = true; });
+  if (memo) { // 日程表から来た行だけ入れかえる（人が書いたメモは残す）
+    var old = _hwMemoL(S);
+    p.memo = _hwMemoL(x.src).concat(String(e.memo || '').split('\n').filter(function(l) { return old.indexOf(l.trim()) < 0; })).join('\n');
+  }
+  return p;
+}
+// まだテスト中。新機能のテスト（hwimp）の人のうち、ユニオン予定を入れられる人（管理者・予定係）だけに出す
 function _hwOn() { return typeof featOn === 'function' && featOn('hwimp'); }
 function _hwCanUnion() { var un = currentUser && currentUser.union; return !!un && un.indexOf('/') < 0 && _canUnionEv(un); } // v923: 予定係も
-function hwOpen(P) {
-  if (!_hwOn()) return;
-  if (!eventsUid() || viewingOwnerUid) { toast('自分のカレンダーを開いている時に使えます'); return; }
-  try { efClose(); } catch (e) {}
-  try { closeCalSettings(); } catch (e2) {}
-  _hw = { P: P || null, items: P ? _hwItems(P) : null, to: 'me', ed: -1, help: false };
-  _hwRender();
+function _hwShow() { return _hwOn() && !viewingOwnerUid && !!eventsUid() && _hwCanUnion(); }
+// ── Claude から届いた下書き（maps/{uid}/meta/hwDraft。functions/navmcp.js の send_schedule が置く）──
+var _hwDr = null, _hwDrAt = 0, _hwDrLater = '';
+function _hwDrRef() { return db.doc('maps/' + currentUser.uid + '/meta/hwDraft'); }
+function hwDraftLoad(tell) {
+  if (!_hwShow() || !db) return;
+  if (!tell && Date.now() - _hwDrAt < 15000) return;
+  _hwDrAt = Date.now();
+  var uid = currentUser.uid;
+  _hwDrRef().get({ source: 'server' }).then(function(d) {
+    if (!currentUser || currentUser.uid !== uid) return;
+    var x = d.exists ? d.data() : null; _hwDr = x && (x.rows || []).length ? x : null;
+    _hwBnSync();
+    if (tell) { if (_hwDr) hwOpen(_hwDr, true); else toast('まだ届いていません。Claude に送ってから、もう一度押してください'); }
+  }).catch(function() { if (tell) toast('確かめられませんでした（通信を確認してください）'); });
 }
-function hwClose() { var o = document.getElementById('hwOv'); if (o && o.parentNode) o.parentNode.removeChild(o); _hw = null; }
+function _hwBnSync() {
+  var b = document.getElementById('hwBn'), on = !!_hwDr && _hwShow() && _hwDrLater !== _hwDr.at && !_hw;
+  if (!on) { if (b && b.parentNode) b.parentNode.removeChild(b); return; }
+  _hwCss();
+  if (!b) { b = document.createElement('div'); b.id = 'hwBn'; document.body.appendChild(b); }
+  b.innerHTML = '<span class="ic">📋</span><span class="tx" onclick="hwOpen(_hwDr,true)"><b>' + (+String(_hwDr.ym).slice(5)) + '月の日程表 ' + _hwDr.rows.length + '件が届いています</b><small>押して確かめると、カレンダーに入れられます</small></span><span class="x" onclick="_hwDrLater=_hwDr.at;_hwBnSync()" title="あとで">✕</span>';
+}
+function hwDraftDrop() {
+  if (!confirm('届いた日程表を捨てますか？（カレンダーの予定は変わりません）')) return;
+  _hwDrRef().delete().catch(function() {}); _hwDr = null; hwClose();
+}
+// 入口：パソコンは「＋ 予定」のすぐ左のボタン、スマホは「＋ 予定」を押した画面の一番上（#evHwRow・_evUnionRowUpdate）。入れられる人だけ
+function _hwSync() {
+  var show = _hwShow();
+  ['evCalendar', 'evWeek', 'evDayV'].forEach(function(id) {
+    var hd = document.querySelector('#' + id + ' .ev-cal-hdr'); if (!hd) return;
+    var has = hd.querySelectorAll('.hw-btn');
+    if (!show) { Array.prototype.forEach.call(has, function(x) { x.parentNode.removeChild(x); }); return; }
+    if (has.length) return;
+    var add = hd.querySelector('.pcv-add');
+    if (add) add.insertAdjacentHTML('beforebegin', '<div class="pcv-td hw-btn" onclick="hwOpen()" title="日程表からまとめて入れる">' + icn('calendar') + '&nbsp;日程表</div>');
+  });
+  if (show && !_hwDrAt) hwDraftLoad(); else _hwBnSync();
+}
+document.addEventListener('visibilitychange', function() { if (!document.hidden) setTimeout(function() { try { hwDraftLoad(); } catch (e) {} }, 500); }); // Claude から戻ってきた時に見つける
+function hwOpen(P, draft) {
+  if (!_hwShow()) return;
+  try { closeCalSettings(); } catch (e2) {}
+  if (!P && _hwDr) { P = _hwDr; draft = true; }
+  _hw = { P: P || null, items: null, gone: [], to: 'union', ed: -1, draft: !!draft, st: '', same: false };
+  _hwBnSync();
+  if (P) hwGo(P); else _hwRender();
+}
+function hwClose() { var o = document.getElementById('hwOv'); if (o && o.parentNode) o.parentNode.removeChild(o); _hw = null; _hwBnSync(); }
+// 見比べる相手（日程表の範囲の、今の予定）。ユニオン予定は、ほかの人が入れた物も見落とさないようにサーバーから読む
+function _hwBase(to, from, end) {
+  if (to !== 'union') return Promise.resolve((state.events || []).filter(function(e) { return e && !e._union && !e.deleted && e.type !== 'task' && e.date >= from && e.date <= end; }));
+  return db.collection('unions/' + currentUser.union + '/events').where('date', '>=', from).where('date', '<=', end).get({ source: 'server' }).then(function(qs) {
+    var L = []; qs.forEach(function(d) { var x = Object.assign({}, d.data(), { id: d.id }); if (d.id !== 'plan_meta' && !x.pm2 && x.date >= from && x.date <= end) L.push(x); }); return L;
+  });
+}
+function hwGo(P) {
+  if (!_hw) return;
+  var H = _hw; H.P = P; H.items = _hwItems(P); H.gone = []; H.ed = -1;
+  if (!H.items.length) { H.st = 'ok'; _hwRender(); return; }
+  H.st = 'load'; _hwRender();
+  _hwBase(H.to, H.items.from, H.items.to).then(function(L) { if (_hw !== H || H.P !== P) return; H.gone = _hwDiff(H.items, L); H.st = 'ok'; _hwRender(); })
+    .catch(function() { if (_hw !== H || H.P !== P) return; H.st = 'err'; _hwRender(); });
+}
 function _hwCss() {
   if (document.getElementById('hwCss')) return;
   var st = document.createElement('style'); st.id = 'hwCss';
   st.textContent = '.hw-sh{max-width:620px;margin:0 auto}.hw-h{display:flex;align-items:center;gap:8px;margin-bottom:6px}.hw-h b{font-size:19px;font-weight:900}.hw-h .ms-x{margin-left:auto;cursor:pointer;font-size:18px;color:var(--text-dim);padding:4px 6px}'
-    + '.hw-nt{font-size:13px;color:var(--text-mid);font-weight:700;line-height:1.6;margin:4px 0}.hw-st{background:var(--surface2);border:1px solid var(--border);border-radius:14px;padding:10px 12px;margin:10px 0;font-size:13.5px;font-weight:800;line-height:1.7}.hw-st b{color:var(--accent)}'
-    + '#hwIn{width:100%;box-sizing:border-box;min-height:96px;border-radius:12px;border:1.5px dashed var(--border2);background:transparent;color:var(--text);font-size:16px;font-weight:600;line-height:1.5;font-family:inherit;padding:10px 12px;resize:vertical}'
-    + '.hw-bt{display:flex;gap:8px;margin-top:10px}.hw-bt button{flex:1;padding:12px 8px;border-radius:12px;border:1px solid var(--border2);background:var(--surface2);color:var(--text);font-size:14.5px;font-weight:800;font-family:inherit;cursor:pointer}.hw-bt button.p{background:var(--accent);border-color:var(--accent);color:#06281f}.hw-bt button:disabled{opacity:.45}'
-    + '.hw-hl{margin-top:14px;border-top:1px solid var(--border);padding-top:10px}.hw-hl>b{display:block;font-size:14.5px;font-weight:900;cursor:pointer}.hw-hl ol{margin:6px 0 0;padding-left:20px;font-size:13px;font-weight:700;line-height:1.7;color:var(--text-mid)}.hw-hl h6{font-size:13px;font-weight:900;margin:10px 0 0;color:var(--text)}'
-    + '.hw-seg{display:flex;gap:6px;margin:8px 0}.hw-seg span{flex:1;text-align:center;padding:9px 6px;border-radius:11px;border:1px solid var(--border);font-size:13px;font-weight:900;cursor:pointer;color:var(--text-mid)}.hw-seg span.on{background:var(--accent);border-color:var(--accent);color:#06281f}'
-    + '.hw-r{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--border)}.hw-r .ck{width:26px;height:26px;border-radius:8px;border:1.5px solid var(--border2);flex:none;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:900;color:#06281f;cursor:pointer;margin-top:2px}'
-    + '.hw-r.on .ck{background:var(--accent);border-color:var(--accent)}.hw-r .bd{flex:1;min-width:0;cursor:pointer}.hw-r .d{font:800 13px Inter,"Noto Sans JP",sans-serif;color:var(--text-mid)}.hw-r .t{font-size:15px;font-weight:900;line-height:1.4;word-break:break-word}.hw-r .p,.hw-r .m{font-size:12px;font-weight:700;color:var(--text-dim);line-height:1.5;word-break:break-word}'
-    + '.hw-r:not(.on) .t{color:var(--text-mid)}.hw-tg{display:inline-block;margin-left:6px;padding:0 6px;border-radius:6px;font-size:11px;font-weight:900;border:1px solid var(--border2);color:var(--text-dim);vertical-align:1px}.hw-tg.dp{border-color:var(--gold);color:var(--gold)}'
-    + '.hw-ed{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}.hw-ed input{min-width:0;width:100%;box-sizing:border-box;border-radius:9px;border:1px solid var(--border2);background:var(--surface2);color:var(--text);font-size:16px;font-weight:700;font-family:inherit;padding:7px 8px}.hw-ed .w{grid-column:1/3}'
-    + '.hw-ft{position:sticky;bottom:calc(-22px - env(safe-area-inset-bottom));background:var(--surface);padding:10px 0 4px;margin-top:6px}';
+    + '.hw-nt{font-size:13px;color:var(--text-mid);font-weight:700;line-height:1.6;margin:4px 0}.hw-nt.ng{color:var(--red)}'
+    + '.hw-cd{background:var(--surface2);border:1px solid var(--border);border-radius:16px;padding:13px 14px;margin:12px 0}.hw-cd>b{display:block;font-size:16px;font-weight:900}.hw-cd ol{margin:8px 0 0;padding-left:22px;font-size:14px;font-weight:700;line-height:1.8}.hw-cd .lk{color:var(--accent);font-size:13px;font-weight:900;cursor:pointer;display:inline-block;margin-top:10px}'
+    + '#hwIn{width:100%;box-sizing:border-box;min-height:84px;margin-top:10px;border-radius:12px;border:1.5px dashed var(--border2);background:transparent;color:var(--text);font-size:16px;font-weight:600;line-height:1.5;font-family:inherit;padding:10px 12px;resize:vertical}'
+    + '.hw-bt{display:flex;gap:8px;margin-top:10px}.hw-bt button{flex:1;padding:12px 8px;border-radius:12px;border:1px solid var(--border2);background:var(--surface);color:var(--text);font-size:14.5px;font-weight:800;font-family:inherit;cursor:pointer}.hw-bt button.p{background:var(--accent);border-color:var(--accent);color:var(--go-ink,#06281f)}.hw-bt button.w{flex:2}.hw-bt button:disabled{opacity:.45}'
+    + '.hw-seg{display:flex;gap:6px;margin:8px 0}.hw-seg span{flex:1;text-align:center;padding:9px 6px;border-radius:11px;border:1px solid var(--border);font-size:13px;font-weight:900;cursor:pointer;color:var(--text-mid)}.hw-seg span.on{background:var(--accent);border-color:var(--accent);color:var(--go-ink,#06281f)}'
+    + '.hw-g{display:flex;align-items:baseline;gap:8px;margin:16px 0 4px;font-size:14.5px;font-weight:900}.hw-g{white-space:nowrap}.hw-g small{white-space:normal;font-size:12px;font-weight:700;color:var(--text-dim)}.hw-g .al{margin-left:auto;font-size:12.5px;color:var(--accent);cursor:pointer;white-space:nowrap}'
+    + '.hw-r{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--border)}.hw-r .ck{width:26px;height:26px;box-sizing:border-box;border-radius:8px;border:1.5px solid var(--border2);flex:none;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:900;color:var(--go-ink,#06281f);cursor:pointer;margin-top:2px}'
+    + '.hw-r.on .ck{background:var(--accent);border-color:var(--accent)}.hw-r.gn.on .ck{background:var(--red);border-color:var(--red);color:#fff}.hw-r .bd{flex:1;min-width:0;cursor:pointer}.hw-r .d{font:800 13px Inter,"Noto Sans JP",sans-serif;color:var(--text-mid)}.hw-r .t{font-size:15px;font-weight:900;line-height:1.4;word-break:break-word}.hw-r .p,.hw-r .m{font-size:12px;font-weight:700;color:var(--text-dim);line-height:1.5;word-break:break-word}'
+    + '.hw-r .c{margin-top:3px;font-size:13px;font-weight:800;color:var(--gold);line-height:1.5;word-break:break-word}.hw-r .c s{color:var(--text-dim);font-weight:700}'
+    + '.hw-r:not(.on) .t{color:var(--text-mid)}.hw-tg{display:inline-block;margin-left:6px;padding:0 6px;border-radius:6px;font-size:11px;font-weight:900;border:1px solid var(--border2);color:var(--text-dim);vertical-align:1px}'
+    + '.hw-ed{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0 10px}.hw-ed input{min-width:0;width:100%;box-sizing:border-box;border-radius:9px;border:1px solid var(--border2);background:var(--surface2);color:var(--text);font-size:16px;font-weight:700;font-family:inherit;padding:7px 8px}.hw-ed .w{grid-column:1/3}'
+    + '.hw-ft{position:sticky;bottom:calc(-22px - env(safe-area-inset-bottom));background:var(--surface);padding:10px 0 4px;margin-top:6px}'
+    + '#hwBn{position:fixed;z-index:295;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 8px);max-width:520px;margin:0 auto;display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:16px;background:var(--surface);border:2px solid var(--accent);box-shadow:0 8px 26px rgba(0,0,0,.28)}#hwBn .ic{font-size:20px}#hwBn .tx{flex:1;min-width:0;cursor:pointer}#hwBn b{display:block;font-size:15px;font-weight:900}#hwBn small{display:block;font-size:12px;font-weight:700;color:var(--text-mid)}#hwBn .x{padding:8px;cursor:pointer;color:var(--text-dim);font-size:16px}';
   document.head.appendChild(st);
 }
 function _hwRender() {
@@ -46614,84 +46693,70 @@ function _hwRender() {
     if (P) { ev.preventDefault(); hwGo(P); }
   });
 }
+var HW_ASK = 'この日程表を NAVIGATOR に送って';
 function _hwInHtml() {
-  var h = '<div class="hw-h"><b>' + icn('calendar') + ' 日程表から追加</b><span class="ms-x" onclick="hwClose()">✕</span></div>' + _featBadge('hwimp')
-    + '<div class="hw-nt">ハウディの日程表（improveonline.jp など）を、まとめてカレンダーに入れます。AIは使わないので無料です</div>'
-    + '<div class="hw-st"><b>①</b> 日程表のページで、ブックマーク「NAVIGATORに送る」を押して「コピーする」<br><b>②</b> 下に貼り付けて「読み取る」</div>'
-    + '<textarea id="hwIn" placeholder="ここに貼り付け（パソコンは、表をなぞってコピーしたものでもOK）"></textarea>'
-    + '<div class="hw-bt"><button onclick="hwClip()">クリップボードから</button><button class="p" onclick="hwRead()">読み取る</button></div>';
-  h += '<div class="hw-hl"><b onclick="_hw.help=!_hw.help;_hwRender()">' + (_hw.help ? '▼' : '▶') + ' ブックマークの登録（最初の1回だけ）</b>';
-  if (_hw.help) {
-    h += '<div class="hw-bt"><button class="p" onclick="hwBmCopy()">ブックマーク用の文字をコピー</button></div>'
-      + '<h6>iPhone（Safari）</h6><ol><li>上のボタンで、ブックマーク用の文字をコピー</li><li>Safari でどのページでもいいので開き、共有ボタン（□↑）→「ブックマークを追加」→ 名前を「NAVIGATORに送る」にして保存</li>'
-      + '<li>本のマーク（ブックマーク）→「編集」→「NAVIGATORに送る」を押す → 下のアドレスの欄を全部消して、コピーした文字を貼り付け → 完了</li><li>使う時：日程表のページを開いて、本のマーク →「NAVIGATORに送る」</li></ol>'
-      + '<h6>パソコン（Chrome など）</h6><ol><li>上のボタンで、ブックマーク用の文字をコピー</li><li>ブックマークバーで右クリック →「ページを追加」→ 名前「NAVIGATORに送る」、URL の欄に貼り付けて保存</li><li>使う時：日程表のページでそのブックマークを押す</li></ol>'
-      + '<div class="hw-nt">ホーム画面の NAVIGATOR でコピーした文字も、Safari に貼り付けられます。パソコンは、ブックマークなしで表をなぞってコピーしても読めます</div>';
-  }
-  return h + '</div>';
+  var pc = typeof isPCMode === 'function' && isPCMode();
+  var A = '<div class="hw-cd"><b>📱 スマホ：スクショを Claude に送る</b><ol><li>COM の日程表のスクショを撮る（何枚でも。最初の日から最後の日まで）</li><li>Claude に画像を付けて、「' + HW_ASK + '」と頼む</li><li>NAVIGATOR に戻ると「届いています」と出る</li></ol>'
+    + '<div class="hw-bt"><button onclick="_fitCopyDirect(HW_ASK)">頼む文をコピー</button><button class="p" onclick="hwDraftLoad(true)">届いたか見る</button></div>'
+    + (_mcpOn() ? '<span class="lk" onclick="hwClose();mcpOpen()">Claude とまだつないでいない時 ›</span>' : '<div class="hw-nt">先に「Claude との接続」が必要です。オーナーに頼んでください</div>') + '</div>';
+  var B = '<div class="hw-cd"><b>💻 パソコン：全部選んで貼る</b><ol><li>COM の日程表のページで、全部選んで（Ctrl＋A）コピーする（Ctrl＋C）。Mac は ⌘</li><li>下の欄を押して、貼り付ける（Ctrl＋V）</li></ol>'
+    + '<textarea id="hwIn" placeholder="ここに貼り付け"></textarea><div class="hw-bt"><button onclick="hwRead()">読み取る</button></div></div>';
+  return '<div class="hw-h"><b>' + icn('calendar') + ' 日程表からまとめて入れる</b><span class="ms-x" onclick="hwClose()">✕</span></div>' + _featBadge('hwimp')
+    + '<div class="hw-nt">COM の日程表を、ユニオン全員のカレンダーに入れます。やるのはユニオンで1人だけで大丈夫です。入れる前に、必ず確かめる画面が出ます</div>' + (pc ? B + A : A + B);
 }
-function _hwYmLb(L) { var ym = L.length ? L[0].date.slice(0, 7) : ''; return ym ? (+ym.slice(0, 4)) + '年' + (+ym.slice(5)) + '月' : ''; }
+function _hwDLb(ds) { var p = ds.split('-'); return (+p[1]) + '/' + (+p[2]) + '（' + '日月火水木金土'.charAt(new Date(+p[0], +p[1] - 1, +p[2]).getDay()) + '）'; }
+function _hwWhen(x) { return _hwDLb(x.date) + (x.endDate && x.endDate > x.date ? '〜' + _hwDLb(x.endDate) : '') + (x.time ? ' ' + x.time + (x.end ? '〜' + x.end : '') : ' 終日'); }
+function _hwRow(x) {
+  var tg = x.tent ? '<span class="hw-tg">（仮）</span>' : '';
+  var r = '<div class="hw-r' + (x.on ? ' on' : '') + '"><span class="ck" onclick="hwTg(' + x.i + ')">' + (x.on ? '✓' : '') + '</span><div class="bd" onclick="' + (x.st === 'new' ? 'hwEd' : 'hwTg') + '(' + x.i + ')">';
+  if (x.st === 'chg') {
+    r += '<div class="d">' + _hwDLb(x.date) + '</div><div class="t">' + evEsc(x.ref.title || x.title) + '</div>'
+      + x.ch.map(function(c) { return '<div class="c">' + HW_LB[c[0]] + '：<s>' + evEsc(c[1] || '（空）') + '</s> → ' + evEsc(c[2] || '（空）') + '</div>'; }).join('');
+  } else {
+    r += '<div class="d">' + _hwWhen(x) + tg + '</div><div class="t">' + evEsc(x.title) + '</div>' + (x.place ? '<div class="p">' + evEsc(x.place) + '</div>' : '')
+      + '<div class="m">' + evEsc(x.memo.split('\n').filter(function(m) { return !/日程表から入れた/.test(m); }).join('・')) + '</div>';
+  }
+  r += '</div></div>';
+  if (x.st === 'new' && _hw.ed === x.i) r += '<div class="hw-ed"><input class="w" value="' + evEsc(x.title) + '" onchange="hwSet(' + x.i + ',\'title\',this.value)" placeholder="予定の名前">'
+    + '<input type="date" value="' + evEsc(x.date) + '" onchange="hwSet(' + x.i + ',\'date\',this.value)"><input value="' + evEsc(x.place) + '" onchange="hwSet(' + x.i + ',\'place\',this.value)" placeholder="場所">'
+    + '<input type="time" value="' + evEsc(x.time) + '" onchange="hwSet(' + x.i + ',\'time\',this.value)"><input type="time" value="' + evEsc(x.end) + '" onchange="hwSet(' + x.i + ',\'end\',this.value)"></div>';
+  return r;
+}
 function _hwListHtml() {
-  var L = _hw.items, n = L.filter(function(x) { return x.on; }).length, wd = ['日', '月', '火', '水', '木', '金', '土'];
-  var h = '<div class="hw-h"><b>' + icn('calendar') + ' ' + evEsc(_hwYmLb(L)) + 'の日程</b><span class="ms-x" onclick="hwClose()">✕</span></div>';
+  var L = _hw.items, by = function(s) { return L.filter(function(x) { return x.st === s; }); }, on = function(A) { return A.filter(function(x) { return x.on; }).length; };
+  var N = by('new'), C = by('chg'), S = by('same'), G = _hw.gone, un = (currentUser && currentUser.union) || '', d0 = L.length ? L[0].date : '';
+  var h = '<div class="hw-h"><b>' + icn('calendar') + ' ' + (d0 ? (+d0.slice(0, 4)) + '年' + (+d0.slice(5, 7)) + '月' : '') + 'の日程表</b><span class="ms-x" onclick="hwClose()">✕</span></div>';
   if (!L.length) return h + '<div class="hw-nt">予定のある日が見つかりませんでした</div><div class="hw-bt"><button onclick="hwBack()">やり直す</button></div>';
-  h += '<div class="hw-nt">' + L.length + '件を読み取りました。入れる予定にチェックしてください（押すと直せます）</div>';
-  if (_hwCanUnion()) h += '<div class="hw-seg"><span class="' + (_hw.to === 'me' ? 'on' : '') + '" onclick="hwTo(\'me\')">自分の予定</span><span class="' + (_hw.to === 'union' ? 'on' : '') + '" onclick="hwTo(\'union\')">ユニオン予定（全メンバー）</span></div>';
-  h += '<div class="hw-nt" style="text-align:right"><span style="cursor:pointer;color:var(--accent)" onclick="hwAll(1)">すべて選ぶ</span>　<span style="cursor:pointer;color:var(--accent)" onclick="hwAll(0)">すべて外す</span></div>';
-  h += L.map(function(x) {
-    var p = x.date.split('-'), dw = wd[new Date(+p[0], +p[1] - 1, +p[2]).getDay()];
-    var tg = (x.dup ? '<span class="hw-tg dp">入れ済み</span>' : '') + (!x.time ? '<span class="hw-tg">時間なし</span>' : '') + (x.tent ? '<span class="hw-tg">（仮）</span>' : '');
-    var r = '<div class="hw-r' + (x.on ? ' on' : '') + '"><span class="ck" onclick="hwTg(' + x.i + ')">' + (x.on ? '✓' : '') + '</span><div class="bd" onclick="hwEd(' + x.i + ')">'
-      + '<div class="d">' + (+p[1]) + '/' + (+p[2]) + '（' + dw + '）' + (x.time ? ' ' + x.time + (x.end ? '〜' + x.end : '') : '') + tg + '</div>'
-      + '<div class="t">' + evEsc(x.title) + '</div>' + (x.place ? '<div class="p">' + evEsc(x.place) + '</div>' : '')
-      + '<div class="m">' + evEsc(x.memo.split('\n').filter(function(m) { return !/日程表から入れた/.test(m); }).join('・')) + '</div></div></div>';
-    if (_hw.ed === x.i) r += '<div class="hw-ed"><input class="w" value="' + evEsc(x.title) + '" onchange="hwSet(' + x.i + ',\'title\',this.value)" placeholder="予定の名前">'
-      + '<input type="date" value="' + evEsc(x.date) + '" onchange="hwSet(' + x.i + ',\'date\',this.value)"><input value="' + evEsc(x.place) + '" onchange="hwSet(' + x.i + ',\'place\',this.value)" placeholder="場所">'
-      + '<input type="time" value="' + evEsc(x.time) + '" onchange="hwSet(' + x.i + ',\'time\',this.value)"><input type="time" value="' + evEsc(x.end) + '" onchange="hwSet(' + x.i + ',\'end\',this.value)"></div>';
-    return r;
-  }).join('');
-  h += '<div class="hw-ft"><div class="hw-bt"><button onclick="hwBack()">やり直す</button><button class="p" id="hwGoBtn" onclick="hwSave()"' + (n ? '' : ' disabled') + '>' + n + '件を' + (_hw.to === 'union' ? 'ユニオン予定に' : 'カレンダーに') + '入れる</button></div></div>';
+  h += '<div class="hw-nt">読み取った日：' + _hwDLb(L.from) + '〜' + _hwDLb(L.to) + '・' + L.length + '件' + (_hw.draft ? '<br>Claude が画像から読み取りました。日付と時間が合っているか、日程表と見比べてください' : '') + '</div>'
+    + '<div class="hw-seg"><span class="' + (_hw.to === 'union' ? 'on' : '') + '" onclick="hwTo(\'union\')">' + evEsc(un) + ' の全員</span><span class="' + (_hw.to === 'me' ? 'on' : '') + '" onclick="hwTo(\'me\')">自分だけ</span></div>';
+  if (_hw.st === 'load') return h + '<div class="hw-nt">今のカレンダーと見比べています…</div>';
+  if (_hw.st === 'err') return h + '<div class="hw-nt ng">今のカレンダーと見比べられませんでした。同じ予定を2つ入れないように、つながってからもう一度押してください</div><div class="hw-bt"><button class="p" onclick="hwGo(_hw.P)">もう一度</button></div>';
+  var hd = function(t, A, sm, all) { return '<div class="hw-g">' + t + ' ' + A.length + '件<small>' + sm + '</small>' + (all ? '<span class="al" onclick="hwAll(\'' + all + '\')">' + (on(A) === A.length ? 'すべて外す' : 'すべて選ぶ') + '</span>' : '') + '</div>'; };
+  if (C.length) h += hd('🔁 変わった', C, '変わった所だけ直します', 'chg') + C.map(_hwRow).join('');
+  if (N.length) h += hd('＋ 新しい', N, '押すと直せます', 'new') + N.map(_hwRow).join('');
+  if (G.length) h += hd('－ 日程表から無くなった', G, 'チェックした物だけ消します', '') + G.map(function(g) {
+    var e = g.ref; return '<div class="hw-r gn' + (g.on ? ' on' : '') + '" onclick="hwGn(' + g.j + ')"><span class="ck">' + (g.on ? '✓' : '') + '</span><div class="bd"><div class="d">' + _hwWhen({ date: e.date, endDate: e.endDate, time: e.allDay ? '' : e.time, end: e.endTime }) + '</div><div class="t">' + evEsc(e.title || '') + '</div></div></div>'; }).join('');
+  if (S.length) h += '<div class="hw-g" style="color:var(--text-mid)">✓ もう入っている ' + S.length + '件<span class="al" onclick="_hw.same=!_hw.same;_hwRender()">' + (_hw.same ? '閉じる' : '見る') + '</span></div>'
+    + (_hw.same ? S.map(function(x) { return '<div class="hw-r"><div class="bd" style="cursor:default"><div class="d">' + _hwWhen(x) + '</div><div class="t">' + evEsc(x.ref.title || x.title) + '</div></div></div>'; }).join('') : '');
+  var n = on(N), c = on(C), g2 = on(G), lb = [n ? '入れる ' + n : '', c ? '直す ' + c : '', g2 ? '消す ' + g2 : ''].filter(Boolean).join('・');
+  if (!N.length && !C.length && !G.length) h += '<div class="hw-nt" style="margin-top:14px">変わった所はありません。全部カレンダーに入っています</div>';
+  h += '<div class="hw-ft"><div class="hw-bt"><button onclick="' + (_hw.draft ? 'hwDraftDrop()">捨てる' : 'hwBack()">やり直す') + '</button><button class="p w" id="hwGoBtn" onclick="hwSave()"' + (lb && _hw.st !== 'save' ? '' : ' disabled') + '>' + (_hw.st === 'save' ? '入れています…' : lb || '入れる物がありません') + '</button></div></div>';
   return h;
 }
-function hwGo(P) { if (!_hw) return; _hw.P = P; _hw.items = _hwItems(P); _hw.ed = -1; _hwRender(); }
 function hwRead() {
   var v = (document.getElementById('hwIn') || {}).value || '';
   if (!v.trim()) { toast('日程表を貼り付けてください'); return; }
   var P = _hwParse(v, '');
-  if (!P) { toast('日程表として読み取れませんでした（ブックマークの「コピーする」から貼り付けてください）'); return; }
+  if (!P) { toast('日程表として読み取れませんでした。日程表のページを全部選んで（Ctrl＋A）コピーし直してください'); return; }
   hwGo(P);
 }
-function hwClip() {
-  var nv = navigator.clipboard;
-  if (!nv || !nv.readText) { toast('入力欄を長押しして「ペースト」してください'); return; }
-  var useTxt = function() { nv.readText().then(function(t) { var P = _hwParse(t, ''); if (P) hwGo(P); else toast('クリップボードに日程表がありません'); }, function() { toast('入力欄を長押しして「ペースト」してください'); }); };
-  if (nv.read) {
-    nv.read().then(function(items) {
-      var it = (items || []).filter(function(x) { return x.types && x.types.indexOf('text/html') >= 0; })[0];
-      if (!it) { useTxt(); return; }
-      it.getType('text/html').then(function(b) { return b.text(); }).then(function(html) { var P = _hwParse('', html); if (P) hwGo(P); else useTxt(); }, useTxt);
-    }, useTxt);
-  } else useTxt();
-}
-function hwBmCopy() {
-  var s = _hwBmCode();
-  var ok = function() { toast('ブックマーク用の文字をコピーしました'); };
-  var fb = function() {
-    var ta = document.createElement('textarea'); ta.value = s; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
-    document.body.appendChild(ta); ta.select(); try { ta.setSelectionRange(0, s.length); } catch (e) {}
-    var r = false; try { r = document.execCommand('copy'); } catch (e2) {}
-    document.body.removeChild(ta);
-    if (r) ok(); else toast('コピーできませんでした');
-  };
-  try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(s).then(ok, fb); return; } } catch (e3) {}
-  fb();
-}
-function hwBack() { if (!_hw) return; _hw.items = null; _hw.P = null; _hwRender(); }
-function hwTo(k) { if (!_hw) return; _hw.to = k === 'union' && _hwCanUnion() ? 'union' : 'me'; _hwRender(); }
+function hwBack() { if (!_hw) return; _hw.items = null; _hw.P = null; _hw.gone = []; _hwRender(); }
+function hwTo(k) { if (!_hw || _hw.st === 'save' || _hw.to === k) return; _hw.to = k === 'union' ? 'union' : 'me'; hwGo(_hw.P); }
 function hwTg(i) { var x = _hw && _hw.items[i]; if (!x) return; x.on = !x.on; _hwRender(); }
-function hwAll(on) { if (!_hw) return; _hw.items.forEach(function(x) { x.on = !!on; }); _hwRender(); }
+function hwGn(j) { var g = _hw && _hw.gone[j]; if (!g) return; g.on = !g.on; _hwRender(); }
+function hwAll(s) { if (!_hw) return; var A = _hw.items.filter(function(x) { return x.st === s; }), all = A.every(function(x) { return x.on; }); A.forEach(function(x) { x.on = !all; }); _hwRender(); }
 function hwEd(i) { if (!_hw) return; _hw.ed = _hw.ed === i ? -1 : i; _hwRender(); }
-function hwSet(i, k, v) {
+function hwSet(i, k, v) { // 新しい予定を直す。key と src は日程表のまま（次に読んだ時、直した物と見分けるため）
   var x = _hw && _hw.items[i]; if (!x) return;
   v = String(v || '').trim();
   if (k === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(v)) return;
@@ -46699,61 +46764,51 @@ function hwSet(i, k, v) {
   if (k === 'title' && !v) return;
   var t0 = x.time, e0 = x.end;
   x[k] = v;
-  if (k === 'time' && v) { // 始まりを変えたら、長さはそのままで終わりも動かす
-    var mn = function(hm) { var q = hm.split(':'); return (+q[0]) * 60 + (+q[1]); };
-    x.end = _hwAddMin(v, (t0 && e0 && mn(e0) > mn(t0)) ? mn(e0) - mn(t0) : 120);
-  }
+  if (k === 'date' && x.endDate && x.endDate <= v) x.endDate = '';
+  if (k === 'time' && v) x.end = _hwAddMin(v, (t0 && e0 && _hwMin(e0) > _hwMin(t0)) ? _hwMin(e0) - _hwMin(t0) : 120); // 始まりを変えたら、長さはそのままで終わりも動かす
   if (k === 'time' && !v) x.end = '';
   if (k === 'end' && v && x.time && v <= x.time) x.end = e0;
-  x.key = _hwKey(x.date, x.title);
   _hwRender();
 }
 function hwSave() {
-  if (!_hw || !_hw.items) return;
-  var L = _hw.items.filter(function(x) { return x.on; });
-  if (!L.length) { toast('入れる予定にチェックしてください'); return; }
-  var now = new Date().toISOString();
-  if (_hw.to === 'union') {
-    var un = currentUser.union;
+  if (!_hw || !_hw.items || _hw.st !== 'ok') return;
+  var H = _hw, on = function(x) { return x.on; }, N = H.items.filter(function(x) { return x.on && x.st === 'new'; }), C = H.items.filter(function(x) { return x.on && x.st === 'chg'; }), G = H.gone.filter(on);
+  if (!N.length && !C.length && !G.length) { toast('入れる予定にチェックしてください'); return; }
+  var now = new Date().toISOString(), un = currentUser.union, msg = [N.length ? N.length + '件を入れる' : '', C.length ? C.length + '件を直す' : '', G.length ? G.length + '件を消す' : ''].filter(Boolean).join('・');
+  var doc = function(x) { return { title: x.title, date: x.date, endDate: x.endDate || '', time: x.time || '', endTime: x.time ? (x.end || '') : '', allDay: !x.time, place: x.place || '', memo: x.memo || '', color: '', hwKey: x.key, hwSrc: x.src, createdAt: now, updatedAt: now }; };
+  var done = function() {
+    if (H.draft) { _hwDr = null; try { _hwDrRef().delete().catch(function() {}); } catch (eD) {} }
+    if (_hw === H) hwClose();
+    toast('📋 ' + (H.to === 'union' ? un + ' の全員のカレンダー' : '自分のカレンダー') + 'で、' + msg.replace(/入れる/, '入れました').replace(/直す/, '直しました').replace(/消す/, '消しました'));
+    try { updateEventsBadge(); } catch (eB) {}
+    try { if (currentView === 'events') renderEvents(); } catch (eR) {}
+  };
+  if (H.to === 'union') {
     if (!_hwCanUnion()) { toast('このユニオンの予定は作れません'); return; }
-    if (!confirm('「' + un + '」の全メンバーのカレンダーに ' + L.length + '件の予定が出ます。よろしいですか？')) return;
-    var bt = db.batch();
-    L.forEach(function(x, j) {
+    if (!confirm('「' + un + '」の全員のカレンダーで、' + msg + '。\n\nよろしいですか？')) return;
+    var bt = db.batch(), ref = function(id) { return db.doc('unions/' + un + '/events/' + id); }, add = [], upd = {}, del = {};
+    N.forEach(function(x, j) {
       var id = 'ue_' + Date.now() + '_' + j + '_' + Math.floor(Math.random() * 100000);
-      var d = { id: id, union: un, area: '', title: x.title, date: x.date, endDate: '', time: x.time || '', endTime: x.time ? (x.end || '') : '', allDay: !x.time,
-        place: x.place || '', memo: x.memo || '', color: '', hwKey: x.key, createdBy: currentUser.uid, createdByName: currentUser.org || currentUser.name || '', createdAt: now, updatedAt: now };
-      bt.set(db.doc('unions/' + un + '/events/' + id), d);
-      _unionRaw.push(d);
+      var d = Object.assign({ id: id, union: un, area: '', createdBy: currentUser.uid, createdByName: currentUser.org || currentUser.name || '' }, doc(x));
+      bt.set(ref(id), d); add.push(d);
     });
-    bt.commit().then(function() { toast('📋 ユニオン予定に ' + L.length + '件を入れました'); }).catch(function(err) { toast('保存できませんでした: ' + ((err && err.message) || '権限/通信を確認してください')); });
-    try { _unionApplyToState(); } catch (eU) {}
-  } else {
-    L.forEach(function(x) {
-      var e = { id: genEventId(), done: false, createdAt: now, updatedAt: now, type: 'event', title: x.title, date: x.date, endDate: '',
-        time: x.time || '', endTime: x.time ? (x.end || '') : '', allDay: !x.time, memberIds: [], memberId: '', selfShow: '', vis: '', kind: 'その他', asan: '',
-        categoryId: '', color: '', place: x.place || '', priority: 'normal', star: false, listId: '', labelId: '', memo: x.memo || '', subtasks: [], remindBefore: '', hwKey: x.key };
-      state.events.push(e); saveEventDoc(e);
-    });
-    toast('📋 ' + L.length + '件をカレンダーに入れました');
+    C.forEach(function(x) { var p = Object.assign(_hwPatch(x), { updatedAt: now }); bt.set(ref(x.ref.id), p, { merge: true }); upd[x.ref.id] = p; });
+    G.forEach(function(g) { bt.delete(ref(g.ref.id)); del[g.ref.id] = 1; });
+    H.st = 'save'; _hwRender();
+    bt.commit().then(function() {
+      _unionRaw = _unionRaw.filter(function(u) { return !del[u.id]; }).map(function(u) { return upd[u.id] ? Object.assign({}, u, upd[u.id]) : u; }).concat(add);
+      try { _unionApplyToState(); } catch (eU) {}
+      done();
+    }).catch(function(err) { H.st = 'ok'; if (_hw === H) _hwRender(); toast('保存できませんでした: ' + ((err && err.message) || '権限/通信を確認してください')); });
+    return;
   }
-  hwClose();
-  try { updateEventsBadge(); } catch (eB) {}
-  try { if (currentView === 'events') renderEvents(); } catch (eR) {}
-}
-// ブックマークの「このブラウザで NAVIGATOR を開く」（#hw=…）で開いた時：ログインして予定を読み込んだら確認の一覧を出す
-(function() {
-  try {
-    var hs = location.hash || '';
-    if (hs.indexOf('#hw=') === 0) { sessionStorage.setItem('gm_hw', decodeURIComponent(hs.slice(4))); history.replaceState(null, '', location.pathname + location.search); }
-  } catch (e) {}
-})();
-function _hwPending() {
-  var s = null; try { s = sessionStorage.getItem('gm_hw'); } catch (e) {}
-  if (!s || viewingOwnerUid || !eventsUid()) return;
-  try { sessionStorage.removeItem('gm_hw'); } catch (e1) {}
-  if (!_hwOn()) return;
-  var P = null; try { P = JSON.parse(s); } catch (e2) {}
-  if (P && (P.rows || []).length) hwOpen(P);
+  G.forEach(function(g) { _evDeleteById(g.ref.id); });
+  C.forEach(function(x) { var e = findEvent(x.ref.id); if (!e) return; Object.assign(e, _hwPatch(x), { updatedAt: now }); saveEventDoc(e); });
+  N.forEach(function(x) {
+    var e = Object.assign({ id: genEventId(), done: false, type: 'event', memberIds: [], memberId: '', selfShow: '', vis: '', kind: 'その他', asan: '', categoryId: '', priority: 'normal', star: false, listId: '', labelId: '', subtasks: [], remindBefore: '' }, doc(x));
+    state.events.push(e); saveEventDoc(e);
+  });
+  done();
 }
 
 // ════ v890: Nu Skin のポイント（GSV）を MAP に取り込む（スキル nuskin-points から使う）
