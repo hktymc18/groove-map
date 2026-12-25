@@ -52,6 +52,20 @@ const fail = (n) => `window.__FBGETFAIL = { re: /checkinConfig\\/beauty/, n: ${n
   await o.page.click('#uaTabs [data-tab="today"]').catch(() => {}); await o.wt(300);
   c('⑤ ブラウザで開いた時は出さない', !(await o.ev(`!!document.getElementById('tdBadge')`)));
   await o.ctx.close();
+  // ⑥ 💜 v211: Beauty（お客さんのカード）は、絵文字を紫の線のアイコンにする。受付の画面はそのまま
+  o = await P.open(b, { hash: '#c=' + TA, data: Object.assign(data({ cs: 'all' }), pl), init: 'window.__FBANON = "dev-1";', wait: 2600 });
+  await o.page.click('#uaTabs [data-tab="today"]').catch(() => {}); await o.wt(300);
+  const ei = await o.ev(`(function(){
+    var raw = 0, w = document.createTreeWalker(document.getElementById('uaApp') || document.body, 4, null, false), n;
+    while((n = w.nextNode())){ var p = n.parentNode; if(p.closest && p.closest('.emo-t, textarea, script, style')) continue; if(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u.test(n.nodeValue.replace(/[✓✕★☆✦✔♂♀]/g, ''))) raw++; }
+    var s = document.querySelector('svg.ei');
+    return { on: document.documentElement.classList.contains('ei-on'), n: document.querySelectorAll('svg.ei').length, raw: raw, c: s ? getComputedStyle(s).color : '' };
+  })()`);
+  c('⑥ お客さんのカードは線のアイコン（紫）・置きかえていない絵文字なし', ei.on && ei.n > 0 && ei.raw === 0 && ei.c === 'rgb(106, 63, 209)', JSON.stringify(ei));
+  await o.ctx.close();
+  o = await P.open(b, { hash: '', data: {}, wait: 1500 });
+  c('⑥ 受付の画面は今のまま（線のアイコンに切りかえない）', !(await o.ev(`document.documentElement.classList.contains('ei-on')`)));
+  await o.ctx.close();
   await b.close();
   console.log(fails ? 'FAIL ' + fails : 'ALL PASS'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error('exception', e); process.exit(1); });

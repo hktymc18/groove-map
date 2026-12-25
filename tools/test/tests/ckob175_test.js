@@ -27,7 +27,7 @@ const setDay = (o, d) => o.ev(`window.__ckEval("todayStr = function(){ return '$
       await o.page.screenshot({ path: OUT + '/ckob175_today' + (dark ? '_d' : '') + '.png' });
       await o.ev(`document.getElementById('tdWsC').click()`); await o.wt(300);
       const md = await o.ev(`document.querySelector('.ws-wrap').innerText`);
-      c('まとめ：期間・4 / 目標4日・クリア', /先週のまとめ/.test(md) && /11\/16〜11\/22/.test(md) && /4\s*\/ 目標4日\s*🎉 クリア/.test(md), md);
+      c('まとめ：期間・4 / 目標4日・クリア', /先週のまとめ/.test(md) && /11\/16〜11\/22/.test(md) && /4\s*\/ 目標4日\s*🎉 クリア/.test(md), JSON.stringify(md));
       c('まとめ：チェックした数 7回・その前の週から +2日・いちばんの日 11/19', /チェックした数\s*7回/.test(md) && /その前の週から\s*\+2日/.test(md) && /いちばんの日\s*11\/19/.test(md), md);
       c('曜日の印：月・火・木・土', (await o.ev(`[].map.call(document.querySelectorAll('.ws-dots i'), function(i){ return i.className === 'on' ? 1 : 0; }).join('')`)) === '1101010');
       c('キャラのことば（目標クリア）', /目標クリア！4日もできたね/.test(md));
