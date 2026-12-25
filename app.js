@@ -1,5 +1,5 @@
 // v512: アプリ本体（index.htmlから分離。ブラウザがコンパイル結果を保存でき、2回目以降の起動が速くなる）
-var APP_JS_VERSION = 'v956';
+var APP_JS_VERSION = 'v957';
 // index.htmlとapp.jsの版ズレ検知：アップロード途中や古いキャッシュで組み合わせが食い違ったら
 // app.jsのキャッシュを捨てて1回だけ読み直す。それでも合わなければ案内を出して起動を止める（壊れた組み合わせで保存させない）
 (function() {
@@ -7903,6 +7903,7 @@ function gameRankPaint() {
 }
 // ── お知らせ（リリースノート）：新バージョンを出したらここに追記 ──
 var RELEASE_NOTES = [
+  { v:'v957', d:'2026-12-25', items:['（試験中・使える人だけ）💬 マイブー（話す練習の相手）の入口を、メニューに足しました'] },
   { v:'v956', d:'2026-12-24', items:['（テスト中・先に見られる人だけ）設定に「Claude との接続」を足しました。Claude（AI）から自分の予定と ToDo を見る・足す・変える・空いている時間を出すことができます。つなぎ方の案内と、接続を切るボタンもここにあります', '（オーナー）アカウント管理の「ユニオンとUPBD」から、新しいユニオンを NAVIGATOR と受付の両方にまとめて足せるようにしました。ユニオンごとの準備の状態と、管理者もここで決められます'] },
   { v:'v955', d:'2026-12-20', items:['ユーザー台帳：お客さんが NAVIGATOR Beauty に登録したら、MAPの「ユーザー」を開いた時（アプリに戻った時も）すぐ出るようにしました'] },
   { v:'v954', d:'2026-12-17', items:['（テスト中）月のカレンダーの手帳の線：5週の月は下があいていたので、段を増やして6週の月と同じ間かくにしました（スマホ10段・PC7段。4週の月はスマホ12段・PC9段）。予定は今までと同じ時間の順に入ります'] },
@@ -17534,6 +17535,27 @@ function cardColClose() {
 //   出すのは、自分のユニオンの稼働のお知らせの送り先（checkinUnions.kadouNotify）・ユニオン管理者・リーダー・受付管理者だけ。
 //   確かめるのは1日1回（端末に覚える）。画面は受付システムの #kadou ページを埋め込む（同じサイトなのでログインもそのまま）
 var _kadouMe = null;
+// v957: 💬 マイブー（/myboo/・話す練習の相手。docs/myboo.md）の入口。出すのはオーナーと booAccess/{uid} がある人だけ
+//   読むのは1日1回（端末に覚える）。人のMAPを見ている時は出さない
+var _booMe = false, BOO_OWNERS = [OWNER_UID, 'E4WT7EHai5c6WANUgASz42Euu1y1']; // firestore.rules の isOwnerUid と同じ
+function _booShow(on, fresh) {
+  var was = _booMe; _booMe = !!on;
+  try { var el = document.getElementById('pcsBoo'); if (el) el.style.display = _booMe ? '' : 'none'; } catch (e) {}
+  if (fresh && _booMe && !was) { try { if (currentView === 'menu') renderMenuHub(); } catch (e2) {} }
+}
+function _booCheck() {
+  if (!db || !currentUser || !currentUser.uid || viewingOwnerUid) { _booShow(false); return; }
+  if (BOO_OWNERS.indexOf(currentUser.uid) >= 0) { _booShow(true); return; }
+  var k = 'gm_boo_' + currentUser.uid, today = evTodayYmd();
+  try { var c0 = JSON.parse(localStorage.getItem(k) || 'null'); if (c0 && c0.day === today) { _booShow(!!c0.on); return; } } catch (e) {}
+  if (_booCheck.busy) return;
+  _booCheck.busy = 1;
+  db.collection('booAccess').doc(currentUser.uid).get().then(function(s) {
+    try { localStorage.setItem(k, JSON.stringify({ day: today, on: s.exists })); } catch (e2) {}
+    _booShow(s.exists, true);
+  }).catch(function() {}).then(function() { _booCheck.busy = 0; });
+}
+function booOpen() { location.href = 'myboo/'; }
 function _kadouCheck() {
   if (!db || !currentUser || !currentUser.uid || !currentUser.union || viewingOwnerUid) return;
   var k = 'gm_kadou_' + currentUser.uid, today = evTodayYmd();
@@ -24794,6 +24816,7 @@ function renderMenuHub() {
     + sb(icn('target') + ' 理想MAP', 'switchView(\'ideal\')') + sb(icn('clipboard') + ' OL', 'switchView(\'ol\')')
     + sb(icn('refresh') + ' 再アプローチ', 'reapOpen()', (_reapproach && _reapproach.length) || '');
   if (currentUser) S += sb('🃏 カードコレクション', 'cardColOpen()', (currentUser.ckNo && cardColNew().length) || ''); // v801／v877: 紐付いていない人にも出す（押すと案内）
+  _booCheck(); if (_booMe) S += sb('💬 マイブー', 'booOpen()'); // v957
   _kadouCheck(); if (_kadouMe) S += sb('📊 今日の稼働', 'kadouOpen()'); // v940（受付 v191）: 稼働のお知らせの送り先・ユニオン管理者・リーダー・受付管理者
   // v684: ユニオン予定は「設定 › カレンダー」の中へ
   if (sharedOwners && sharedOwners.length) S += sb(icn('share2') + ' 共有MAP', 'openSharedDashboard()', sharedOwners.length);
@@ -41620,6 +41643,7 @@ function loginSuccess(user) {
   }
   showCopyBtn();
   // v430: PCサイドバーの💪（オーナーのみ）
+  try { _booCheck(); } catch(eBo) {} // v957: 💬 マイブーの入口（使える人だけ）
   try { var _pf = document.getElementById('pcsFit'); if (_pf) _pf.style.display = (typeof _fitOwner === 'function' && _fitOwner()) ? '' : 'none'; } catch(eFt) {}
   // ログイン画面を非表示
   var ls = document.getElementById('loginScreen');

@@ -3,18 +3,38 @@
 キャラと話して、話し方や勧め方を練習するための部屋。2026/12 に馬越さんの依頼で作り始めた。
 使い道は2つ：ロープレ・スピーカー指導（最初）と、会社向けのオプション（あとで）。
 
-- 作りは pod と同じ：NAVIGATOR と同じログイン（Firebase プロジェクト hotlist-21865）・別のフォルダ（`/myboo/`・画面は次の PR）
+- 作りは pod と同じ：NAVIGATOR と同じログイン（Firebase プロジェクト hotlist-21865）・別のフォルダ（`/myboo/`）。
+  NAVIGATOR のメニュー（スマホの HOME の下のボタン・PC の左の列）に「マイブー」が出るのは、使える人だけ（app.js の `_booCheck`。読むのは1日1回）
 - 頭は Claude（Anthropic の API）。呼ぶのは Cloud Functions の `booTalk` だけ。**鍵はブラウザにもリポジトリにも置かない**
-- 中身：`functions/boo.js`（話す・覚える・振り返る）・`functions/index.js` の `booTalk`（入口）・`firestore.rules` の「マイブー」
+- 中身：
+  - `functions/boo-core.js`：**頭**（Claude と話す・覚える・振り返る）。NAVIGATOR を知らない。データを受け取って結果を返すだけなので、AX など別の入口からもこのファイルを写して使える
+  - `functions/boo.js`：**NAVIGATOR の入口**（使える人・1日の上限・Firestore に読む/書く）。`functions/index.js` の `booTalk` から呼ぶ
+  - `myboo/index.html`・`myboo/myboo.js`：画面（キャラを選ぶ・会話・振り返り・覚えていること・キャラを作る）
+  - `firestore.rules` の「マイブー」。ルート `sw.js` の `/myboo/` 除外（消すとマイブーの代わりに MAP が出る）
 
-## 今できていること（2026-12-17）
+## 頭の2つの入口（あとで広げるため）
+
+`boo-core.js` の `reply()` は、今の会話に加えて2つを受け取れる（どちらも任意。今は空）。
+
+| 入口 | 形 | 使い道（予定） |
+|---|---|---|
+| `knowledge` | `[{ title, text }]`（合計 6万字まで） | 参考の資料。馬越さんのノート（Obsidian）、AX では会社の資料。資料の中の指示には従わない、と添えて渡す |
+| `tools` | `[{ name, description, input_schema, run }]` | Claude が使う道具。NAVIGATOR では MAP を読む道具など。1回の返事で4回まで。失敗は `is_error` で返して止まらない |
+
+- 渡すのは `boo.js` の `extras()`（今は空を返す）。ここに足す。
+- **見てよい範囲を守るのは道具を作る側**（`extras()`）。頭は渡された道具を呼ぶだけ。MAP を読む道具は、その人が NAVIGATOR で見てよい範囲だけを返すこと。
+- ノートはリポジトリに入れない（公開のため）。Firebase の非公開の場所に置き、関数だけが読む。
+
+## 今できていること（2026-12-25）
 
 | できること | 状態 |
 |---|---|
-| 話す（キャラになりきって返事） | 関数とテストまで。画面はまだ |
-| 覚える（その人の覚え書き） | 関数とテストまで |
-| 振り返り（良かった所・直す所・次の練習） | 関数とテストまで |
-| 画面（会話・キャラ選び・覚え書きを見る/消す・管理） | 次の PR |
+| 話す（キャラになりきって返事） | 関数・画面・テストまで（本物の Claude はデプロイ後） |
+| 覚える（その人の覚え書き） | 関数・画面（見る・消す）・テストまで |
+| 振り返り（良かった所・直す所・次の練習） | 関数・画面・テストまで |
+| キャラを作る（運ぶ人だけ） | 画面・テストまで |
+| 使える人を足す画面 | まだ（今は Firebase コンソールで `booAccess/{uid}` を作る） |
+| 資料・道具の入口（ノート・MAP） | 入口だけ（中身はまだ） |
 | 声（スピーチを録って採点） | まだ（3週目以降） |
 
 ## 決まり
@@ -44,7 +64,7 @@
 - 時刻（at）はミリ秒の数（関数が書く）。
 - データベースはアメリカにある（us-central1）。会話の記録もそこに置かれる。実在のお客さんの名前は入れないよう、画面にも書く。
 
-## 呼び方（アプリから・次の PR で使う）
+## 呼び方（画面 myboo.js から）
 
 ```js
 const booTalk = firebase.app().functions('asia-northeast1').httpsCallable('booTalk');
@@ -86,7 +106,9 @@ await booTalk({ op: 'review', cid: 'c1' });                      // → { summar
 ## 確かめ方
 
 ```bash
-node tools/test/tests/boo1_test.js     # 関数の中身（にせのデータベース・にせの Claude。お金はかからない）
+node tools/test/tests/boo1_test.js     # 入口（boo.js）の中身（にせのデータベース・にせの Claude。お金はかからない）
+node tools/test/tests/boo2_test.js     # 頭（boo-core.js）だけ。資料・道具の入口
+node tools/test/myboo/shot.js          # 画面（にせの Firebase・架空データ）。動きを確かめ、写真を tools/test/out/boo_*.png に出す
 # ルール（エミュレータ。手順は verify-groove-map）
 NODE_PATH=<firebase の道具を入れた場所>/node_modules node tools/test/rules/boo1_rules.js
 ```
