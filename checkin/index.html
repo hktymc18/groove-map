@@ -1439,6 +1439,7 @@ body.uapp #toast{bottom:calc(96px + env(safe-area-inset-bottom, 0px));}
 .ob-lvl button small{font-size:11px;font-weight:400;color:var(--sub);}
 .ob-lvl button.on{background:var(--ink);color:var(--card);border-color:var(--ink);}
 .ob-lvl button.on small{color:inherit;opacity:.8;}
+.td-badge{font-size:12px;color:var(--sub);margin:6px 2px 0;}
 .ob-q{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-top:6px;opacity:.6;}
 .ob-q.on{opacity:1;}
 .ob-q .mpqs{margin:0;}
@@ -3513,10 +3514,11 @@ if(gByMode) document.documentElement.classList.add('bym');   // 💜 v195: Beaut
    checkin/index.html を変更したら APP_VER を上げ、CHANGELOG の先頭に
    ユーザー向けの変更点を追記する（CLAUDE.md の規約参照）。
    未読の更新があると📣の横に赤丸が付き、開くと既読になる */
-var APP_VER = 'v209';
+var APP_VER = 'v210';
 // 🙈 お知らせ（更新履歴）の表示を一時停止中（ネタバレ防止・オーナーの指示）。再開するときは false に
 var CHANGELOG_OFF = true;
 var CHANGELOG = [
+  { v: 'v210', d: '2026/12/25', items: ['💜 お客さんのカード：「相談」のタブが、開いた時にたまに出ないことがあったのを直しました。', '💜 お客さんのカード：ホーム画面のアイコンの数字が何の数か、「今日」の画面に出すようにしました（今日のこりのクエストの数）。'] },
   { v: 'v209', d: '2026/12/24', items: ['🔧 新規登録とプロフィールで、所属ユニオンを選んでも「一覧から選んでください」と出て進めなかった問題を直しました。', '🏷 オーナーが「ユニオンを追加」で足したユニオンは、NAVIGATOR の登録の選択肢にも入るようにしました。'] },
   { v: 'v208', d: '2026/12/24', items: ['💜 相談：止めたスタッフとの相談を、「再開する」でまた始められるようにしました。', '💜 相談の返事を書く時に、iPhone で画面が縦に揺れることがあったのを直しました。'] },
   { v: 'v207', d: '2026/12/23', items: ['💜 お客さんのカード：「プランを変える」で、「いつまでに」と、クエストをやる時間（朝・昼・夜・寝る前）も変えられるようにしました。', '💜 お客さんのカード：「相談」が出たり消えたりすることがあったのを直しました。試しているメンバーが招待したお客さんにも、相談が出るようにしました。'] },
@@ -5409,7 +5411,9 @@ function ckUaToday(){
   var len = 163.4;
   h += '<div class="ua-cd td-q"><div class="td-qh"><svg class="ua-ring" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26" fill="none" stroke="var(--line)" stroke-width="7"/>'
     + '<circle cx="32" cy="32" r="26" fill="none" stroke="var(--ua-or)" stroke-width="7" stroke-linecap="round" transform="rotate(-90 32 32)" stroke-dasharray="' + len + '" stroke-dashoffset="' + (len * (1 - done.length / qs.length)).toFixed(1) + '"/>'
-    + '<text x="32" y="37" text-anchor="middle">' + done.length + '/' + qs.length + '</text></svg><div><b>今日のクエスト</b><small>' + esc(co.n) + '</small></div></div>';
+    + '<text x="32" y="37" text-anchor="middle">' + done.length + '/' + qs.length + '</text></svg><div><b>今日のクエスト</b><small>' + esc(co.n) + '</small></div></div>'
+    // 💜 v210: ホーム画面から開いていて、のこりがある時は、アイコンの数字の意味を出す（Slack T-015）
+    + (left && ckIsStandalone() ? '<p class="td-badge" id="tdBadge">アイコンの数字「' + left + '」は、今日のこりのクエストの数です。全部チェックすると消えます。</p>' : '');
   order.forEach(function(s){
     var L = qs.filter(function(q){ return mpSlotOf(plan, q[0]) === s[0]; });
     if(!L.length) return;
@@ -18452,10 +18456,19 @@ function ckBindStart(c, token, again){
   // 💜 v199: 相談を出す人だけ、端末をひもづける（出ない人は匿名ログインも読み込みもしない）
   // 💜 v207: 設定か端末の確認が失敗した時は、4秒あけて1回だけ読み直す（ホーム画面から開いた直後は、まだつながっていないことがある）
   ckCsCfgLoad(c).then(function(g){
-    if(g && g.fail && !again){ setTimeout(function(){ if(gUa && gUa.token === token) ckBindStart(c, token, true); }, 4000); }
-    return ckCsUi(c) ? ckBindEnsure(token) : 'na';
+    var n = +again || 0;
+    if(g && g.fail && n < 2){ setTimeout(function(){ if(gUa && gUa.token === token) ckBindStart(c, token, n + 1); }, 4000); }
+    if(!ckCsUi(c)) return 'na';
+    // 💜 v210: 相談を出す人には、端末の確認を待たずにタブを先に出す（確認が終わらないと、タブが出ないままだった・T-008）
+    if(gUa && gUa.token === token && gUa.bind !== 'mine'){ gUa.bind = 'wait'; ckCsMount(); }
+    // 確認が8秒たっても終わらない時は「確かめられない」にして、やり直す（匿名ログインが止まっていることがある）
+    return new Promise(function(ok){
+      var t = setTimeout(function(){ gDev = null; ok('na'); }, 8000);
+      ckBindEnsure(token).then(function(x){ clearTimeout(t); ok(x); });
+    });
   }).then(function(st){
-    if(st === 'na' && ckCsUi(c) && !again){ setTimeout(function(){ if(gUa && gUa.token === token) ckBindStart(c, token, true); }, 4000); }
+    var n = +again || 0;
+    if(st === 'na' && ckCsUi(c) && n < 2){ setTimeout(function(){ if(gUa && gUa.token === token) ckBindStart(c, token, n + 1); }, 4000); }
     if(!gUa || gUa.token !== token) return;
     gUa.bind = st;
     ckCsMount();
@@ -18498,6 +18511,7 @@ function ckCsDraw(){
   var el = $('csArea'); if(!el || !gUa) return;
   var dot = document.querySelector('.ua-dot[data-dot="cs"]');
   if(gUa.bind === 'other'){ el.innerHTML = '<div class="dv-note">📱 この会員証は、別のスマホで使われています。相談は、ひとつのスマホだけで使えます。このスマホで使う時は、会場でスタッフに「端末の付け替え」を頼んでください。</div>'; return; }
+  if(gUa.bind === 'wait'){ el.innerHTML = '<p class="ua-p">相談の準備をしています…</p>'; return; }   // 💜 v210
   if(gUa.bind !== 'mine'){ el.innerHTML = '<p class="ua-p">今は相談を使えません。電波の良い所で、開き直してください。</p>'; return; }
   if(!gCs || gCs.token !== gUa.token){ el.innerHTML = '<p class="ua-p">読み込み中…</p>'; return; }
   var T = gCs.threads;
