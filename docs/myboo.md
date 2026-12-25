@@ -1,15 +1,17 @@
-# 💬 マイブー（NAVIGATOR の中の、話す練習の相手）
+# 💬 マイブー（話す練習の相手・NAVIGATOR とは別のアプリ）
 
 キャラと話して、話し方や勧め方を練習するための部屋。2026/12 に馬越さんの依頼で作り始めた。
 使い道は2つ：ロープレ・スピーカー指導（最初）と、会社向けのオプション（あとで）。
 
-- 作りは pod と同じ：NAVIGATOR と同じログイン（Firebase プロジェクト hotlist-21865）・別のフォルダ（`/myboo/`）。
-  NAVIGATOR のメニュー（スマホの HOME の下のボタン・PC の左の列）に「マイブー」が出るのは、使える人だけ（app.js の `_booCheck`。読むのは1日1回）
+- **別のアプリ**：自分のアイコン・名前（`myboo/manifest.webmanifest`・`myboo/icon-*.png`）で、ホーム画面に置いて開く。
+  URL は `https://hktymc18.github.io/groove-map/myboo/`。NAVIGATOR のメニューには出さない（NAVIGATOR から開く入口は作らない）。
+  iPhone の Safari で開くと、最初に「ホーム画面に追加」の案内が出る（閉じたら出ない）
+- 作りは pod と同じ：アカウントは NAVIGATOR と共通（Firebase プロジェクト hotlist-21865）・別のフォルダ（`/myboo/`）
 - 頭は Claude（Anthropic の API）。呼ぶのは Cloud Functions の `booTalk` だけ。**鍵はブラウザにもリポジトリにも置かない**
 - 中身：
   - `functions/boo-core.js`：**頭**（Claude と話す・覚える・振り返る）。NAVIGATOR を知らない。データを受け取って結果を返すだけなので、AX など別の入口からもこのファイルを写して使える
   - `functions/boo.js`：**NAVIGATOR の入口**（使える人・1日の上限・Firestore に読む/書く）。`functions/index.js` の `booTalk` から呼ぶ
-  - `myboo/index.html`・`myboo/myboo.js`：画面（キャラを選ぶ・会話・振り返り・覚えていること・キャラを作る）
+  - `myboo/index.html`・`myboo/myboo.js`：画面（キャラを選ぶ・会話・振り返り・覚えていること・キャラを作る）・`myboo/manifest.webmanifest` とアイコン
   - `firestore.rules` の「マイブー」。ルート `sw.js` の `/myboo/` 除外（消すとマイブーの代わりに MAP が出る）
 
 ## 頭の2つの入口（あとで広げるため）

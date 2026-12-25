@@ -1,5 +1,5 @@
-/* 💬 マイブー — NAVIGATOR の中の、話す練習の相手（くわしくは docs/myboo.md）
- * ・ログインは NAVIGATOR と同じ（Firebase プロジェクト hotlist-21865 のアカウント）
+/* 💬 マイブー — 話す練習の相手。NAVIGATOR とは別のアプリ（自分のアイコンでホーム画面に置く。くわしくは docs/myboo.md）
+ * ・ログインのアカウントは NAVIGATOR と共通（Firebase プロジェクト hotlist-21865）。NAVIGATOR の画面からは開かない
  * ・使える人＝オーナー、または booAccess/{uid} がある人（ルールと関数の両方で守る）
  * ・Claude と話すのは関数 booTalk だけ（鍵はブラウザに置かない）。この画面は「呼ぶ・見せる・消す」だけ
  * ・読むのは開いた時に1回だけ（見張り続ける読み方はしない。読み取りの無料枠を守る）
@@ -67,7 +67,7 @@ function viewGate(kind) {
   const msg = kind === 'wait'
     ? 'マイブーは、いまは試験中です。<br>使えるようになったら、お知らせします。'
     : 'このアカウントでは使えません。<br>心当たりがない時は、運営に問い合わせてください。';
-  view('<header class="hd"><a class="ib" href="../" aria-label="NAVIGATORに戻る">' + IC.back + '</a><div class="logo">MYBOO</div><span style="width:44px"></span></header>'
+  view('<header class="hd"><div class="logo">MYBOO</div></header>'
     + '<main><div class="card center"><p>' + msg + '</p><p class="muted s">' + esc(st.user && st.user.email || '') + '</p>'
     + '<button class="btn3" data-act="logout">ログアウト</button></div></main>');
 }
@@ -129,12 +129,25 @@ function viewHome() {
       + (c.intro ? '<span class="s" style="line-height:1.8">' + esc(c.intro) + '</span>' : '')
       + '<span class="xs muted">' + state + '</span></span></a>';
   }).join('');
-  view('<header class="hd"><a class="ib" href="../" aria-label="NAVIGATORに戻る">' + IC.back + '</a><div class="logo">MYBOO</div>'
+  view('<header class="hd"><span style="width:44px;flex:none"></span><div class="logo">MYBOO</div>'
     + '<a class="ib" href="#/memo" aria-label="覚えていること">' + IC.book + '</a></header>'
-    + '<main><div><h2 class="ttl">だれと話す？</h2><p class="muted s" style="margin:4px 0 0">練習の相手を選んでください</p></div>'
+    + '<main>' + a2hs() + '<div><h2 class="ttl">だれと話す？</h2><p class="muted s" style="margin:4px 0 0">練習の相手を選んでください</p></div>'
     + (cards || '<div class="card center muted">まだ練習の相手がいません。' + (st.mgr ? '<br>右下の「キャラを作る」から足してください。' : '') + '</div>')
     + (st.mgr ? '<a class="btn3" href="#/admin" style="align-self:flex-end;display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--ink)">' + IC.gear.replace('<svg', '<svg style="width:16px;height:16px"') + 'キャラを作る</a>' : '')
-    + '<div class="sp"></div><div class="note">練習は作った人物で行います。本物のお客さんの名前や連絡先は入れないでください。会話は練習のために保存されます。</div></main>');
+    + '<div class="sp"></div><div class="note">練習は作った人物で行います。本物のお客さんの名前や連絡先は入れないでください。会話は練習のために保存されます。</div>'
+    + '<p class="center xs muted" style="margin:0">' + esc(st.user.email || '') + ' ・ <button class="btn3" data-act="logout" style="height:32px;font-size:12px">ログアウト</button></p></main>');
+}
+
+// iPhone の Safari で開いた時だけ「ホーム画面に追加」の案内（閉じたら出さない）。アプリとして開いている時は出さない
+function a2hs() {
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const app = window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  let seen = false; try { seen = localStorage.getItem('boo_a2hs') === '1'; } catch (e) {}
+  if (!ios || app || seen) return '';
+  return '<div class="card" id="a2hs" style="background:var(--yel-1);box-shadow:none;border:1px solid var(--line);display:flex;gap:12px;align-items:flex-start">'
+    + '<img src="icon-180.png?v=1" alt="" width="44" height="44" style="border-radius:10px;flex:none">'
+    + '<div class="s" style="flex:1;line-height:1.8"><b>ホーム画面に置くと、アプリのように開けます</b><br>下の共有ボタン（□に↑）→「ホーム画面に追加」</div>'
+    + '<button class="btn3" data-act="a2hsOff" style="height:32px;font-size:12px;flex:none">閉じる</button></div>';
 }
 
 function bubbles(msgs) {
@@ -316,6 +329,7 @@ document.addEventListener('click', async (ev) => {
     if (!m || !p) { $('li-err').textContent = 'メールアドレスとパスワードを入れてください'; return; }
     try { await auth.signInWithEmailAndPassword(m, p); } catch (e) { $('li-err').textContent = 'ログインできませんでした（' + esc(e.code || '') + '）'; }
   } else if (act === 'logout') { await auth.signOut(); }
+  else if (act === 'a2hsOff') { try { localStorage.setItem('boo_a2hs', '1'); } catch (e) {} const el = $('a2hs'); if (el) el.remove(); }
   else if (act === 'send') send(cid);
   else if (act === 'review') review(cid);
   else if (act === 'delThread') delThread(cid);

@@ -79,6 +79,23 @@ const c = (n, ok) => { console.log((ok ? 'PASS' : 'FAIL') + ': ' + n); if (!ok) 
   await pg.goto(base); await pg.waitForSelector('.ttl');
   c('会員には準備中のキャラを出さない（読むのも pub だけ）', (await pg.locator('.ch').count()) === 2 && await pg.evaluate(() => window.__QUERIES.some((q) => q === 'booChars?pub==true')));
   c('会員には「キャラを作る」を出さない', (await pg.locator('a[href="#/admin"]').count()) === 0);
+  c('NAVIGATOR に戻るボタンは無い（別のアプリ）', (await pg.locator('a[href="../"]').count()) === 0);
+  c('PC ではホーム画面に置く案内を出さない', (await pg.locator('#a2hs').count()) === 0);
+  // iPhone の Safari：ホーム画面に置く案内
+  {
+    const ctx = await br.newContext({ viewport: { width: 390, height: 844 }, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' });
+    const ip = await ctx.newPage();
+    await ip.route(/gstatic\.com\/firebasejs\//, (rt) => rt.fulfill({ contentType: 'text/javascript', body: '' }));
+    await ip.route(/gstatic\.com\/firebasejs\/.*app-compat\.js/, (rt) => rt.fulfill({ contentType: 'text/javascript', body: STUB }));
+    await ip.route(/fonts\.(googleapis|gstatic)\.com/, (rt) => rt.fulfill({ contentType: 'text/css', body: '' }));
+    await ip.addInitScript((f) => { window.__FAKE = f; }, Object.assign({}, D, { access: { mgr: false } }));
+    await ip.goto(base); await ip.waitForSelector('.ttl');
+    c('iPhone の Safari ではホーム画面に置く案内を出す', (await ip.locator('#a2hs').count()) === 1);
+    await shot(ip, 'iphone');
+    await ip.click('[data-act=a2hsOff]'); await ip.reload(); await ip.waitForSelector('.ttl');
+    c('閉じたら次から出さない', (await ip.locator('#a2hs').count()) === 0);
+    await ctx.close();
+  }
   // 使える人でない
   pg = await page(Object.assign({}, D, { access: null }));
   await pg.goto(base); await pg.waitForSelector('.card');
