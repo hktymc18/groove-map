@@ -56,7 +56,9 @@ const _e = console.error; console.error = (...a) => { if (!/PERMISSION_DENIED|ev
   c('ほかのユニオンのアカウントは登録できない', !(await ok(setDoc(doc(host, 'ckCs/REVE/s/memx'), S('host1')))));
   c('ほかのユニオンの DAY HOST は登録できない', !(await ok(setDoc(doc(host2, 'ckCs/REVE/s/mem2'), S('host2')))));
   c('一般メンバーは登録できない', !(await ok(setDoc(doc(mem2, 'ckCs/REVE/s/mem2'), S('mem2')))));
-  c('決まった分野だけ（ほかの言葉は入れられない）', !(await ok(setDoc(doc(host, 'ckCs/REVE/s/mem2'), S('host1', { tags: ['diet'] })))));
+  // v202: 分野は自由に足せる（8つまで）
+  c('（v202）自由に足した分野も入れられる', await ok(setDoc(doc(host, 'ckCs/REVE/s/mem2'), S('host1', { tags: ['skin', '毛穴ケア'] }))));
+  c('（v202）分野は8つまで', !(await ok(setDoc(doc(host, 'ckCs/REVE/s/mem2'), S('host1', { tags: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'] })))));
   c('ひとことは60文字まで', !(await ok(setDoc(doc(host, 'ckCs/REVE/s/mem2'), S('host1', { bio: 'あ'.repeat(61) })))));
   c('だれでも一覧を読める（お客さんの相談相手の一覧）', await ok(getDocs(collection(none, 'ckCs/REVE/s'))));
   c('本人は「受付を休む」にできる', await ok(setDoc(doc(mem1, 'ckCs/REVE/s/mem1'), S('mem1', { off: true }))));

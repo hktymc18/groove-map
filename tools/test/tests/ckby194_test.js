@@ -16,7 +16,7 @@ const base = () => ({ 'checkinUnions/REVE': { name: 'REVE', leaders: ['ld1'], da
   const open = async (uid, hash) => { const o = await P.open(b, { uid, hash, data: base(), wait: 2800 }); await o.page.addStyleTag({ content: '#toast,#rnPopOv,#gxHint{display:none!important}' }); await o.wt(600); return o; };
   {
     const o = await open('ld1', '#beauty');
-    c('名前とアイコンが「Beauty スタッフ」', (await o.ev(`document.title`)) === 'Beauty スタッフ' && /icon-beauty-180/.test(await o.ev(`(document.querySelector('link[rel="apple-touch-icon"]')||{}).href||''`)));
+    c('名前とアイコンが「Beauty GS」', (await o.ev(`document.title`)) === 'Beauty GS' && (await o.ev(`document.querySelector('meta[name="apple-mobile-web-app-title"]').content`)) === 'Beauty GS' && /icon-beauty-180/.test(await o.ev(`(document.querySelector('link[rel="apple-touch-icon"]')||{}).href||''`)));
     c('受付のタブ（受付・名簿など）はしまう', (await o.ev(`getComputedStyle(document.querySelector('nav button[data-pane="pKiosk"]')).display`)) === 'none');
     c('Beauty の画面が出ている', await o.ev(`document.getElementById('pBeauty').classList.contains('on')`));
     const tabs = await o.ev(`document.getElementById('byTabs') && !document.getElementById('byTabs').hidden ? document.getElementById('byTabs').innerText : ''`);

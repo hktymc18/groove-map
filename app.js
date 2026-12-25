@@ -1,5 +1,5 @@
 // v512: アプリ本体（index.htmlから分離。ブラウザがコンパイル結果を保存でき、2回目以降の起動が速くなる）
-var APP_JS_VERSION = 'v951';
+var APP_JS_VERSION = 'v956';
 // index.htmlとapp.jsの版ズレ検知：アップロード途中や古いキャッシュで組み合わせが食い違ったら
 // app.jsのキャッシュを捨てて1回だけ読み直す。それでも合わなければ案内を出して起動を止める（壊れた組み合わせで保存させない）
 (function() {
@@ -3830,7 +3830,7 @@ function _admUnFHtml() {
 var _admCoreAll = null; // ユニオン → 兼務の管理者のUID（受付に登録されているユニオン）
 function _admCoreAllLoad() {
   if (!db || !currentUser || !isOwnerUid(currentUser.uid)) return;
-  fsGetCol('checkinUnions').then(function(L) { var M = {}; (L || []).forEach(function(d) { if (d.id) M[d.id] = (d.coreAdmins || []).slice(); }); _admCoreAll = M; _accRe(); }).catch(function() { _admCoreAll = _admCoreAll || {}; });
+  fsGetCol('checkinUnions').then(function(L) { var M = {}; _unCk = {}; (L || []).forEach(function(d) { if (d.id) { M[d.id] = (d.coreAdmins || []).slice(); _unCk[d.id] = d; } }); _admCoreAll = M; _accRe(); }).catch(function() { _admCoreAll = _admCoreAll || {}; });
 }
 function _admCoreOf(uid) { var M = _admCoreAll || {}; return Object.keys(M).filter(function(un) { return M[un].indexOf(uid) >= 0; }).sort(); }
 function _admCoreChip(u) {
@@ -4940,9 +4940,206 @@ function _unAdmHtml() {
   if (!(currentUser && isOwnerUid(currentUser.uid))) return '';
   _accCss();
   var L = _unionList(), noUp = L.filter(function(u) { return !u.upbd; }).length;
-  return '<div class="acc-box" id="unAdmBox"><div class="h">ユニオンとUPBD<small>登録・プロフィールで所属ユニオンを選んだ時に、UPBDの欄に入る名前</small></div>'
+  return '<div class="acc-box" id="unAdmBox"><div class="h">ユニオンとUPBD<small>登録・プロフィールで所属ユニオンを選んだ時に、UPBDの欄に入る名前。新しいユニオンは、ここから NAVIGATOR と受付の両方に足せます</small></div>'
     + '<div class="acc-st">' + L.length + 'ユニオン' + (noUp ? '・<span class="ng">UPBDが空 ' + noUp + '</span>' : '') + (_unionCfg ? '' : '・<span class="ng">まだ保存していません（アプリに入っている初期の一覧を使っています）</span>') + '</div>'
-    + '<div class="acc-acts"><span class="p" onclick="unAdmOpen()">ユニオンとUPBDを直す ›</span></div></div>';
+    + '<div class="acc-acts"><span class="p" onclick="unNewOpen()">＋ 新しいユニオン</span><span onclick="unBulkOpen()">まとめて追加</span><span onclick="unAdmOpen()">名前・UPBD・並びを直す</span></div>'
+    + '<div id="unStL" style="margin-top:10px">' + L.map(_unStRow).join('') + '</div></div>';
+}
+// ════ v956: 新しいユニオンを、NAVIGATOR（appConfig/unions）と受付（checkinUnions）の両方に足す。準備の状態と管理者もここで ════
+var _unCk = null; // 受付に登録されているユニオン（checkinUnions の中身。読めるまで null）
+var UN_PRE0 = { 'REVE': 'RV', 'ANTARES': 'ANT' }; // 頭文字の初期の値（受付の DEFAULT_NO_PREFIX と同じ）
+function _unPreOf(un) { return String(((_unCk || {})[un] || {}).noPrefix || UN_PRE0[un] || ''); }
+function _unUser(uid) { return (_adminUsers || []).filter(function(u) { return u.id === uid; })[0]; }
+function _unLive(u) { return !!u && u.status !== 'disabled' && u.deleted !== true; }
+// そのユニオンの管理者：nav＝NAVIGATOR（所属の管理者・オーナー・兼務）・ck＝受付（unionAdmins・オーナー）
+function _unMgr(un) {
+  var d = (_unCk || {})[un] || {}, core = d.coreAdmins || [], ck = d.unionAdmins || [], M = {};
+  (_adminUsers || []).forEach(function(u) {
+    if (!_unLive(u)) return;
+    var own = isOwnerUid(u.id) && u.union === un, nav = own || (u.union === un && u.role === 'admin') || core.indexOf(u.id) >= 0, c = own || ck.indexOf(u.id) >= 0;
+    if (nav || c) M[u.id] = { u: u, nav: nav, ck: c };
+  });
+  return Object.keys(M).map(function(k) { return M[k]; });
+}
+function _unStRow(x, i) {
+  var un = x.name, d = _unCk && _unCk[un], M = _unMgr(un), both = M.filter(function(m) { return m.nav && m.ck; }), half = M.filter(function(m) { return !m.nav || !m.ck; });
+  var nm = function(L) { return evEsc(L.map(function(m) { return m.u.name || '（名前なし）'; }).join('・')); };
+  var ck = !_unCk ? '<span class="acc-ev">受付 …</span>'
+    : d && _unPreOf(un) ? '<span class="acc-ev on" style="cursor:default">受付 ✓ ' + evEsc(_unPreOf(un)) + '</span>'
+    : '<span class="acc-ev" onclick="unCkOpen(' + i + ')">' + (d ? '＋ 受付の番号の頭文字がまだ' : '＋ 受付がまだ') + '</span>';
+  var mg = !_unCk ? '' : '<span class="acc-ev' + (both.length ? ' on' : '') + '" onclick="unMgrOpen(' + i + ')">'
+    + (both.length ? '管理者 ✓ ' + nm(both) : half.length ? '管理者 片方だけ：' + nm(half) : '＋ 管理者がまだ') + '</span>';
+  return '<div class="un-st" data-un="' + evEsc(un) + '" style="padding:9px 0;border-top:1px solid var(--border)"><b style="font-size:14px;font-weight:900">' + evEsc(un) + '</b><small style="margin-left:8px;font-size:12px;font-weight:700;color:var(--text-mid)">' + (x.upbd ? 'UPBD ' + evEsc(x.upbd) : '<span style="color:#FF8A7A">UPBDが空</span>') + '</small><div style="margin-left:-6px">' + ck + mg + '</div></div>';
+}
+function _unNorm(t) { t = String(t || ''); try { t = t.normalize('NFKC'); } catch (e) {} return t.replace(/\s+/g, ' ').trim(); }
+function _unPreNorm(t) { return _unNorm(t).toUpperCase(); }
+// 足す行を確かめる。L＝今の一覧・CK＝受付のユニオン → 行ごとのまちがい（''＝よい）
+function _unCheck(rows, L, CK) {
+  var names = {}, cks = {}, pres = {}, renamed = {};
+  L.forEach(function(x) { names[x.name.toUpperCase()] = x.name; });
+  Object.keys(CK).forEach(function(k) { cks[k.toUpperCase()] = k; });
+  var ep = function(un) { return String((CK[un] || {}).noPrefix || UN_PRE0[un] || ''); };
+  Object.keys(CK).concat(L.map(function(x) { return x.name; })).forEach(function(un) { var p = ep(un); if (p) pres[p] = un; });
+  Object.keys(UNION_RENAMED).forEach(function(k) { renamed[k.toUpperCase()] = UNION_RENAMED[k]; });
+  return rows.map(function(r) {
+    var k = r.name.toUpperCase(), er = '';
+    if (!r.name) er = 'ユニオン名を入れてください';
+    else if (r.name.length > 30) er = 'ユニオン名は30文字までです';
+    else if (/[\/\\]/.test(r.name) || /^\.+$/.test(r.name) || /^__.*__$/.test(r.name)) er = 'ユニオン名に使えない文字（/ など）があります';
+    else if (r.more) er = '区切りが多すぎます（1行に4つまで）';
+    else if (names[k]) er = '「' + names[k] + '」はもうあります';
+    else if (renamed[k]) er = '「' + r.name + '」は「' + renamed[k] + '」の前の名前なので使えません';
+    else if (cks[k] && cks[k] !== r.name) er = '受付に「' + cks[k] + '」があります。大文字・小文字をそろえてください';
+    else if (!CK[r.name] && r.area && !r.pre) er = '受付も使う時は、番号の頭文字も入れてください';
+    else if (r.pre && !/^[A-Z]{2,4}$/.test(r.pre)) er = '番号の頭文字は英字2〜4文字です（例：RV、ANT）';
+    else if (r.pre && pres[r.pre] && pres[r.pre] !== r.name) er = '頭文字「' + r.pre + '」は「' + pres[r.pre] + '」が使っています';
+    if (r.name) { names[k] = names[k] || r.name; } if (r.pre && !er) pres[r.pre] = pres[r.pre] || r.name;
+    return er;
+  });
+}
+function _unCkNew(un, area, pre) { // 受付に新しく作る中身。NAVIGATOR の管理者がもういる時は、受付の管理者にも入れる
+  return { name: un, area: area || '', noPrefix: pre, unionAdmins: (_adminUsers || []).filter(function(u) { return _unLive(u) && u.union === un && u.role === 'admin'; }).map(function(u) { return u.id; }),
+    ckMig33: true, createdBy: currentUser.uid, createdAt: firebase.firestore.FieldValue.serverTimestamp() };
+}
+// 保存の前に今の一覧を読み直して（ほかのオーナーが同時に足しても消さない）、両方まとめて書く
+function _unFresh() {
+  return Promise.all([db.doc('appConfig/unions').get(), db.collection('checkinUnions').get()]).then(function(r) {
+    var dd = r[0].exists ? (r[0].data() || {}) : {}, L = Array.isArray(dd.list) && dd.list.length ? dd.list.map(function(x) { return { name: String((x && x.name) || '').trim(), upbd: String((x && x.upbd) || '').trim() }; }).filter(function(x) { return x.name; }) : UNION_LIST.slice(), CK = {};
+    r[1].forEach(function(d) { CK[d.id] = Object.assign({ id: d.id }, d.data()); });
+    return { L: L, CK: CK };
+  });
+}
+var _unBusy = false;
+function _unAddRows(rows, onErr) {
+  if (_unBusy || !_admOwner()) return; _unBusy = true;
+  _unFresh().then(function(F) {
+    var E = _unCheck(rows, F.L, F.CK);
+    if (E.some(function(x) { return x; })) { onErr(E); return; }
+    if (F.L.length + rows.length > 100) { toast('ユニオンは100までです'); return; }
+    var L = F.L.concat(rows.map(function(r) { return { name: r.name, upbd: r.upbd }; })), bt = db.batch(), nck = 0;
+    bt.set(db.doc('appConfig/unions'), { list: L, names: L.map(function(x) { return x.name; }), at: new Date().toISOString(), by: currentUser.uid });
+    rows.forEach(function(r) { if (F.CK[r.name] || !r.pre) return; var d = _unCkNew(r.name, r.area, r.pre); nck++; bt.set(db.doc('checkinUnions/' + r.name), d); F.CK[r.name] = Object.assign({ id: r.name }, d); });
+    return bt.commit().then(function() {
+      _unCk = F.CK; if (_admCoreAll) rows.forEach(function(r) { if (F.CK[r.name] && !_admCoreAll[r.name]) _admCoreAll[r.name] = []; });
+      _unionCfg = L; try { localStorage.setItem('gm_unions', JSON.stringify(L)); } catch (e) {}
+      _unionSelectsRefresh(); _accDlgClose(); renderAdminList();
+      toast('✓ ' + (rows.length === 1 ? '「' + rows[0].name + '」' : rows.length + 'ユニオン') + 'を足しました' + (nck === rows.length ? '（受付も）' : ''));
+    });
+  }).catch(function(e) { console.error(e); toast('保存できませんでした（通信を確認してください）'); }).then(function() { _unBusy = false; });
+}
+function _unIn(id, lb, ph, v, mx) { return '<div class="sec">' + lb + '</div><input class="fi" id="' + id + '" value="' + evEsc(v || '') + '" placeholder="' + ph + '" maxlength="' + mx + '" style="width:100%;box-sizing:border-box;margin-top:6px;padding:10px 12px;font-size:16px">'; }
+function _unV(id) { return (document.getElementById(id) || {}).value || ''; }
+function _unErr(t) { var e = document.getElementById('unErr'); if (e) { e.textContent = t || ''; e.style.display = t ? '' : 'none'; } }
+var UN_ERR = '<div id="unErr" style="display:none;margin-top:12px;font-size:13px;font-weight:800;color:#FF6B7F;line-height:1.6"></div>';
+function unNewOpen() {
+  if (!_admOwner()) return;
+  _accDlg('<div class="hd">新しいユニオン<span onclick="_accDlgClose()">閉じる</span></div>'
+    + '<div class="nt">NAVIGATOR の登録の選択肢と、受付（BASE CHECK-IN）の両方に足します。</div>'
+    + _unIn('unN', 'ユニオン名', '例：REVE', '', 30) + _unIn('unU', 'UPBD<em>空でもOK</em>', '例：見本 太郎', '', 30)
+    + _unIn('unA', '地域<em>受付で使う・空でもOK</em>', '例：福岡', '', 30) + _unIn('unP', '会員番号の頭文字<em>英字2〜4文字・ほかのユニオンと別の物</em>', '例：RV（RV0001, RV0002…）', '', 6)
+    + '<div class="nt">頭文字を空にすると、NAVIGATOR だけに足します（受付はあとから足せます）。</div>' + UN_ERR
+    + '<div class="bt"><span onclick="_accDlgClose()">やめる</span><span class="p" onclick="unNewSave()">足す</span></div>');
+}
+function unNewSave() {
+  _unErr('');
+  _unAddRows([{ name: _unNorm(_unV('unN')), upbd: _unNorm(_unV('unU')), area: _unNorm(_unV('unA')), pre: _unPreNorm(_unV('unP')) }], function(E) { _unErr(E[0]); });
+}
+// まとめて追加：1行に1つ「ユニオン名、UPBD、地域、頭文字」（表からコピーした物はタブ区切り）
+var _unBk = '';
+function unBulkOpen(keep) {
+  if (!_admOwner()) return; if (!keep) _unBk = '';
+  _accDlg('<div class="hd">ユニオンをまとめて追加<span onclick="_accDlgClose()">閉じる</span></div>'
+    + '<div class="nt">1行に1つ「ユニオン名、UPBD、地域、番号の頭文字」の順に書きます。表からコピーして貼ってもOKです。頭文字が無い行は、NAVIGATOR だけに足します。</div>'
+    + '<textarea id="unBkT" placeholder="見本A、見本 太郎、福岡、MA&#10;見本B、見本 花子、大阪、MB">' + evEsc(_unBk) + '</textarea>' + UN_ERR
+    + '<div class="bt"><span onclick="_accDlgClose()">やめる</span><span class="p" onclick="unBulkCheck()">確かめる ›</span></div>');
+}
+function _unParse(t) {
+  return String(t || '').split(/\r?\n/).filter(function(l) { return l.trim(); }).map(function(l) {
+    var p = l.split(/\t/.test(l) ? /\t/ : /[,、，]/).map(_unNorm);
+    return { name: p[0] || '', upbd: (p[1] || '').slice(0, 30), area: (p[2] || '').slice(0, 30), pre: _unPreNorm(p[3]), more: p.slice(4).some(function(x) { return x; }) };
+  });
+}
+function unBulkCheck(E0) {
+  if (document.getElementById('unBkT')) _unBk = _unV('unBkT');
+  var R = _unParse(_unBk); if (!R.length) { _unErr('1行以上書いてください'); return; }
+  if (!_unCk && !E0) { _unErr('受付のユニオンを読み込んでいます。少し待ってからもう一度押してください'); _admCoreAllLoad(); return; }
+  var E = E0 || _unCheck(R, _unionList(), _unCk || {}), ng = E.filter(function(x) { return x; }).length;
+  _accDlg('<div class="hd">足すユニオンの確かめ<span onclick="_accDlgClose()">閉じる</span></div>'
+    + '<div class="nt">' + R.length + 'ユニオン' + (ng ? '・<b style="color:#FF6B7F">直す所 ' + ng + '</b>' : '。よければ「足す」を押してください') + '</div>'
+    + '<div id="unBkL" style="margin-top:8px">' + R.map(function(r, i) {
+      return '<div style="padding:9px 0;border-bottom:1px solid var(--border);font-size:14px;font-weight:800">' + (E[i] ? '✕ ' : '✓ ') + evEsc(r.name || '（名前なし）') + '<small style="margin-left:8px;color:var(--text-mid);font-weight:700">' + evEsc([r.upbd ? 'UPBD ' + r.upbd : 'UPBDなし', r.area, r.pre ? '頭文字 ' + r.pre : 'NAVIGATOR だけ'].filter(Boolean).join('・')) + '</small>'
+        + (E[i] ? '<div style="margin-top:3px;font-size:12.5px;color:#FF6B7F">' + evEsc(E[i]) + '</div>' : '') + '</div>';
+    }).join('') + '</div>'
+    + '<div class="bt"><span onclick="unBulkOpen(1)">‹ 書き直す</span>' + (ng ? '' : '<span class="p" onclick="unBulkSave()">' + R.length + 'つ足す</span>') + '</div>');
+}
+function unBulkSave() { _unAddRows(_unParse(_unBk), function(E) { unBulkCheck(E); }); }
+// 受付がまだのユニオン（今ある物も）に、受付を足す・番号の頭文字を決める
+function unCkOpen(i) {
+  var x = _unionList()[i]; if (!x || !_admOwner() || !_unCk) return;
+  var d = _unCk[x.name] || null;
+  _accDlg('<div class="hd">受付に「' + evEsc(x.name) + '」を足す<span onclick="_accDlgClose()">閉じる</span></div>'
+    + '<div class="nt">' + (d ? '受付にはもうあります。番号の頭文字を決めると、会員番号を自動で付けられます。' : '足すと、受付（BASE CHECK-IN）で名簿とイベントが使えるようになります。') + '</div>'
+    + _unIn('unA', '地域<em>空でもOK</em>', '例：福岡', (d && d.area) || '', 30) + _unIn('unP', '会員番号の頭文字<em>英字2〜4文字・ほかのユニオンと別の物</em>', '例：RV（RV0001, RV0002…）', '', 6) + UN_ERR
+    + '<div class="bt"><span onclick="_accDlgClose()">やめる</span><span class="p" data-un="' + evEsc(x.name) + '" onclick="unCkSave(this.dataset.un)">保存する</span></div>');
+}
+function unCkSave(un) {
+  if (_unBusy || !_admOwner()) return;
+  var pre = _unPreNorm(_unV('unP')), area = _unNorm(_unV('unA')); _unErr('');
+  if (/[\/\\]/.test(un)) { _unErr('この名前は受付では使えません（/ が入っています）'); return; }
+  if (!/^[A-Z]{2,4}$/.test(pre)) { _unErr('番号の頭文字は英字2〜4文字です（例：RV、ANT）'); return; }
+  _unBusy = true;
+  _unFresh().then(function(F) {
+    var hit = Object.keys(F.CK).concat(Object.keys(UN_PRE0)).filter(function(k) { return k !== un && ((F.CK[k] || {}).noPrefix || UN_PRE0[k] || '') === pre; })[0];
+    if (hit) { _unErr('頭文字「' + pre + '」は「' + hit + '」が使っています'); return; }
+    var d = F.CK[un] ? { noPrefix: pre, area: area } : _unCkNew(un, area, pre);
+    if (F.CK[un] && F.CK[un].noPrefix) { _unErr('もう頭文字「' + F.CK[un].noPrefix + '」が決まっています'); return; }
+    return db.doc('checkinUnions/' + un).set(d, { merge: true }).then(function() {
+      F.CK[un] = Object.assign({ id: un }, F.CK[un] || {}, d); _unCk = F.CK; if (_admCoreAll && !_admCoreAll[un]) _admCoreAll[un] = [];
+      _accDlgClose(); renderAdminList(); toast('✓ 受付の「' + un + '」を保存しました');
+    });
+  }).catch(function(e) { console.error(e); toast('保存できませんでした（通信を確認してください）'); }).then(function() { _unBusy = false; });
+}
+// 管理者：選んだ人を NAVIGATOR（role）と受付（unionAdmins）の両方の管理者にする
+function _unMgrCand(un) { // 所属の人（オーナーはもともと全部できるので出さない）
+  return (_adminUsers || []).filter(function(u) { return _unLive(u) && u.union === un && !isOwnerUid(u.id); }).sort(function(a, b) { return String(a.kana || a.name || '').localeCompare(String(b.kana || b.name || ''), 'ja'); });
+}
+function unMgrOpen(i) {
+  var x = _unionList()[i]; if (!x || !_admOwner() || !_unCk) return;
+  var un = x.name, d = _unCk[un], ck = (d && d.unionAdmins) || [], C = _unMgrCand(un), ot = _unMgr(un).filter(function(m) { return m.u.union !== un; });
+  _accDlg('<div class="hd">「' + evEsc(un) + '」の管理者<span onclick="_accDlgClose()">閉じる</span></div>'
+    + '<div class="nt">選んだ人が、' + (d ? 'NAVIGATOR と受付の両方で' : 'NAVIGATOR で') + 'このユニオンの管理者になります。' + (d ? '' : '受付はまだなので、先に受付を足すと両方に入ります。') + '</div>'
+    + '<div id="unMgL" style="margin-top:8px">' + (C.length ? C.map(function(u) {
+      var nav = u.role === 'admin', c = ck.indexOf(u.id) >= 0, pend = u.status === 'pending';
+      return '<label class="r"><input type="checkbox" value="' + evEsc(u.id) + '"' + (nav || c ? ' checked' : '') + (pend ? ' disabled' : '') + '>' + evEsc(u.name || '（名前なし）') + '<small>' + (pend ? '承認待ち（先に承認してください）' : nav && c ? '両方の管理者' : nav ? 'NAVIGATOR だけ管理者' : c ? '受付だけ管理者' : '') + '</small></label>';
+    }).join('') : '<div class="nt">まだ、このユニオンで登録した人がいません。登録して承認した後に選べます。</div>') + '</div>'
+    + (ot.length ? '<div class="nt">ほかのユニオンの管理者：' + evEsc(ot.map(function(m) { return m.u.name || '（名前なし）'; }).join('・')) + '（ここでは変わりません）</div>' : '')
+    + '<div class="bt"><span onclick="_accDlgClose()">やめる</span>' + (C.length ? '<span class="p" data-un="' + evEsc(un) + '" onclick="unMgrSave(this.dataset.un)">保存する</span>' : '') + '</div>');
+}
+function unMgrSave(un) {
+  if (_unBusy || !_admOwner()) return;
+  var W = {}; [].forEach.call(document.querySelectorAll('#unMgL input'), function(b) { if (!b.disabled) W[b.value] = b.checked; });
+  _unBusy = true;
+  db.doc('checkinUnions/' + un).get().then(function(s) {
+    var has = s.exists, ck = has ? ((s.data() || {}).unionAdmins || []).slice() : [], up = [], msg = [], ck2 = ck.slice();
+    Object.keys(W).forEach(function(id) {
+      var u = _unUser(id); if (!u) return;
+      var nav = u.role === 'admin', c = ck.indexOf(id) >= 0, w = W[id];
+      if (w === nav && (!has || w === c)) return;
+      if (w !== nav) up.push({ u: u, role: w ? 'admin' : 'member' });
+      if (has && w && !c) ck2.push(id); if (has && !w && c) ck2 = ck2.filter(function(x) { return x !== id; });
+      msg.push((u.name || '（名前なし）') + ' さん：' + (w ? '管理者にする' : '管理者を外す'));
+    });
+    if (!msg.length) { _accDlgClose(); return; }
+    if (!confirm('「' + un + '」' + (has ? '（NAVIGATOR と受付）' : '（NAVIGATOR）') + '\n\n' + msg.join('\n') + '\n\nよろしいですか？')) return;
+    var bt = db.batch(), at = new Date().toISOString();
+    up.forEach(function(x) { bt.set(db.doc('users/' + x.u.id), { role: x.role, roleSetBy: currentUser.uid, roleSetAt: at }, { merge: true }); });
+    if (has) bt.set(db.doc('checkinUnions/' + un), { unionAdmins: ck2 }, { merge: true });
+    return bt.commit().then(function() {
+      up.forEach(function(x) { x.u.role = x.role; x.u.roleSetBy = currentUser.uid; x.u.roleSetAt = at; });
+      if (has && _unCk && _unCk[un]) _unCk[un].unionAdmins = ck2;
+      _accDlgClose(); renderAdminList(); toast('✓ 「' + un + '」の管理者を保存しました');
+    });
+  }).catch(function(e) { console.error(e); toast('保存できませんでした（通信を確認してください）'); }).then(function() { _unBusy = false; });
 }
 function unAdmOpen() {
   if (!(currentUser && isOwnerUid(currentUser.uid))) return;
@@ -4968,12 +5165,10 @@ function _unAdmRender() {
         + '<input class="fi un-u" value="' + evEsc(x.upbd) + '" placeholder="UPBD（空でもOK）" maxlength="30" style="flex:1;min-width:0;padding:8px 10px;font-size:15px">'
         + '<b style="flex:none;width:30px;text-align:center;color:#FF6B7F;cursor:pointer" onclick="unAdmDel(' + i + ')">✕</b></div>';
     }).join('') + '</div>'
-    + '<div class="acc-acts"><span onclick="unAdmAdd()">＋ ユニオンを足す</span></div>'
     + '<div class="nt">ユニオン名を変えたり外したりしても、もう登録している人の所属ユニオンは自動では変わりません。一覧に無い名前になった人は、次に開いた時に選び直してもらいます（アカウント管理の「ユニオン名が一覧に無い」からオーナーが直すこともできます）。</div>'
     + '<div class="bt"><span onclick="_accDlgClose()">やめる</span><span class="p" onclick="unAdmSave()">保存する</span></div>');
   _unAdmDnd(document.getElementById('unAdmL'));
 }
-function unAdmAdd() { if (!_unEd) return; _unAdmSync(); _unEd.L.push({ name: '', upbd: '', old: '' }); _unAdmRender(); setTimeout(function() { var r = document.querySelectorAll('#unAdmL .un-n'); if (r.length) r[r.length - 1].focus(); }, 30); }
 function unAdmDel(i) { if (!_unEd || !_unEd.L[i]) return; _unAdmSync(); var x = _unEd.L[i]; if (x.name && !confirm('「' + x.name + '」を一覧から外しますか？（登録ずみの人の所属ユニオンはそのままです）')) return; _unEd.L.splice(i, 1); _unAdmRender(); }
 function _unAdmDnd(box) { // ⠿ をつかんで上下に（チェック項目の設定と同じ動き）
   if (!box) return;
@@ -5024,6 +5219,7 @@ var FEATURES = [
   { k: 'nsimp', t: 'Nu Skin のポイントを取り込む', d: 'Claude のスキル（nuskin-points）が読んだ Nu Skin の GSV を、確認の一覧から MAP のその月に書き込む（v890）' },
   { k: 'hwimp', t: '日程表から追加', d: 'ハウディの日程表（improveonline.jp など）を、ブックマーク・貼り付けでまとめてカレンダーに入れる（v874）' },
   { k: 'calrule', t: 'カレンダーの線（手帳のように）', d: '月のカレンダーの1日のマスに、予定の段に合わせた薄い線を引く（スマホ8本・PC6本。5週・6週の月でも段とそろう）。出ている人は「…」→ カレンダー設定でオン・オフ（v951）' },
+  { k: 'mcp', t: 'Claude との接続', d: 'Claude（AI）から自分の予定と ToDo を見る・足す・変える・空き時間を出す。出ている人は 設定 ›「Claude との接続」からつなげる（v956）。外すと最大1分でつながらなくなる' },
   { k: 'bxall', t: 'NAVIGATOR Beauty のユーザー台帳', d: '受付のユーザー・DAYの体感をユーザー台帳に取り込み、その後（会員登録・購入・定期）の記録を受付の集計に送る（v876）。オフの時はオーナーと受付の確認メンバーだけ' }
 ];
 var _featCfg = null, _featUnsub = null, _featEd = null;
@@ -5525,7 +5721,7 @@ function _evMarkIc(e) {
 
 // ── INIT ──
 function init() {
-  var DATA_VERSION = 'v951';
+  var DATA_VERSION = 'v956';
   populateUnionSelects(); // 登録フォームのユニオン選択肢を流し込む
   _unionCfgLoad(); // v838: オーナーが設定したユニオンとUPBD
   // localStorageを完全クリア（旧キャッシュ対策）
@@ -5673,13 +5869,14 @@ function updateFabVisibility() {
 
 // ── VIEW SWITCH ──
 function switchView(v) {
+  if (document.getElementById('setPg') && typeof isPCMode === 'function' && isPCMode()) setClose(); // v952: PCで設定を開いたまま、左メニューで別の画面へ
   if (v === 'members') v = 'current'; // v758: メンバー（一覧）の画面はなくした（MAPと同じ内容）
   if (v !== 'ol') { document.body.classList.remove('olh-on'); var _om9 = document.getElementById('olmPg'); if (_om9 && _om9.parentNode) _om9.parentNode.removeChild(_om9); _olmId = ''; } // v617
   if (v === 'goals' || v === 'month') v = 'plan'; // v469: GOAL/今月はPLANに統合
   try { document.body.setAttribute('data-v', v); } catch (eDv) {}
   if (v !== 'stats') document.body.classList.remove('dt-lf', 'dt-rgx', 'dt-rgc'); // v646
   try { if (typeof mxOrbitClose === 'function') mxOrbitClose(); } catch (eMo) {} // v659 // v632: 左下の「‹ メニュー」を出すかの判定用
-  if (v === 'current') setTimeout(function() { try { ckTrAuto(); } catch (eCk) {} try { ckNewTrAuto(); } catch (eNt) {} try { if (_umMode) umCkSync(false); } catch (eU) {} }, 1500); // v623: MAPを開いた時に受付の研修記録を取り込む（1日1回）・v864: ユーザー台帳を開いていれば受付のユーザーも
+  if (v === 'current') setTimeout(function() { try { ckTrAuto(); } catch (eCk) {} try { ckNewTrAuto(); } catch (eNt) {} try { if (_umMode) umCkNew(); } catch (eU) {} }, 1500); // v623: MAPを開いた時に受付の研修記録を取り込む（1日1回）・v864: ユーザー台帳を開いていれば受付のユーザーも
   if (v !== 'ideal') { try { _p2BackHide(); } catch (eB) {} } // v575
   var _prevView = currentView;
   currentView = v;
@@ -7706,6 +7903,11 @@ function gameRankPaint() {
 }
 // ── お知らせ（リリースノート）：新バージョンを出したらここに追記 ──
 var RELEASE_NOTES = [
+  { v:'v956', d:'2026-12-24', items:['（テスト中・先に見られる人だけ）設定に「Claude との接続」を足しました。Claude（AI）から自分の予定と ToDo を見る・足す・変える・空いている時間を出すことができます。つなぎ方の案内と、接続を切るボタンもここにあります', '（オーナー）アカウント管理の「ユニオンとUPBD」から、新しいユニオンを NAVIGATOR と受付の両方にまとめて足せるようにしました。ユニオンごとの準備の状態と、管理者もここで決められます'] },
+  { v:'v955', d:'2026-12-20', items:['ユーザー台帳：お客さんが NAVIGATOR Beauty に登録したら、MAPの「ユーザー」を開いた時（アプリに戻った時も）すぐ出るようにしました'] },
+  { v:'v954', d:'2026-12-17', items:['（テスト中）月のカレンダーの手帳の線：5週の月は下があいていたので、段を増やして6週の月と同じ間かくにしました（スマホ10段・PC7段。4週の月はスマホ12段・PC9段）。予定は今までと同じ時間の順に入ります'] },
+  { v:'v953', d:'2026-12-17', items:['（テスト中）月のカレンダーの手帳の線：一番下の線はマスの区切りと重なっていたので、引かないようにしました（段と段の間だけ）'] },
+  { v:'v952', d:'2026-12-17', items:['パソコンの左メニューに「設定」を足しました。通知・カレンダー・見た目・プロフィールなどを、スマホと同じ設定のページで変えられます（左下の自分の名前を押しても開きます）'] },
   { v:'v951', d:'2026-12-16', items:['（テスト中・先に見られる人だけ）月のカレンダーの1日のマスに、手帳のような薄い線を引けるようにしました。線は予定の段と同じ数（スマホ8本・PC6本）で、5週・6週の月でも段とそろいます。カレンダー設定の「手帳の線」でオン・オフできます'] },
   { v:'v950', d:'2026-12-16', items:['🛠 細かい修正をしました'] },
   { v:'v949', d:'2026-12-14', items:['年の目標・ロードマップ ③：下の「必要なフロント」を、自分で入れられるようにしました（組織の人数に関係なく、だれでも）。空にすると自動の数に戻ります','④ フロントのペース：今月から12か月、どの月も入れられるようにしました。点線までがフロントを出す締め切りで、「合計」は締め切りまでの数。その先の月は「その先 ○人」として別に出ます'] },
@@ -8544,6 +8746,7 @@ function _ibCss() {
 if ('serviceWorker' in navigator) { try { navigator.serviceWorker.addEventListener('message', function(ev) { if (ev && ev.data && ev.data.type === 'gmInbox') _ibRefresh(); }); } catch (eIb) {} }
 setTimeout(function() { try { _ibRefresh(); } catch (e) {} }, 2500);
 document.addEventListener('visibilitychange', function() { if (!document.hidden) setTimeout(function() { try { _ibRefresh(); } catch (e) {} }, 600); });
+document.addEventListener('visibilitychange', function() { if (!document.hidden && currentView === 'current' && typeof _umMode !== 'undefined' && _umMode) setTimeout(function() { try { umCkNew(); } catch (e) {} }, 800); }); // v955: アプリに戻った時も、新しく登録したお客さんを取り込む
 
 // ── デイリールーチン（朝AL→日中記録→夜締め） ──
 var AL_URL = 'https://hktymc18.github.io/hotlist/';
@@ -23403,21 +23606,22 @@ function reapTap(i) {
 }
 // ── 設定 ──
 var _stPg = '';
-function setOpen(pg) { if (!_uxLandOrPhone()) { openProfileModal(); return; } _stPg = pg || ''; _stRender(); }
-function setClose() { var p = document.getElementById('setPg'); if (p && p.parentNode) p.parentNode.removeChild(p); _stPg = ''; }
+function setOpen(pg) { _stPg = pg || ''; _stRender(); } // v952: PCも同じ設定のページ（左メニューの「設定」から。左メニューは見えたまま）
+function setClose() { var p = document.getElementById('setPg'); if (p && p.parentNode) p.parentNode.removeChild(p); _stPg = ''; var si = document.getElementById('pcsSet'); if (si) si.classList.remove('active'); }
 function _stLi(ic, t, sub, on, red) { return '<div onclick="' + on + '"><span class="ic">' + ic + '</span><span' + (red ? ' style="color:var(--red)"' : '') + '>' + t + (sub ? '<small>' + sub + '</small>' : '') + '</span><span class="ch">›</span></div>'; }
 function _stRender() {
   _uxCss(); _ux2Css(); _tdyCss(); _efCss(); _ppCss();
   var u = currentUser || {}, h = '', light = document.body.classList.contains('light');
   var _pst = _pushSt(), pushOn = _pst === 'on' || _pst === 'need'; // v860: 最初からオン
-  var crumb = { prof: 'プロフィール', look: '見た目', ntf: '通知' }[_stPg];
+  var crumb = { prof: 'プロフィール', look: '見た目', ntf: '通知', mcp: 'Claude との接続' }[_stPg];
   h += '<div class="ux-top"><span class="ux-crumb" onclick="' + (_stPg ? 'setOpen()' : 'setClose()') + '">' + (_stPg ? '設定 › <b>' + crumb + '</b>' : 'HOME › <b>設定</b>') + '</span><span class="ux-home" onclick="setClose()" title="閉じる">✕</span></div>';
   if (!_stPg) {
     h += '<h2 class="ux-h2">設定</h2>'
       + '<div class="st-gh">自分</div><div class="st-ls">' + _stLi(icn('user'), 'プロフィール', evEsc([u.name, u.union, u.area].filter(Boolean).join('・')), "setOpen('prof')")
       + _stLi('🎨', '見た目', (light ? 'ライト' : 'ダーク') + '・HOMEのタイル ' + (_homeImgOn() ? '画像あり' : '画像なし'), "setOpen('look')")
       + _stLi(icn('bell'), '通知', _pst === 'need' ? 'オン（この端末の許可がまだ）' : _pst === 'denied' ? 'ブロック中' : (pushOn ? 'オン' : 'オフ'), "setOpen('ntf')") + '</div>'
-      + '<div class="st-gh">予定・ToDo</div><div class="st-ls">' + _stLi(icn('calendar'), 'カレンダー', (currentUser && currentUser.union ? 'ユニオン予定・' : '') + '週の始まり・スクロール・予定の帯', 'openCalSettings()') + '</div>'
+      + '<div class="st-gh">予定・ToDo</div><div class="st-ls">' + _stLi(icn('calendar'), 'カレンダー', (currentUser && currentUser.union ? 'ユニオン予定・' : '') + '週の始まり・スクロール・予定の帯', 'openCalSettings()')
+      + (_mcpOn() ? _stLi('🤖', 'Claude との接続' + _featBadge('mcp'), 'AI に予定と ToDo を聞く・入れてもらう', "mcpOpen()") : '') + '</div>'
       + '<div class="st-gh">MAP・データ</div><div class="st-ls">' + (state.isEditor && !viewingOwnerUid ? _stLi('→', '翌月コピー', '今月のMAPを来月へ', 'copyToNextMonth()') : '')
       + _stLi('📄', '変更履歴', '追加・削除・タイトル変更', 'showHistoryModal()')
       + (typeof openShareModal === 'function' && !viewingOwnerUid ? _stLi(icn('link'), 'MAPの共有', '見せる・一緒に編集', 'openShareModal()') : '')
@@ -23451,11 +23655,67 @@ function _stRender() {
       + (den ? '<div class="ux-hint">ブラウザ側で通知がブロックされています。iPhoneの設定→通知（またはSafariの設定）から許可してください</div>'
         : '<div class="ppb sm" style="--n:2;margin-top:10px"><span class="' + (pushOn ? 'on' : '') + '" onclick="pushSetEnabled(true);setTimeout(_stRender,600)">オン</span><span class="' + (!pushOn ? 'on' : '') + '" onclick="pushSetEnabled(false);setTimeout(_stRender,600)">オフ</span></div>' + (_pst === 'need' ? _pushNeedHtml() : ''));
   }
+  else if (_stPg === 'mcp') h += _mcpHtml(); // v956
   if (_stPg !== 'prof') h += '<div class="ux-btm"><span class="ux-bk" onclick="' + (_stPg ? 'setOpen()' : 'setClose()') + '">‹ 戻る</span></div>';
   var pg = document.getElementById('setPg');
   if (!pg) { pg = document.createElement('div'); pg.id = 'setPg'; document.body.appendChild(pg); }
+  var pc = typeof isPCMode === 'function' && isPCMode(); // v952: PC は左メニューの右に、真ん中の列で
+  pg.classList.toggle('st-pc', pc);
+  if (pc) { var sbw = ((document.getElementById('pcSidebar') || {}).offsetWidth || 0) + 'px'; pg.style.left = sbw; pg.style.setProperty('--stL', sbw); _stPcCss(); h = '<div class="st-in">' + h + '</div>'; }
+  else { pg.style.left = ''; }
+  var si = document.getElementById('pcsSet'); if (si) si.classList.toggle('active', pc);
   pg.innerHTML = h; pg.scrollTop = 0;
   if (_stPg === 'prof') { var su = document.getElementById('stUnion'); if (su) { _unionSelSet(su, u.unionSelectedV2 ? (u.union || '') : ''); _profUnionLock(su); } var sa = document.getElementById('stArea'); if (sa) _areaSelectSet(sa, u.area || ''); }
+}
+// ════ v956: Claude との接続（functions/navmcp.js）。つなぐ URL・つながっているか・全部切る ════
+//  使える人は「新機能のテスト」の mcp（サーバーも同じ設定を見て止める）。オーナーはいつでも
+var MCP_URL = 'https://navmcp-2zalpo6qsq-an.a.run.app';
+var _mcpSt = { uid: '', st: '', n: 0, last: '' }; // st: '' | load | ok | err | cut
+function _mcpOn() { return !!(currentUser && currentUser.uid && (isOwnerUid(currentUser.uid) || featOn('mcp'))); }
+function _mcpApi(path) {
+  var u = auth && auth.currentUser; if (!u) return Promise.reject(new Error('login'));
+  return u.getIdToken().then(function(t) { return fetch(MCP_URL + path, { method: 'POST', headers: { Authorization: 'Bearer ' + t } }); })
+    .then(function(r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+}
+function mcpOpen() { if (!_mcpOn()) return; setOpen('mcp'); mcpLoad(); }
+function mcpLoad() {
+  var uid = currentUser && currentUser.uid;
+  _mcpSt = { uid: uid, st: 'load', n: 0, last: '' }; _mcpRe();
+  _mcpApi('/app/status').then(function(d) { if (currentUser && currentUser.uid === uid) { _mcpSt = { uid: uid, st: 'ok', n: +d.connected || 0, last: String(d.last || '') }; _mcpRe(); } })
+    .catch(function() { if (currentUser && currentUser.uid === uid) { _mcpSt = { uid: uid, st: 'err', n: 0, last: '' }; _mcpRe(); } });
+}
+function _mcpRe() { var b = document.getElementById('mcpStBox'); if (b) b.outerHTML = _mcpStHtml(); }
+function _mcpStHtml() {
+  var S = _mcpSt, me = currentUser && S.uid === currentUser.uid ? S.st : '', t;
+  if (me === 'ok') {
+    t = S.n ? '<b style="color:var(--green)">● つながっています</b>' : '<b>つながっていません</b>';
+    if (S.n && S.last) { var d = new Date(S.last); if (!isNaN(d)) t += '<br>最後に使われた時のめやす：' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2); }
+  } else t = me === 'err' ? '確かめられませんでした（通信を確認してください）' : me === 'cut' ? '切っています…' : '確かめています…';
+  return '<div id="mcpStBox"><div class="ux-hint">' + t + '</div>'
+    + (me === 'ok' && S.n ? '<button class="fol-add" style="margin-top:10px;color:var(--red)" onclick="mcpCut()">Claude との接続を切る</button>' : '')
+    + (me === 'err' ? '<button class="fol-add" style="margin-top:10px" onclick="mcpLoad()">もう一度確かめる</button>' : '') + '</div>';
+}
+function mcpCut() {
+  if (!confirm('Claude との接続を切りますか？\n\nClaude（Duet も）から予定と ToDo を見られなくなります。もう一度使う時は、Claude でつなぎ直してログインします。')) return;
+  var uid = currentUser && currentUser.uid; _mcpSt.st = 'cut'; _mcpRe();
+  _mcpApi('/app/disconnect').then(function() { if (currentUser && currentUser.uid === uid) { _mcpSt = { uid: uid, st: 'ok', n: 0, last: '' }; _mcpRe(); } toast('Claude との接続を切りました'); })
+    .catch(function() { if (currentUser && currentUser.uid === uid) { _mcpSt.st = 'err'; _mcpRe(); } toast('切れませんでした（通信を確認してください）'); });
+}
+function _mcpHtml() {
+  var ol = 'margin:10px 0 0;padding-left:22px;font-size:14px;font-weight:700;line-height:1.9;color:var(--text)';
+  return '<h2 class="ux-h2">Claude との接続' + _featBadge('mcp') + '</h2><div class="ux-sub">Claude（AI）に、あなたの予定と ToDo を聞いたり、入れてもらったりできます</div>'
+    + _mcpStHtml()
+    + '<div class="ppl">つなぎ方</div><ol style="' + ol + '"><li>下の URL をコピーする</li><li>ブラウザで claude.ai を開き、設定 › コネクタ ›「カスタムコネクタを追加」</li><li>URL を貼って追加し、「接続」を押す</li><li>NAVIGATOR のメールとパスワードでログインする</li></ol>'
+    + '<div style="margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--surface);border:1px solid var(--border2);font-size:13px;font-weight:700;word-break:break-all;user-select:all;-webkit-user-select:all">' + MCP_URL + '/mcp</div>'
+    + '<button class="fol-add" style="margin-top:10px" onclick="_fitCopyDirect(MCP_URL+\'/mcp\')">URL をコピー</button>'
+    + '<div class="ppl">頼み方の例</div><ul style="' + ol + '"><li>来週、2時間空いている所を教えて</li><li>金曜の19時に「見本さんとCT」を入れて</li><li>今日と明日の予定と ToDo をまとめて</li></ul>'
+    + '<div class="ux-hint">・できるのは、自分の予定と ToDo を見る・足す・変えるだけです（消すことはできません。ユニオン予定は出ません）<br>・予定と ToDo のタイトル・場所・メモ（書いてあるメンバーの名前も）が、あなたの Claude に渡ります<br>・Claude のアカウントが必要です</div>';
+}
+function _stPcCss() {
+  if (document.getElementById('stPcCss')) return;
+  var st = document.createElement('style'); st.id = 'stPcCss';
+  st.textContent = '#setPg.st-pc{padding:28px 32px 110px}#setPg.st-pc .st-in{max-width:680px;margin:0 auto}#setPg.st-pc .ux-btm{left:var(--stL,0)}#setPg.st-pc .ux-btm{justify-content:center}';
+  document.head.appendChild(st);
 }
 function stSaveProf() {
   var g = function(id) { return ((document.getElementById(id) || {}).value || '').trim(); };
@@ -24815,7 +25075,7 @@ UX_INFO.um_fu = { t: 'その後の記録', h: 'DAY で体感したユーザー�
 UX_INFO.um_adp = { t: 'ADP（定期購入）', h: '定期購入をしているかどうか。「あり」の時は次の発送日を入れておくと、一覧に出ます。', ok: 'OK' };
 function umSet(on) {
   _umMode = !!on; try { localStorage.setItem('gm_umMode', _umMode ? '1' : '0'); } catch (e) {}
-  if (_umMode) setTimeout(function() { try { umCkSync(false); } catch (eS) {} }, 300); // v864: 受付のユーザーを取り込む（30分に1回）
+  if (_umMode) setTimeout(function() { try { umCkNew(); } catch (eS) {} }, 300); // v864: 受付のユーザーを取り込む（全員は30分に1回）・v955: 新しく登録した人はすぐ
   if (!_umMode) _umRef = '';
   if (currentView !== 'current') { switchView('current'); return; }
   renderCurrentView();
@@ -25172,7 +25432,33 @@ function _umCkBuy(k, r) {
   var it = Array.isArray(r.items) ? r.items : [], t = it.length ? (it[0].n || '') + (it[0].q > 1 ? '×' + it[0].q : '') + (it.length > 1 ? ' ほか' + (it.length - 1) + '点' : '') : (r.ev || 'お買い上げ');
   return { t: String(t).slice(0, 40), d: r.d || '', ck: k, amt: r.amt || 0 };
 }
-function umCkSync(force) {
+// v955: 新しく登録したお客さんは、MAP（ユーザー）を開くたび・アプリに戻るたびに、すぐ取り込む。
+//   全員を読み直すのは30分に1回のまま。間は「前に見た後に登録された人」（checkinUsers の createdAt）だけを読む。
+//   新しい人がいなければ読み込みは1回。台帳にまだいない人がいた時だけ、全員の取り込み（umCkSync）を動かす
+var _umNewBusy = false;
+function umCkNew() {
+  if (!db || !currentUser || viewingOwnerUid || !state.isEditor || _umCkBusy || _umNewBusy || !_umMode) return;
+  var kAll = 'gm_umCk_' + currentUser.uid, kNew = 'gm_umCkNew_' + currentUser.uid, tAll = 0, since = 0;
+  try { tAll = +localStorage.getItem(kAll) || 0; since = Math.max(tAll, +localStorage.getItem(kNew) || 0); } catch (e0) {}
+  if (!tAll || Date.now() - tAll >= 30 * 60000) { umCkSync(false); return; } // 30分たった（または初めて）は全員を読む
+  _umNewBusy = true;
+  var t0 = Date.now();
+  _bxLoad().then(function() {
+    if (!_bxOn()) return null;
+    return _ckUnionsList(false).then(function(unions) {
+      var un = _ckPickUnion(unions, ''); if (!un) return null;
+      return db.collection('checkinUsers').where('union', '==', un).where('createdAt', '>', firebase.firestore.Timestamp.fromMillis(since - 10 * 60000)).get(); // 端末の時計のずれに10分の余裕
+    });
+  }).then(function(qs) {
+    _umNewBusy = false;
+    if (!qs) return;
+    try { localStorage.setItem(kNew, String(t0)); } catch (e1) {}
+    var have = {}; (state.members || []).forEach(function(m) { if (m.ckNo) have[m.ckNo] = 1; }); // 台帳で消した人も（足し直さない）
+    var nw = 0; qs.forEach(function(d) { if (!have[d.id] && (d.data() || {}).active !== false) nw++; });
+    if (nw) umCkSync(true, true);
+  }).catch(function() { _umNewBusy = false; });
+}
+function umCkSync(force, quiet) {
   if (!db || !currentUser || viewingOwnerUid || !state.isEditor || _umCkBusy) return;
   var key = 'gm_umCk_' + currentUser.uid;
   if (!force) { try { var t0 = +localStorage.getItem(key) || 0; if (Date.now() - t0 < 30 * 60000) return; } catch (e0) {} }
@@ -25248,10 +25534,10 @@ function umCkSync(force) {
       if (res.tr) toast('🎓 受付で研修生になった人を、MAPの研修生にしました（' + res.tr + '人）');
       else if (res.back) toast('受付でユーザーに戻した人を、ユーザー台帳に戻しました（' + res.back + '人）');
       else if (res.add || res.link) toast('🎫 受付からユーザーを取り込みました（新しく ' + res.add + '人' + (res.link ? '・つないだ ' + res.link + '人' : '') + '）');
-      else if (force) toast('🎫 受付と同じです' + (res.noRef ? '（紹介者がMAPで受付とつながっていない人 ' + res.noRef + '人）' : ''));
+      else if (force && !quiet) toast('🎫 受付と同じです' + (res.noRef ? '（紹介者がMAPで受付とつながっていない人 ' + res.noRef + '人）' : ''));
       return res;
     });
-  }).catch(function(e) { _umCkBusy = false; if (force) toast('受付のユーザーを読めませんでした: ' + (e && e.message || '')); });
+  }).catch(function(e) { _umCkBusy = false; if (force && !quiet) toast('受付のユーザーを読めませんでした: ' + (e && e.message || '')); });
 }
 function _umCss() {
   if (document.getElementById('umCss')) return;
@@ -37590,6 +37876,8 @@ function renderCalendar() {
   var t = evTodayYmd();
   var byDate = _calByDate();
   var _slotN = (typeof isPCMode === 'function' && isPCMode()) ? 6 : 8; // v391: PCは6段にして帯の縦にゆとり
+  var _slotB = _slotN; // v954: 手帳の線の時は、5週・4週の月も段の高さを6週の月にそろえる（5週＝スマホ10段・PC7段、4週＝12段・9段）。下があかない
+  if (_hMode && _calRuleOn() && _calRangeWeeks < 6) _slotN = Math.max(_slotB, Math.round(_slotB * 6 / _calRangeWeeks));
   var html = '';
   var cur = new Date(rs.getTime());
   for (var w = 0; w < _calRangeWeeks; w++) {
@@ -37659,7 +37947,7 @@ function renderCalendar() {
           want = topFill;
         } else {
           var hh2 = parseInt(String(w2.ev.time).split(':')[0], 10) || 0;
-          if (_slotN === 6) {
+          if (_slotB === 6) { // v954: 段割りは元の段の数（PC6・スマホ8）で決めて、増やした月は下で広げる
             // v397: PCの段割り＝〜13時台 / 14〜17 / 18〜19 / 20〜21 / 22〜23 / 24時以降（夜間を細かく）
             want = hh2 <= 13 ? 0 : (hh2 <= 17 ? 1 : (hh2 <= 19 ? 2 : (hh2 <= 21 ? 3 : (hh2 <= 23 ? 4 : 5))));
           } else {
@@ -37667,6 +37955,7 @@ function renderCalendar() {
             want = hh2 <= 11 ? 0 : (hh2 <= 14 ? 1 : (hh2 <= 17 ? 2 : (hh2 <= 19 ? 3 : (hh2 <= 21 ? 4 : (hh2 <= 23 ? 5 : (hh2 <= 25 ? 6 : 7))))));
             if (want > _slotN - 1) want = _slotN - 1;
           }
+          if (_slotN !== _slotB) want = Math.min(_slotN - 1, Math.round(want * (_slotN - 1) / (_slotB - 1))); // v954: 段を増やした月は、同じ時間の順のまま広げる
         }
         var placed = -1;
         if (!w2.span && w2.ev.time) {
@@ -43120,7 +43409,7 @@ function _px3Side() {
   if (!document.getElementById('pcsTeams')) { var tm = document.createElement('div'); tm.id = 'pcsTeams'; sb.insertBefore(tm, sp); }
   if (!document.getElementById('pcsMe')) {
     var me = document.createElement('div'); me.id = 'pcsMe'; me.title = 'プロフィール・設定';
-    me.onclick = function() { if (typeof openProfileModal === 'function') openProfileModal(); };
+    me.onclick = function() { setOpen(); }; // v952: 設定のページ（プロフィールもその中）
     sb.appendChild(me);
   }
   var u = (typeof currentUser !== 'undefined' && currentUser) || {}, nm = u.name || u.displayName || '';

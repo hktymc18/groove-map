@@ -4,7 +4,7 @@
 //   準備・実行は ckpf109_rules.js と同じ
 const fs = require('fs'), path = require('path');
 const { initializeTestEnvironment } = require('@firebase/rules-unit-testing');
-const { doc, setDoc, getDoc, getDocs, updateDoc, collection, query, where, writeBatch, serverTimestamp } = require('firebase/firestore');
+const { doc, setDoc, getDoc, getDocs, updateDoc, collection, query, where, deleteDoc, writeBatch, serverTimestamp } = require('firebase/firestore');
 let fails = 0;
 const c = (n, ok) => { console.log((ok ? 'PASS' : 'FAIL') + ': ' + n); if (!ok) fails++; };
 const ok = p => p.then(() => true, () => false);
@@ -33,6 +33,8 @@ const _e = console.error; console.error = (...a) => { if (!/PERMISSION_DENIED|ev
   const start = async (dbx, id, th, m) => { const b = writeBatch(dbx); b.set(doc(dbx, 'ckDm/' + id), th); b.set(doc(dbx, 'ckDm/' + id + '/m/m1'), m); return b.commit(); };
 
   c('ひもづいた端末のお客さんは、相談を始められる', await ok(start(A1, 't1', TH('st1'), MSG('u', 'dev1'))));
+  c('（v202）自由に足した分野（15文字まで）でも始められる', await ok(start(A1, 't1b', TH('st1', { topic: '毛穴ケア' }), MSG('u', 'dev1'))));
+  c('（v202）分野は15文字まで', !(await ok(start(A1, 't1c', TH('st1', { topic: 'あ'.repeat(16) }), MSG('u', 'dev1')))));
   c('別の端末は、その会員証で相談を始められない', !(await ok(start(A2, 't2', TH('st1'), MSG('u', 'dev2')))));
   c('受付を休んでいるスタッフには相談できない', !(await ok(start(A1, 't3', TH('st3'), MSG('u', 'dev1')))));
   c('相談スタッフでない人には相談できない', !(await ok(start(A1, 't4', TH('mem1'), MSG('u', 'dev1')))));
@@ -61,6 +63,12 @@ const _e = console.error; console.error = (...a) => { if (!/PERMISSION_DENIED|ev
   const stop = async () => { const b = writeBatch(A1); b.update(doc(A1, 'ckDm/t1'), { stop: true, upAt: now + 5 }); b.set(doc(A1, 'ckDmStop/' + TK + '_st2'), { at: serverTimestamp() }); return b.commit(); };
   c('お客さんは「このスタッフを止める」ができる', await ok(stop()));
   c('止められたスタッフは、もう書けない', !(await ok(setDoc(doc(S2, 'ckDm/t1/m/m5'), MSG('s', 'st2')))));
+  // 受付v208: 再開
+  c('スタッフは止めた印を消せない', !(await ok(deleteDoc(doc(S2, 'ckDmStop/' + TK + '_st2')))));
+  const resume = async () => { const b = writeBatch(A1); b.update(doc(A1, 'ckDm/t1'), { stop: false, upAt: now + 6 }); b.delete(doc(A1, 'ckDmStop/' + TK + '_st2')); return b.commit(); };
+  c('お客さんは止めたスタッフとの相談を再開できる', await ok(resume()));
+  c('再開したら、スタッフはまた書ける', await ok(setDoc(doc(S2, 'ckDm/t1/m/m5b'), MSG('s', 'st2'))));
+  c('お客さんはもう一度止められる', await ok(stop()));
   // スタッフから先に送る
   const d = new Date(), cap = (u) => TK + '_' + u + '_' + d.getUTCFullYear() + '_' + (d.getUTCMonth() + 1);
   const first = async (dbx, uid, id) => { const b = writeBatch(dbx); b.set(doc(dbx, 'ckDm/' + id), TH(uid, { byStaff: true, last: { by: 's', t: 'その後どう？', at: now }, uRead: 0, sRead: now })); b.set(doc(dbx, 'ckDm/' + id + '/m/m1'), MSG('s', uid, 'その後どうですか？')); b.set(doc(dbx, 'ckDmCap/' + cap(uid)), { by: uid, at: serverTimestamp() }); return b.commit(); };

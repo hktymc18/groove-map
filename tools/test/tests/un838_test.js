@@ -29,18 +29,17 @@ T.run(async () => {
   w.unAdmOpen(); await sleep(5);
   c('一覧が開く（⠿・名前・UPBD・✕）', $$('#unAdmL .tdo-row').length === 2 && $$('#unAdmL .tdo-handle').length === 2);
   $$('#unAdmL .un-u')[1].value = '見本 花子';
-  w.unAdmAdd(); await sleep(40);
-  const r = $$('#unAdmL .tdo-row'); r[2].querySelector('.un-n').value = '新ユニオン'; r[2].querySelector('.un-u').value = '試験 次郎';
-  // ⠿ で新しいユニオンを先頭へ
-  r[2].querySelector('.tdo-handle').dispatchEvent(new w.MouseEvent('mousedown', { bubbles: true }));
-  r[2].parentNode.insertBefore(r[2], r[0]);
+  // ⠿ で2番目を先頭へ
+  const r = $$('#unAdmL .tdo-row');
+  r[1].querySelector('.tdo-handle').dispatchEvent(new w.MouseEvent('mousedown', { bubbles: true }));
+  r[1].parentNode.insertBefore(r[1], r[0]);
   w.document.dispatchEvent(new w.MouseEvent('mouseup', { bubbles: true })); await sleep(5);
   sets = []; w.confirm = () => true; w.unAdmSave(); await sleep(20);
   const sv = sets.find(s => s[0] === 'appConfig/unions');
-  c('保存：並べ替え・追加・UPBDの直しが入る', sv && sv[1].list.map(x => x.name).join() === '新ユニオン,架空ユニオン,見本ユニオン' && sv[1].list[2].upbd === '見本 花子' && sv[1].list[0].upbd === '試験 次郎');
-  c('保存したらすぐ選択肢も新しく', $('#signupUnion').options[1].value === '新ユニオン');
+  c('保存：並べ替え・UPBDの直しが入る', sv && sv[1].list.map(x => x.name).join() === '見本ユニオン,架空ユニオン' && sv[1].list[0].upbd === '見本 花子');
+  c('保存したらすぐ選択肢も新しく', $('#signupUnion').options[1].value === '見本ユニオン');
   // 同じ名前は2つにできない
-  w.unAdmOpen(); w.unAdmAdd(); await sleep(40); $$('#unAdmL .un-n').pop().value = '新ユニオン'; sets = []; let tm = ''; const ot = w.toast; w.toast = m => { tm = m; };
+  w.unAdmOpen(); await sleep(10); $$('#unAdmL .un-n').pop().value = '見本ユニオン'; sets = []; let tm = ''; const ot = w.toast; w.toast = m => { tm = m; };
   w.unAdmSave(); await sleep(10);
   c('同じユニオン名が2つの時は保存しない', !sets.length && /2つあります/.test(tm));
   w.toast = ot; w._accDlgClose();

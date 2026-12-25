@@ -72,6 +72,16 @@ const base = (x) => Object.assign({ ['cards/' + TA]: card(), ['cardClaims/' + UA
     c('返事を送る（最後のひとことも更新）', (await o.ev(`window.__FBDATA['${tid}'].last.t`)) === 'やってみます！');
     await o.ev(`document.getElementById('csStop').click()`); await o.wt(400);
     c('このスタッフを止める（止めた印も）', (await o.ev(`window.__FBDATA['${tid}'].stop`)) === true && !!(await o.ev(`!!window.__FBDATA['ckDmStop/${TA}_st1']`)));
+    // 💜 v208: 止めたスタッフとの相談を再開できる
+    if (await o.ev(`!!document.querySelector('.modalback')`)) { await o.ev(`document.getElementById('csCl').click()`); await o.wt(300); }
+    await o.ev(`document.querySelector('#csArea [data-th]').click()`); await o.wt(400);
+    c('止めた相談には「再開する」が出る', await o.ev(`!!document.getElementById('csResume')`));
+    await o.ev(`document.getElementById('csResume').click()`); await o.wt(500);
+    c('「再開する」で止めた印が消えて、また書ける', (await o.ev(`window.__FBDATA['${tid}'].stop`)) === false && !(await o.ev(`!!window.__FBDATA['ckDmStop/${TA}_st1']`)) && await o.ev(`!!document.getElementById('csRe')`));
+    // 💜 v208: 窓を開いている間は、後ろのページを止める（iPhone で縦に揺れないように）
+    c('窓を開いている間は後ろを止める', await o.ev(`document.documentElement.classList.contains('mlock')`));
+    await o.ev(`document.getElementById('csCl').click()`); await o.wt(300);
+    c('窓を閉じると元に戻る', !(await o.ev(`document.documentElement.classList.contains('mlock')`)));
     c('エラーなし（返事）', !o.errs.length, o.errs.join(' / '));
     await o.ctx.close();
   }

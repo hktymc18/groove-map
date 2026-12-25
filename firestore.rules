@@ -639,6 +639,19 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/checkinConfig/beauty)
         && get(/databases/$(database)/documents/checkinConfig/beauty).data.get('testers', []).hasAny([request.auth.uid]);
     }
+    // 💜 NAVIGATOR v956: ユニオンの「Beauty を使う」（checkinConfig/beauty.un.{ユニオン}.on）がオンなら、
+    //   そのユニオンの人も、ユーザー台帳の取り込みのためにユーザーの名簿を読める（確認メンバーでなくても）
+    function ckBeautyUnOn(un) {
+      return signedIn() && notDisabled(request.auth.uid) && un is string && un != ''
+        && exists(/databases/$(database)/documents/checkinConfig/beauty)
+        && get(/databases/$(database)/documents/checkinConfig/beauty).data.get('un', {}).get(un, {}).get('on', false) == true;
+    }
+    // 💜 NAVIGATOR v957: NAVIGATOR の「機能のテスト」で「NAVIGATOR Beauty のユーザー台帳」（appConfig/features.flags.bxall）が
+    //   全員に公開、または先に見られる人に入っている（アプリが「受付から更新」を出す条件と同じ）
+    function ckBxFeat() {
+      let f = get(/databases/$(database)/documents/appConfig/features).data.get('flags', {}).get('bxall', {});
+      return f.get('on', false) == true || f.get('testers', []).hasAny([request.auth.uid]);
+    }
     function ckMyUnion() {
       return profileExists(request.auth.uid)
         ? profile(request.auth.uid).get('union','') : '';
@@ -818,6 +831,13 @@ service cloud.firestore {
     //   ・受付の人（どこかのユニオンの有効なメンバー＝合同イベントの受付も）は、ゲスト受付からの新規登録と、
     //     来場の回数（1ずつ）・最後の来場・最新の PRYSMiO の数値（受付v118）の更新だけ
     match /checkinUsers/{uid} {
+      // 💜 NAVIGATOR v958: 自分のユニオン（プロフィールのユニオン）のユーザーを、ユーザー台帳の取り込みのために読める（読むだけ）人＝
+      //   確認メンバー・「Beauty を使う」がオンのユニオンの人・「NAVIGATOR Beauty のユーザー台帳」を使える人（機能のテスト）。
+      //   ルールは1回の判定で使える式の数に上限（1000）があり、本番の大きさのデータだと下の重い判定（DAY HOST・管理者）で
+      //   上限を超えて、確認メンバーでも読めなかった。軽い判定にして、いちばん先に置く
+      allow get, list: if signedIn() && ckMyUnion() == resource.data.get('union', '') && notDisabled(request.auth.uid)
+                    && (ckBeautyTester() || ckBeautyUnOn(resource.data.get('union', ''))
+                        || (exists(/databases/$(database)/documents/appConfig/features) && ckBxFeat()));
       // 💜 受付v145: DAY HOST（とオーナー・ユニオン管理者）は、そのユニオンのユーザーを読める（DAYの体感の参加者を名簿から選ぶ）
       allow get, list: if ckLoungeStaff(resource.data.get('union', ''));
       allow get, list: if isCkAdmin(resource.data.get('union', ''));
@@ -985,19 +1005,39 @@ service cloud.firestore {
 
     // 🖤 v26: 会員証デザインの解禁スイッチ（checkinConfig/launch）。
     //   会員証は未ログインで開くので誰でも読める（中身は解禁のON/OFFと予約日時だけ）。書けるのはオーナーだけ
+    // 💜 受付v201: ユニオンごとの Beauty の設定（checkinConfig/beauty.un.{ユニオン}）の形
+    function ckBunOk(u) {
+      return u is map
+        && u.keys().hasOnly(['on', 'inv', 'cs', 'instant', 'nos', 'csNos'])
+        && u.get('on', false) is bool && u.get('instant', false) is bool
+        && u.get('inv', 'test') in ['all', 'test'] && u.get('cs', 'test') in ['all', 'test']
+        && u.get('nos', []) is list && u.get('nos', []).size() <= 300
+        && u.get('csNos', []) is list && u.get('csNos', []).size() <= 100;
+    }
     match /checkinConfig/{id} {
       allow get: if true;
       allow list: if false;
       // 💜 受付v119: 準備中のユーザー機能を見られる確認メンバー（オーナーだけが指定）
       allow create, update: if isOwnerUid() && id == 'beauty'
         // 受付v199: un＝ユニオンごとの Beauty の設定（{ ユニオン: { on, inv, cs, instant } }）
-        && request.resource.data.keys().hasOnly(['testers', 'cardNos', 'csOpen', 'csNos', 'instant', 'un', 'by', 'at'])
+        && request.resource.data.keys().hasOnly(['testers', 'cardNos', 'csOpen', 'csNos', 'instant', 'un', 'eu', 'by', 'at'])
         && request.resource.data.get('un', {}) is map && request.resource.data.get('un', {}).size() <= 100
         && request.resource.data.get('testers', []) is list && request.resource.data.get('testers', []).size() <= 100
         && request.resource.data.get('csOpen', false) is bool
         && request.resource.data.get('instant', false) is bool
         && request.resource.data.get('csNos', []) is list && request.resource.data.get('csNos', []).size() <= 100
         && request.resource.data.get('cardNos', []) is list && request.resource.data.get('cardNos', []).size() <= 300
+        && request.resource.data.by == request.auth.uid
+        && request.resource.data.at == request.time;
+      // 💜 受付v201: ユニオン管理者・リーダーは、自分のユニオンの分（un.{eu}）だけ変えられる。
+      //   on・inv・cs・instant と、そのユニオンで試す人（nos＝INVITATION の会員番号・csNos＝相談を試す会員番号）
+      allow update: if id == 'beauty'
+        && request.resource.data.get('eu', '') is string && request.resource.data.get('eu', '').size() > 0
+        && (isCkCoreAdmin(request.resource.data.eu) || isCkLeader(request.resource.data.eu))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['un', 'eu', 'by', 'at'])
+        && request.resource.data.un is map
+        && request.resource.data.un.diff(resource.data.get('un', {})).affectedKeys().hasOnly([request.resource.data.eu])
+        && ckBunOk(request.resource.data.un[request.resource.data.eu])
         && request.resource.data.by == request.auth.uid
         && request.resource.data.at == request.time;
       allow create, update: if isOwnerUid() && id == 'launch'
@@ -1279,7 +1319,8 @@ service cloud.firestore {
         && d.tk is string && d.tk.size() == 32 && exists(/databases/$(database)/documents/cards/$(d.tk))
         && get(/databases/$(database)/documents/cards/$(d.tk)).data.get('union', '_') == d.un
         && d.sUid is string && ckDmStaffOk(d.un, d.sUid)
-        && d.topic in ['skin', 'inner', 'body', 'bust', 'other'] && d.st == 'open'
+        // 💜 受付v202: 分野はスタッフが自由に足した言葉も（15文字まで）
+        && d.topic is string && d.topic.size() > 0 && d.topic.size() <= 15 && d.st == 'open'
         && d.cname is string && d.cname.size() <= 40 && d.sName is string && d.sName.size() <= 40
         && d.last is map && d.last.keys().hasOnly(['by', 't', 'at']) && d.last.t is string && d.last.t.size() <= 40
         && d.uRead is int && d.sRead is int && d.upAt is int && d.at == request.time;
@@ -1352,7 +1393,9 @@ service cloud.firestore {
     match /ckDmStop/{id} {
       allow get: if signedIn() && id.matches('.*_' + request.auth.uid + '$');
       allow create: if ckDmBound(id.split('_')[0]) && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at == request.time;
-      allow update, delete: if false;
+      allow update: if false;
+      // 受付v208: お客さんが止めたスタッフとの相談を再開する時は、印を消せる
+      allow delete: if ckDmBound(id.split('_')[0]);
     }
     // スタッフから先に送った印：ckDmCap/{会員証}_{スタッフ}_{年}_{月}（1人のお客さんに、1人のスタッフから月1回まで）
     match /ckDmCap/{id} {
@@ -1364,7 +1407,7 @@ service cloud.firestore {
     function ckCsOk(d) {
       return d.keys().hasOnly(['name', 'tags', 'bio', 'off', 'ord', 'by', 'at'])
         && d.get('name', '') is string && d.get('name', '').size() > 0 && d.get('name', '').size() <= 40
-        && d.get('tags', []) is list && d.get('tags', []).size() <= 4 && d.get('tags', []).hasOnly(['skin', 'inner', 'body', 'bust'])
+        && d.get('tags', []) is list && d.get('tags', []).size() <= 8   // 💜 受付v202: 決まった4つ＋自由に足した分野（1つ15文字まで・画面で）
         && d.get('bio', '') is string && d.get('bio', '').size() <= 60
         && d.get('off', false) is bool && d.get('ord', 0) is int
         && d.get('by', '') == request.auth.uid;

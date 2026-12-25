@@ -22,7 +22,8 @@
   function snap(path) { var d = store[path]; return { exists: d !== undefined, id: path.split('/').pop(), data: function () { return cp(d); }, get: function (k) { return d ? d[k] : undefined; }, ref: docRef(path) }; }
   function docRef(path) {
     return { path: path, id: path.split('/').pop(),
-      get: function () { return Promise.resolve(snap(path)); },
+      // テスト用: window.__FBGETFAIL（{ 正規表現: 回数 } ではなく { re, n }）に合う読み込みを、n 回だけ失敗させる（通信がまだつながっていない時の再現）
+      get: function () { var f = window.__FBGETFAIL; if (f && f.n > 0 && f.re.test(path)) { f.n--; return Promise.reject(new Error('offline')); } return Promise.resolve(snap(path)); },
       set: function (d, o) {
         // テスト用: window.__FBLOG に書いた順を残す・window.__FBHOLD（正規表現）に合う書き込みは終わらない（通信が止まった時の再現）
         var hold = window.__FBHOLD && window.__FBHOLD.test(path), log = window.__FBLOG;
@@ -55,7 +56,8 @@
     signOut: function () { return Promise.resolve(); }, signInWithEmailAndPassword: function () { return Promise.resolve({ user: user }); },
     signInWithPopup: function () { return Promise.resolve({ user: user }); }, setPersistence: function () { return Promise.resolve(); },
     // v180: 匿名ログイン（お客さんの端末のひもづけ）。window.__FBANON で端末ごとの uid を変えられる。スタッフのログインは変えない
-    signInAnonymously: function () { return Promise.resolve({ user: { uid: window.__FBANON || 'anon-test', isAnonymous: true } }); } };
+    // テスト用: window.__FBANONHOLD（回数）だけ、匿名ログインが終わらない（iPhone で止まった時の再現）
+    signInAnonymously: function () { if (window.__FBANONHOLD > 0) { window.__FBANONHOLD--; return new Promise(function () {}); } return Promise.resolve({ user: { uid: window.__FBANON || 'anon-test', isAnonymous: true } }); } };
   var FV = { delete: function () { return undefined; }, serverTimestamp: function () { return new Date().toISOString(); }, arrayUnion: function () { return { __op: 'union', v: [].slice.call(arguments) }; }, arrayRemove: function () { return { __op: 'remove', v: [].slice.call(arguments) }; }, increment: function (n) { return n; } };
   window.firebase = { apps: [], initializeApp: function () { return {}; }, app: function () { return {}; },
     firestore: Object.assign(function () { return db; }, { FieldValue: FV, CACHE_SIZE_UNLIMITED: -1, Timestamp: { now: function () { return { toDate: function () { return new Date(); } }; }, fromDate: function (d) { return { toDate: function () { return d; } }; } } }),

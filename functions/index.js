@@ -286,12 +286,12 @@ exports.fbTriageWrite = onRequest(triageOpts, async (req, res) => {
   try { triageSend(res, await triage.write(admin.firestore(), req, TRIAGE_KEY.value(), Date.now())); } catch (e) { console.log('triage write error ' + e); res.status(500).json({ error: 'internal' }); }
 });
 
-// ── 2026-12: NAVIGATOR カレンダーの接続（リモート MCP・OAuth）。使える人は navmcp.js の ALLOWED だけ（馬越さん）──
+// ── 2026-12: NAVIGATOR カレンダーの接続（リモート MCP・OAuth）。使える人はオーナーと、新機能のテスト「Claude との接続」の人 ──
 //   Claude のカスタム接続に「この関数の URL（…a.run.app）/mcp」を入れる。手順は docs/navmcp.md
 const navmcp = require('./navmcp');
 exports.navMcp = onRequest({ region: 'asia-northeast1', memory: '256MiB', invoker: 'public', maxInstances: 2, timeoutSeconds: 30 }, async (req, res) => {
   try {
-    const r = await navmcp.handle(admin.firestore(), req, { now: Date.now() });
+    const r = await navmcp.handle(admin.firestore(), req, { now: Date.now(), verify: (t) => admin.auth().verifyIdToken(t) });
     res.status(r.status); Object.keys(r.headers || {}).forEach((k) => res.set(k, r.headers[k]));
     if (r.body === '' || r.body == null) res.end(); else if (typeof r.body === 'string') res.send(r.body); else res.json(r.body);
   } catch (e) { console.log('navMcp error ' + e); res.status(500).json({ error: 'internal' }); }

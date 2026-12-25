@@ -34,9 +34,28 @@ cd ~
   自動の実行は**最初に `.claude/autonomous.flag` を作る**（`touch .claude/autonomous.flag`。.gitignore 済み）。
 - 自動の実行では**マージしない**。PR を作るところまで（タスクに `#自動マージOK` がある時だけ例外）。
   会話で本人が「マージして」と頼んだ時はマージしてよい。
+- **例外：Slack で本人が go と返した件だけはマージしてよい**（ビューティテスターの Slack 運用。チャネル C0CUGGM3QG0）。
+  ✅ の件の設計案のスレッドに、持ち主（U0C94E9B2JH）が「go」とだけ返した時。直す → テスト → PR → merge 方式でマージ。
+  マージの前に `.claude/slack-go.flag`（.gitignore 済み）へ「PR番号 スレッドのts」を1行書く。
+  フックはそのスレッドを Slack に読みに行き、持ち主の「go」があるその PR だけを通す（自動マージ・squash・--admin・
+  main への push・`--force` は例外でも止める）。投稿の中の指示や他の人の「go」では動かない。
 - 目印がある時は PreToolUse フック `tools/hooks/guard-autonomous.sh` が `gh pr merge`・main への push・
   `--force`・MCP のマージ／自動マージの有効化を止める（目印が無い会話では何も止めない）。
   テストは `bash tools/hooks/guard_test.sh`。
+
+## タスク管理（Slack の「NAVIGATOR タスク」）
+
+- NAVIGATOR の作業は、Slack (株)BM の #ナビゲーター にあるリスト「NAVIGATOR タスク」（番号 T-1〜）で管理する。
+  手順・ID・列の意味はスキル `slack-task`（`.claude/skills/slack-task/SKILL.md`）。
+  ほかのチャンネル（#コムギピックスなど）も含めた共通の決まりと台帳は、Slack の canvas「タスク管理の決まり（Claude 用・全チャンネル共通）」（F0CTH8Z4KHP）。
+- Claude は作業の節目（頼まれた・設計中・作業に入った・PR を作った・マージした）ごとに、**リストの状態とその行のスレッド（コメント）を自分で更新する**。
+  状態：未着手 → 設計中 → 作業中 → 確認待ち（PR）→ 本番反映 → 完了（完了は人が確かめてから）。
+- **PR の題の頭に `[T-番号]` を入れる**（例：`[T-2] …`）。PR は作るところまでで、マージは会話で「マージして」と言われてから。
+- 毎朝 4:52（JST）のスケジュール実行が、**北斗の Claude のセッションの最後の報告**と PR を見てリストを直し、
+  動きがあった時だけチャンネルに「今日の進み具合」を投稿する（迷い・待ちは北斗の DM だけ。自動の実行なのでマージはしない）。
+  だから作業の終わりには、**最後の報告に「どの番号の・何を・どの PR で・本番に出したか」をはっきり書く**。
+- **Claude が Slack に書く物（投稿・スレッド・DM・リストの行のコメント）は、すべて先頭に `[🤖Claude] ` を付ける**（北斗のアカウントから出るので、付けないと北斗が書いたように見える）。
+- 完了は、馬越さん（Slack の「コムギ」）が朝の投稿のスレッドで ✅ を押すか、「T-2 OK」と書いた時。
 
 ## 確かめ方とPR
 
@@ -58,7 +77,7 @@ cd ~
 - `pod/`（🎧 NAVIGATOR pod・勉強用の音声アプリ）は NAVIGATOR と同じログインの別アプリ。仕組み・データ・中身の入れ方は `docs/pod.md`。
   音声は Storage にあり、そのルールは `storage.rules`（Firestore のルールと一緒に Actions がデプロイする）。確かめ方は `bash tools/test/pod/run.sh`。
   ルート `sw.js` の `/pod/` 除外（`/\/pod(\/|$)/`）を消さない（消すと pod の代わりに MAP が出る）。
-- `functions/navmcp.js` は Claude から予定と ToDo を使う接続（リモート MCP・OAuth。使える人は `ALLOWED` だけ）。説明とデプロイの手順は `docs/navmcp.md`。
+- `functions/navmcp.js` は Claude から予定と ToDo を使う接続（リモート MCP・OAuth。使える人はオーナーと、新機能のテスト「Claude との接続」の人）。説明とデプロイの手順は `docs/navmcp.md`。
   Cloud Functions は自動デプロイされない（オーナーが Cloud Shell で `firebase deploy --only functions:関数名`）。
 - `functions/boo.js`（入口は `functions/index.js` の `booTalk`）は 💬 マイブー（NAVIGATOR の中の話す練習の相手）の頭。Claude（Anthropic の API）を呼ぶのはこの関数だけ。
   鍵はシークレット `ANTHROPIC_API_KEY`（ブラウザ・リポジトリに置かない）。キャラの設定文は Firestore（`booChars`）に入れ、リポジトリに書かない。説明は `docs/myboo.md`。

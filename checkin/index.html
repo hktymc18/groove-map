@@ -503,8 +503,10 @@ body:has(#pStats.on) main{max-width:min(1600px,100%);}
 .sectionhead .note{color:var(--sub);font-size:12.5px;}
 
 /* modal */
+html.mlock body{position:fixed;left:0;right:0;width:100%;overflow:hidden;}   /* v208: 窓を開いている間は後ろを止める */
 .modalback{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px;}
 .modal{background:var(--card);border-radius:14px;padding:22px;max-width:420px;width:100%;max-height:88vh;overflow:auto;}
+.modalback .modal{max-height:min(88vh, 100%);}   /* v208: キーボードが出ている時は、見えている高さに収める */
 .modal.wide{max-width:640px;}
 .modal h2{margin:0 0 14px;font-size:17px;}
 .modal label{display:block;font-size:12.5px;font-weight:700;color:var(--sub);margin:10px 0 4px;}
@@ -1297,6 +1299,10 @@ body:has(#pStats.on) main{max-width:min(1600px,100%);}
 .jv-poster #bdQr{display:flex;justify-content:center;}
 .nwwrap{margin-top:22px;text-align:left;}
 /* 💜 v135: ユーザーのカードをアプリの形に（下のタブ：ホーム・プラン・受付QR・なかま・マイページ） */
+html.ei-on .emo > svg.ei{color:#6a3fd1;}   /* v211: Beauty の線のアイコンは紫 */
+@media (prefers-color-scheme: dark){ html.ei-on .emo > svg.ei{color:#b39cf5;} }
+html[data-theme="dark"].ei-on .emo > svg.ei{color:#b39cf5;} html[data-theme="light"].ei-on .emo > svg.ei{color:#6a3fd1;}
+html.ei-on .primary .emo > svg.ei, html.ei-on button.on .emo > svg.ei, html.ei-on .on > .emo > svg.ei{color:inherit;}
 body.uapp{--ua-vio:#6a3fd1;--ua-vio-soft:#efe9fb;--ua-or:#e07b25;}
 @media (prefers-color-scheme: dark){ body.uapp{--ua-vio:#b39cf5;--ua-vio-soft:#2c2540;--ua-or:#f0a35c;} }
 body.uapp #vCard .cardwrap{max-width:520px;margin:0 auto;padding:calc(env(safe-area-inset-top, 0px) + 10px) max(16px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 108px) max(16px, env(safe-area-inset-left, 0px));text-align:left;}
@@ -1437,6 +1443,7 @@ body.uapp #toast{bottom:calc(96px + env(safe-area-inset-bottom, 0px));}
 .ob-lvl button small{font-size:11px;font-weight:400;color:var(--sub);}
 .ob-lvl button.on{background:var(--ink);color:var(--card);border-color:var(--ink);}
 .ob-lvl button.on small{color:inherit;opacity:.8;}
+.td-badge{font-size:12px;color:var(--sub);margin:6px 2px 0;}
 .ob-q{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-top:6px;opacity:.6;}
 .ob-q.on{opacity:1;}
 .ob-q .mpqs{margin:0;}
@@ -1512,6 +1519,8 @@ body.uapp #toast{bottom:calc(96px + env(safe-area-inset-bottom, 0px));}
 /* 💜 v199: ユニオンごとの Beauty（ユニオンごとに4つのチェック・スマホでも横にはみ出さない） */
 .bun-l{display:flex;flex-direction:column;gap:10px;margin:10px 0;}
 .bun-u{border:1px solid var(--line);border-radius:12px;padding:10px 12px;}
+.bun1-c{display:flex;align-items:flex-start;gap:8px;margin:8px 0;font-weight:400;color:var(--ink);cursor:pointer;}.bun1-c input{margin-top:4px;}.bun1-c small{color:var(--sub);}
+.bun1-l{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:4px 8px;margin-top:6px;}.bun1-l label{display:flex;align-items:center;gap:6px;font-weight:400;color:var(--ink);margin:4px 0;font-size:14px;}
 .bun-n{display:block;font-size:15px;margin-bottom:6px;}
 .bun-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:6px 12px;}
 .bun-g label{display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:400;color:var(--ink);margin:0;cursor:pointer;min-height:32px;}
@@ -2661,6 +2670,7 @@ var CK_EMO_DEFS = '<svg width="0" height="0" style="position:absolute" aria-hidd
 function ckEmoSvg(e){
   var k = e.replace(/️/g, '');
   var c = CK_EMO_C[k];
+  if(typeof gEiOn !== 'undefined' && gEiOn && c !== 'CHICK' && CK_EI_MAP[k]) return ckEiSvg(k);   // 💜 v211: Beauty は紫の線のアイコン
   if(c === 'CHICK') return CK_CHICK.replace('class="chick"', 'class="ico emo-c"');
   if(c) return '<svg class="ico emo-c" viewBox="0 0 24 24" aria-hidden="true">' + c + '</svg>';
   if(CK_EMO_ALIAS[k]) return ckIco(CK_EMO_ALIAS[k]);
@@ -2953,6 +2963,24 @@ function modal(html, wide){
   return host;
 }
 function closeModal(){ $('modalHost').innerHTML = ''; }
+/* 💜 v208: 窓（modal）を開いている間は、後ろのページを動かさない。iPhone でキーボードが出ると、後ろのページと窓が一緒に動いて
+   縦に揺れていた（Slack T-012・相談の返事）。窓は見えている所（キーボードの上）に合わせる */
+(function(){
+  var host = document.getElementById('modalHost'), y = 0, on = false, vv = window.visualViewport;
+  if(!host || !window.MutationObserver) return;
+  var fit = function(){ var b = host.firstChild; if(!b || !b.style || !vv) return; b.style.top = vv.offsetTop + 'px'; b.style.height = vv.height + 'px'; b.style.bottom = 'auto'; };
+  var lock = function(){
+    if(on) return; on = true; y = window.pageYOffset || 0;
+    document.body.style.top = (-y) + 'px'; document.documentElement.classList.add('mlock');
+  };
+  var unlock = function(){
+    if(!on) return; on = false;
+    document.documentElement.classList.remove('mlock'); document.body.style.top = '';
+    window.scrollTo(0, y);
+  };
+  new MutationObserver(function(){ if(host.firstChild){ lock(); fit(); } else unlock(); }).observe(host, { childList: true });
+  if(vv){ vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); }
+})();
 function csvDownload(name, rows){
   var lines = rows.map(function(r){
     return r.map(function(c){
@@ -3041,9 +3069,9 @@ function ckUnionLoad(){
 }
 // 🔁 v114: アカウント（NAVIGATOR・ATTACK LIST・GOAL共通の users）は旧ユニオン名のまま残っている人がいる
 //   （NAVIGATORはログイン時に直すが、ATTACK LISTだけ使う人などは直らない）。受付でアカウントを探す時は旧名も同じユニオンとして探す
-function ckUnionNames(un){ var a = [un]; Object.keys(CK_UNION_RENAMED).forEach(function(k){ if(CK_UNION_RENAMED[k] === un) a.push(k); }); return a; }
+function ckUnionAlias(un){ var a = [un]; Object.keys(CK_UNION_RENAMED).forEach(function(k){ if(CK_UNION_RENAMED[k] === un) a.push(k); }); return a; }
 function ckUsersOf(un){
-  var ns = ckUnionNames(un || '');
+  var ns = ckUnionAlias(un || '');
   return (ns.length > 1 ? db.collection('users').where('union', 'in', ns) : db.collection('users').where('union', '==', un || '')).get();
 }
 // オーナーが受付を開いた時に、旧ユニオン名のままのアカウントを新しい名前へ直す（裏で・毎回。該当がいなければ何もしない）
@@ -3433,6 +3461,11 @@ function ckAutoOutCheck(u){
 }
 // スリープ明け・タブに戻った時もすぐ確認（タイマーが止まっていても期限を守る）
 document.addEventListener('visibilitychange', function(){ if(!document.hidden && gAutoOutTimer) ckAutoTick(); });
+// 💜 v207: お客さんのカードに戻ってきた時、相談が出ていない・端末の確認ができていなければ、読み直す（30秒に1回まで）
+document.addEventListener('visibilitychange', function(){
+  if(document.hidden || !gUa || !gUa.c || !ckCsOn(gUa.c.union) || Date.now() - gBindAt < 30000) return;
+  if(!ckCsUi(gUa.c) || gUa.bind !== 'mine'){ try{ localStorage.removeItem('bci_cs_cfg'); }catch(e){} ckBindStart(gUa.c, gUa.token, true); }
+});
 
 /* ── スマホ会員証モード（#c=トークン で開くとログイン不要の会員証表示） ── */
 var gCardToken = (function(){ var m = /[#&]c=([A-Za-z0-9_-]+)/.exec(location.hash); return m ? m[1] : null; })();
@@ -3459,6 +3492,7 @@ var gKadou = (gCardToken || gReceiveMode || gOlKey || gColMode || gTrainerMode |
 })();
 if(gTrainerMode) document.documentElement.classList.add('trm');   // 🎓 研修生登録ページの印（v160 から色は全部の画面で同じ）
 if(gByMode) document.documentElement.classList.add('bym');   // 💜 v195: Beauty スタッフの印
+if(gByMode) setTimeout(function(){ ckEiOn(); }, 0);   // 💜 v211: Beauty スタッフも、絵文字を線のアイコンに
 // 用途ごとに「ホーム画面に追加」用のアイコンと名前を差し替える
 // （同じHTMLを共有しているため、会員証（BASE CHECK-IN）と同じアイコン・名前が並んで
 //   区別できなくなるのを防ぐ。iOSは追加操作の時点のタグを読むので、動的な差し替えで反映される）
@@ -3467,16 +3501,16 @@ if(gByMode) document.documentElement.classList.add('bym');   // 💜 v195: Beaut
 // ・それ以外＝受付システム本体（ログイン〜管理画面）: 受付管理（ベルアイコン）
 (function(){
   var sw = gTrainerMode ? { t: '研修受講カード', i: './icon-trainer-' }
-    : gByMode ? { t: 'Beauty スタッフ', i: './icon-beauty-' }
+    : gByMode ? { t: 'Beauty GS', i: './icon-beauty-', q: '?v=203' }   // 💜 v205: ホーム画面の名前は「Beauty GS」。v203: アイコンを新しくした（古い絵が残らないよう ?v= を付ける）
     : (!gCardToken && !gReceiveMode && !gOlKey && !gColMode && !gJoinKey && !gApplyId) ? { t: '受付管理', i: './icon-admin-' }
     : null;
   if(!sw) return;
   try{
     document.title = sw.t;
     var _ti = document.querySelector('link[rel="apple-touch-icon"]');
-    if(_ti) _ti.href = sw.i + '180.png';
+    if(_ti) _ti.href = sw.i + '180.png' + (sw.q || '');
     Array.prototype.forEach.call(document.querySelectorAll('link[rel="icon"]'), function(l){
-      l.href = sw.i + ((String(l.sizes).indexOf('32') >= 0) ? '32.png' : '192.png');
+      l.href = sw.i + ((String(l.sizes).indexOf('32') >= 0) ? '32.png' : '192.png') + (sw.q || '');
     });
     var _tm = document.querySelector('meta[name="apple-mobile-web-app-title"]');
     if(_tm) _tm.content = sw.t;
@@ -3486,10 +3520,21 @@ if(gByMode) document.documentElement.classList.add('bym');   // 💜 v195: Beaut
    checkin/index.html を変更したら APP_VER を上げ、CHANGELOG の先頭に
    ユーザー向けの変更点を追記する（CLAUDE.md の規約参照）。
    未読の更新があると📣の横に赤丸が付き、開くと既読になる */
-var APP_VER = 'v200';
+var APP_VER = 'v211';
 // 🙈 お知らせ（更新履歴）の表示を一時停止中（ネタバレ防止・オーナーの指示）。再開するときは false に
 var CHANGELOG_OFF = true;
 var CHANGELOG = [
+  { v: 'v211', d: '2026/12/25', items: ['💜 Beauty（お客さんのカード・Beauty スタッフ）：絵文字を、紫の線のアイコンにしました。どのスマホでも同じ見た目になります。'] },
+  { v: 'v210', d: '2026/12/25', items: ['💜 お客さんのカード：「相談」のタブが、開いた時にたまに出ないことがあったのを直しました。', '💜 お客さんのカード：ホーム画面のアイコンの数字が何の数か、「今日」の画面に出すようにしました（今日のこりのクエストの数）。'] },
+  { v: 'v209', d: '2026/12/24', items: ['🔧 新規登録とプロフィールで、所属ユニオンを選んでも「一覧から選んでください」と出て進めなかった問題を直しました。', '🏷 オーナーが「ユニオンを追加」で足したユニオンは、NAVIGATOR の登録の選択肢にも入るようにしました。'] },
+  { v: 'v208', d: '2026/12/24', items: ['💜 相談：止めたスタッフとの相談を、「再開する」でまた始められるようにしました。', '💜 相談の返事を書く時に、iPhone で画面が縦に揺れることがあったのを直しました。'] },
+  { v: 'v207', d: '2026/12/23', items: ['💜 お客さんのカード：「プランを変える」で、「いつまでに」と、クエストをやる時間（朝・昼・夜・寝る前）も変えられるようにしました。', '💜 お客さんのカード：「相談」が出たり消えたりすることがあったのを直しました。試しているメンバーが招待したお客さんにも、相談が出るようにしました。'] },
+  { v: 'v206', d: '2026/12/22', items: ['💜 お客さんのカード：招待のリンクやQRから登録した人も、カードをはじめて開いた時に「はじめの準備」が出るようにしました。'] },
+  { v: 'v205', d: '2026/12/19', items: ['💜 Beauty スタッフ：ホーム画面に追加した時の名前を「Beauty GS」にしました。新しくするには、ホーム画面のアイコンを一度消して、もう一度「ホーム画面に追加」してください'] },
+  { v: 'v204', d: '2026/12/19', items: ['💜 お客さんのカード：ホーム画面に追加した時の名前を「N Beauty」に、アイコンを白地に紫のハートにしました。新しくするには、ホーム画面のアイコンを一度消して、もう一度「ホーム画面に追加」してください'] },
+  { v: 'v203', d: '2026/12/19', items: ['💜 Beauty スタッフ：ホーム画面のアイコンを新しくしました（紫に白いハート）。新しいアイコンにするには、ホーム画面のアイコンを一度消して、もう一度「ホーム画面に追加」してください'] },
+  { v: 'v202', d: '2026/12/17', items: ['💜 相談を受けるスタッフの得意分野を、自由に入れて足せるようにしました（例: 毛穴ケア。15文字まで・8つまで）'] },
+  { v: 'v201', d: '2026/12/17', items: ['💜 ユニオン管理者・リーダーも、自分のユニオンの Beauty の設定（Beauty を使う・INVITATION と相談を全員に・すぐカード）を変えられるようにしました', '💜 INVITATION を試すメンバーと、相談を試すお客さんを、ユニオンごとに名簿から選べるようにしました（Beauty の「設定」）'] },
   { v: 'v200', d: '2026/12/14', items: ['💜 お客さんのアプリの「なかま」の「ラウンジ」「バディ」を、最初から使えるようにしました（前はクエストをチェックした日が3日・7日になると開いていました）'] },
   { v: 'v199', d: '2026/12/12', items: ['💜 Beauty の機能を、ユニオンごとに使えるようにしました（Beauty を使う・INVITATION と相談を全員に・登録したらすぐカード。オーナーが「⚙ 設定」で決めます）'] },
   { v: 'v198', d: '2026/12/11', items: ['💜 相談を出す会員番号をオーナーが足したら、お客さんがアプリを開き直すとすぐ出るようにしました', '🐛 ダークモードの相談で、スタッフの返事の吹き出しが白地に白い文字で読めなかったのを直しました'] },
@@ -5147,14 +5192,27 @@ function mpToggle(qk){
 }
 function mpSetup(courseK){
   var cur = gMp.plan || {}, sel = courseK || cur.course || 'diet';
+  // 💜 v207: 「いつまでに」と、クエストをやる時間も、あとから変えられる（Slack T-010）
+  var wh = JSON.parse(JSON.stringify(cur.when || {})), by = cur.by || '', today = todayStr(), nxd = gUa && gUa.next && gUa.next.date > today ? gUa.next.date : '';
   var draw = function(){
     var co = mpCourse(sel), qs = (cur.course === sel && cur.qs && cur.qs.length) ? cur.qs : co.q.slice(0, 3).map(function(q){ return q[0]; });
     var h = ckPrysmHist(gMp.c), nx = h.length ? ckPrysmNext(h[h.length - 1].v) : null;
     modal('<h2>📝 マイプラン</h2>'
       + '<label>コース</label><div class="ulg-chips" id="mypCo">' + MP_COURSES.map(function(x){ return '<button type="button" data-k="' + x.k + '"' + (x.k === sel ? ' class="on"' : '') + '>' + esc(x.n) + '</button>'; }).join('') + '</div>'
-      + '<label style="margin-top:14px;">毎日のクエスト <small style="font-weight:400;color:var(--sub);">（1〜5こ選ぶ）</small></label><div id="mypQs">'
-      + co.q.map(function(q){ return '<label class="mpqs"><input type="checkbox" value="' + q[0] + '"' + (qs.indexOf(q[0]) >= 0 ? ' checked' : '') + '>' + esc(q[1]) + '</label>'; }).join('') + '</div>'
+      + '<label style="margin-top:14px;">毎日のクエストと、やる時間 <small style="font-weight:400;color:var(--sub);">（1〜5こ選ぶ）</small></label><div id="mypQs">'
+      + co.q.map(function(q){
+          var on = qs.indexOf(q[0]) >= 0, sl = wh[q[0]] || MP_SLOT_DEF[q[0]] || 'pm';
+          return '<div class="ob-q' + (on ? ' on' : '') + '"><label class="mpqs"><input type="checkbox" value="' + q[0] + '"' + (on ? ' checked' : '') + '>' + esc(q[1]) + '</label>'
+            + '<div class="ob-sl">' + MP_SLOTS.map(function(x){ return '<button type="button" data-q="' + q[0] + '" data-s="' + x[0] + '"' + (sl === x[0] ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div></div>';
+        }).join('') + '</div>'
       + '<label style="margin-top:14px;">今週の目標（週に何日）</label><div class="ulg-chips" id="mypWk">' + [3, 4, 5, 7].map(function(n){ return '<button type="button" data-w="' + n + '"' + ((+cur.wk || 4) === n ? ' class="on"' : '') + '>週' + n + '日</button>'; }).join('') + '</div>'
+      + (function(){
+          var bys = [['', '決めない']].concat(nxd ? [[nxd, '次のDAY（' + ckMd(nxd) + '）']] : []).concat([[mpAddDays(today, 30), '1か月後'], [mpAddDays(today, 90), '3か月後']]);
+          var other = by && !bys.some(function(b){ return b[0] === by; });
+          return '<label style="margin-top:14px;">いつまでに？' + (by ? ' <small style="font-weight:400;color:var(--sub);">（今：' + esc(ckMd(by)) + '）</small>' : '') + '</label><div class="ulg-chips" id="mypBy">'
+            + bys.map(function(b){ return '<button type="button" data-v="' + b[0] + '"' + (by === b[0] ? ' class="on"' : '') + '>' + esc(b[1]) + '</button>'; }).join('') + '</div>'
+            + '<input type="date" id="mypByD" min="' + today + '" value="' + esc(other ? by : '') + '" aria-label="日付を選ぶ">';
+        })()
       + '<label style="margin-top:14px;">目標 <small style="font-weight:400;color:var(--sub);">（なくても可）</small></label>'
       + '<input type="text" id="mypGoal" maxlength="40" value="' + esc(cur.goal || '') + '" placeholder="例: 30日つづける">'
       + '<div class="ulg-chips" id="mypGoalSug">' + ['30日つづける', '毎日1つはやる'].concat(nx ? ['次の測定で' + nx.b.n + 'にする'] : []).map(function(t){ return '<button type="button" data-g="' + esc(t) + '">' + esc(t) + '</button>'; }).join('') + '</div>'
@@ -5163,6 +5221,13 @@ function mpSetup(courseK){
     $('mypCo').onclick = function(e){ var b = e.target.closest ? e.target.closest('button[data-k]') : null; if(b){ cur.goal = $('mypGoal').value; sel = b.getAttribute('data-k'); draw(); } };
     $('mypWk').onclick = function(e){ var b = e.target.closest ? e.target.closest('button[data-w]') : null; if(!b) return; cur.wk = +b.getAttribute('data-w'); [].forEach.call($('mypWk').querySelectorAll('button'), function(x){ x.classList.toggle('on', x === b); }); };
     $('mypGoalSug').onclick = function(e){ var b = e.target.closest ? e.target.closest('button[data-g]') : null; if(b) $('mypGoal').value = b.getAttribute('data-g'); };
+    $('mypQs').onclick = function(e){
+      var t = e.target;
+      if(t.closest && t.closest('button[data-s]')){ var b = t.closest('button[data-s]'); wh[b.getAttribute('data-q')] = b.getAttribute('data-s'); [].forEach.call(b.parentNode.querySelectorAll('button'), function(x){ x.classList.toggle('on', x === b); }); return; }
+      if(t.tagName === 'INPUT') t.closest('.ob-q').classList.toggle('on', t.checked);
+    };
+    $('mypBy').onclick = function(e){ var b = e.target.closest ? e.target.closest('button[data-v]') : null; if(!b) return; by = b.getAttribute('data-v'); $('mypByD').value = ''; [].forEach.call($('mypBy').querySelectorAll('button'), function(x){ x.classList.toggle('on', x === b); }); };
+    $('mypByD').onchange = function(){ if($('mypByD').value){ by = $('mypByD').value; [].forEach.call($('mypBy').querySelectorAll('button'), function(x){ x.classList.remove('on'); }); } };
     $('mypCancel').onclick = closeModal;
     $('mypGo').onclick = function(){
       var pick = [].map.call(document.querySelectorAll('#mypQs input:checked'), function(x){ return x.value; });
@@ -5171,6 +5236,8 @@ function mpSetup(courseK){
       var plan = { course: sel, goal: $('mypGoal').value.trim().slice(0, 40), qs: pick, start: (gMp.plan && gMp.plan.start) || todayStr(), days: (gMp.plan && gMp.plan.days) || {} };
       ['why', 'by', 'when', 'lvl', 'ob', 'wk'].forEach(function(k){ if(gMp.plan && gMp.plan[k] != null) plan[k] = gMp.plan[k]; });
       if(cur.wk) plan.wk = +cur.wk;   // 💜 v173: 週の目標   // 💜 v172: 準備で決めたことは残す
+      var w2 = {}; pick.forEach(function(k){ w2[k] = wh[k] || MP_SLOT_DEF[k] || 'pm'; }); plan.when = w2;   // 💜 v207: やる時間
+      if(by) plan.by = by; else delete plan.by;   // 💜 v207: いつまでに
       closeModal();
       mpSave(plan).then(function(){ toast(gMp.plan && gMp.plan.course ? 'プランを保存しました' : 'マイプランを始めました'); });
     };
@@ -5351,7 +5418,9 @@ function ckUaToday(){
   var len = 163.4;
   h += '<div class="ua-cd td-q"><div class="td-qh"><svg class="ua-ring" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26" fill="none" stroke="var(--line)" stroke-width="7"/>'
     + '<circle cx="32" cy="32" r="26" fill="none" stroke="var(--ua-or)" stroke-width="7" stroke-linecap="round" transform="rotate(-90 32 32)" stroke-dasharray="' + len + '" stroke-dashoffset="' + (len * (1 - done.length / qs.length)).toFixed(1) + '"/>'
-    + '<text x="32" y="37" text-anchor="middle">' + done.length + '/' + qs.length + '</text></svg><div><b>今日のクエスト</b><small>' + esc(co.n) + '</small></div></div>';
+    + '<text x="32" y="37" text-anchor="middle">' + done.length + '/' + qs.length + '</text></svg><div><b>今日のクエスト</b><small>' + esc(co.n) + '</small></div></div>'
+    // 💜 v210: ホーム画面から開いていて、のこりがある時は、アイコンの数字の意味を出す（Slack T-015）
+    + (left && ckIsStandalone() ? '<p class="td-badge" id="tdBadge">アイコンの数字「' + left + '」は、今日のこりのクエストの数です。全部チェックすると消えます。</p>' : '');
   order.forEach(function(s){
     var L = qs.filter(function(q){ return mpSlotOf(plan, q[0]) === s[0]; });
     if(!L.length) return;
@@ -5470,7 +5539,9 @@ function ckObFirst(){
 function ckObAuto(){
   if(!gUa || !gMp || gMp.token !== gUa.token || (gMp.plan && gMp.plan.course)) return;
   var c = gUa.c || {};
-  if((+c.visits || 0) > 1 || !c.lastVisit || c.lastVisit.d !== todayStr()) return;
+  var v = +c.visits || 0;
+  // 💜 v206: 招待から登録した人（来場0回）も、カードをはじめて開いた時に出す。来場1回の人は、その受付の当日だけ
+  if(v > 1 || (v === 1 && (!c.lastVisit || c.lastVisit.d !== todayStr()))) return;
   var k = 'bci_ob_' + gUa.token, seen = '';
   try{ seen = localStorage.getItem(k) || ''; }catch(e){}
   if(seen || document.querySelector('.modalback') || gUa.tab === 'qr') return;   // DAY の当日に受付QRを出している時は出さない
@@ -8616,6 +8687,18 @@ function coreAdminsModal(un, rows, kind, opt){
     }).catch(function(e){ $('caSave').disabled = false; toast(permMsg(e, day ? CK_DAY_NAME + 'を決められるのは、オーナー・ユニオン管理者・リーダーだけです' : (bty ? '確認メンバー' : lead ? 'リーダー' : 'ユニオン管理者') + 'の指定はオーナーのみ可能です')); });
   };
 }
+// 🏷 v209: 受付で足したユニオンを、NAVIGATOR の登録・プロフィールの選択肢（appConfig/unions）にも足す（オーナーだけ）
+function ckUnionListAdd(name){
+  if(!isOwner()) return Promise.resolve();
+  var ref = db.collection('appConfig').doc('unions'), ng = '⚠ NAVIGATOR の選択肢には足せませんでした。NAVIGATOR の「アカウント管理 › 設定 › ユニオンとUPBD」から足してください';
+  return ref.get().then(function(sn){
+    var L = sn.exists && Array.isArray((sn.data() || {}).list) ? sn.data().list.filter(function(x){ return x && x.name; }) : [];
+    if(!L.length){ toast(ng); return; }
+    if(L.some(function(x){ return x.name === name; })) return;
+    L.push({ name: name, upbd: '' });
+    return ref.set({ list: L, names: L.map(function(x){ return x.name; }), at: Date.now(), by: gUser.uid });
+  }).catch(function(){ toast(ng); });
+}
 $('btnAddUnion').onclick = function(){
   modal('<h2>ユニオン追加' + hq('追加すると、名簿の取込先・合同イベントの選択肢に表示されます。') + '</h2>'
     + '<label>ユニオン名' + hq('NAVIGATOR（MAP）のプロフィールのユニオン名と同じ表記にしてください（MAPとの連携に使います）。') + '</label><input type="text" id="nuName" placeholder="例: REVE">'
@@ -8635,6 +8718,7 @@ $('btnAddUnion').onclick = function(){
     }).then(function(){
       gUnionPrefix[name] = pre;
       closeModal(); toast('「' + name + '」を追加しました');
+      ckUnionListAdd(name);   // 🏷 v209: NAVIGATOR の登録の選択肢にも
       gUnions.push(name); gUnions.sort();
       gRosterUnion = name;
       refreshUnionSelectors();
@@ -8857,7 +8941,7 @@ function ckRenameUnion(oldUn, newUn, log){
           return true;
         });
         if(!n) return '0件';
-        return db.collection('appConfig').doc('unions').set({ list: L, at: Date.now(), by: gUser.uid }).then(function(){ return n + '件'; });
+        return db.collection('appConfig').doc('unions').set({ list: L, names: L.map(function(x){ return x.name; }), at: Date.now(), by: gUser.uid }).then(function(){ return n + '件'; });
       });
     });
   }).then(function(){
@@ -16998,7 +17082,8 @@ function ckApplyRegister(id, a, o, method){
 function ckBeautyCardNos(cb, myNo, un){
   var c = null;
   try{ c = JSON.parse(localStorage.getItem('bci_bty_nos') || 'null'); }catch(e){}
-  var withMe = function(nos, uc){ var a = (nos || []).slice(); if(myNo && un && uc && uc[un] && uc[un].inv === 'all') a.push(String(myNo)); return a; };
+  // 💜 v201: ユニオンの「試す人」（un.{ユニオン}.nos。ユニオン管理者・リーダーが決める）に入っている時も出す
+  var withMe = function(nos, uc){ var a = (nos || []).slice(), u = (myNo && un && uc && uc[un]) || null; if(u && (u.inv === 'all' || (u.nos || []).map(function(x){ return String(x).toUpperCase(); }).indexOf(String(myNo).toUpperCase()) >= 0)) a.push(String(myNo)); return a; };
   // 💜 v189: 自分の番号が入っている時は6時間覚える。入っていない時は10分で読み直す（オーナーが足したら、開き直すとすぐ出るように）
   var mine = c && myNo && withMe(c.nos, c.un).map(function(x){ return String(x).toUpperCase(); }).indexOf(String(myNo).toUpperCase()) >= 0;
   if(c && c.at && Date.now() - c.at < (mine || !myNo ? 6 * 3600e3 : 10 * 60e3)){ cb(withMe(c.nos, c.un)); return; }
@@ -17454,17 +17539,49 @@ function ckGcalUrl(ev, c){
      「ホーム画面のアプリ」として追加できる印（apple-mobile-web-app-capable・このカードを開く manifest）を付ける。
      ビジネスの会員証・受付の画面には付けない（今までどおり） */
 var CK_FCM_VAPID = 'BF3BgLtdy0ANjYfZxldi_bsJ3ae3r22SkEr493WqJvLN5Z9qcvz2Ll-uxpk1Tsw-BMpLeyjywAlsI7KJBftS6UA';   // NAVIGATOR と同じ
+/* 💜 v211: Beauty（お客さんのカード・Beauty スタッフ）の絵文字を、線のアイコン（Lucide・ISC ライセンス）に置きかえる。
+   ページに出た文字の中の絵文字を見つけて、その場で SVG にする（コードの絵文字はそのまま。お客さん・スタッフが書いた文は置きかえない） */
+var CK_EI_SVG = {"alarm-clock": "<circle cx=\"12\" cy=\"13\" r=\"8\"/> <path d=\"M12 9v4l2 2\"/> <path d=\"M5 3 2 6\"/> <path d=\"m22 6-3-3\"/> <path d=\"M6.38 18.7 4 21\"/> <path d=\"M17.64 18.67 20 21\"/>", "arrow-down": "<path d=\"M12 5v14\"/> <path d=\"m19 12-7 7-7-7\"/>", "arrow-up": "<path d=\"m5 12 7-7 7 7\"/> <path d=\"M12 19V5\"/>", "ban": "<circle cx=\"12\" cy=\"12\" r=\"10\"/> <path d=\"m4.9 4.9 14.2 14.2\"/>", "banknote": "<rect width=\"20\" height=\"12\" x=\"2\" y=\"6\" rx=\"2\"/> <circle cx=\"12\" cy=\"12\" r=\"2\"/> <path d=\"M6 12h.01M18 12h.01\"/>", "bed": "<path d=\"M2 4v16\"/> <path d=\"M2 8h18a2 2 0 0 1 2 2v10\"/> <path d=\"M2 17h20\"/> <path d=\"M6 8v9\"/>", "bell": "<path d=\"M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9\"/> <path d=\"M10.3 21a1.94 1.94 0 0 0 3.4 0\"/>", "biceps-flexed": "<path d=\"M12.409 13.017A5 5 0 0 1 22 15c0 3.866-4 7-9 7-4.077 0-8.153-.82-10.371-2.462-.426-.316-.631-.832-.62-1.362C2.118 12.723 2.627 2 10 2a3 3 0 0 1 3 3 2 2 0 0 1-2 2c-1.105 0-1.64-.444-2-1\"/> <path d=\"M15 14a5 5 0 0 0-7.584 2\"/> <path d=\"M9.964 6.825C8.019 7.977 9.5 13 8 15\"/>", "bird": "<path d=\"M16 7h.01\"/> <path d=\"M3.4 18H12a8 8 0 0 0 8-8V7a4 4 0 0 0-7.28-2.3L2 20\"/> <path d=\"m20 7 2 .5-2 .5\"/> <path d=\"M10 18v3\"/> <path d=\"M14 17.75V21\"/> <path d=\"M7 18a6 6 0 0 0 3.84-10.61\"/>", "book": "<path d=\"M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20\"/>", "book-open": "<path d=\"M12 7v14\"/> <path d=\"M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z\"/>", "briefcase": "<path d=\"M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16\"/> <rect width=\"20\" height=\"14\" x=\"2\" y=\"6\" rx=\"2\"/>", "brush": "<path d=\"m9.06 11.9 8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08\"/> <path d=\"M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-2.5 1.52-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z\"/>", "bug": "<path d=\"m8 2 1.88 1.88\"/> <path d=\"M14.12 3.88 16 2\"/> <path d=\"M9 7.13v-1a3.003 3.003 0 1 1 6 0v1\"/> <path d=\"M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6\"/> <path d=\"M12 20v-9\"/> <path d=\"M6.53 9C4.6 8.8 3 7.1 3 5\"/> <path d=\"M6 13H2\"/> <path d=\"M3 21c0-2.1 1.7-3.9 3.8-4\"/> <path d=\"M20.97 5c0 2.1-1.6 3.8-3.5 4\"/> <path d=\"M22 13h-4\"/> <path d=\"M17.2 17c2.1.1 3.8 1.9 3.8 4\"/>", "calendar": "<path d=\"M8 2v4\"/> <path d=\"M16 2v4\"/> <rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/> <path d=\"M3 10h18\"/>", "calendar-days": "<path d=\"M8 2v4\"/> <path d=\"M16 2v4\"/> <rect width=\"18\" height=\"18\" x=\"3\" y=\"4\" rx=\"2\"/> <path d=\"M3 10h18\"/> <path d=\"M8 14h.01\"/> <path d=\"M12 14h.01\"/> <path d=\"M16 14h.01\"/> <path d=\"M8 18h.01\"/> <path d=\"M12 18h.01\"/> <path d=\"M16 18h.01\"/>", "camera": "<path d=\"M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z\"/> <circle cx=\"12\" cy=\"13\" r=\"3\"/>", "chart-column": "<path d=\"M3 3v16a2 2 0 0 0 2 2h16\"/> <path d=\"M18 17V9\"/> <path d=\"M13 17V5\"/> <path d=\"M8 17v-3\"/>", "circle": "<circle cx=\"12\" cy=\"12\" r=\"10\"/>", "circle-check": "<circle cx=\"12\" cy=\"12\" r=\"10\"/> <path d=\"m9 12 2 2 4-4\"/>", "circle-help": "<circle cx=\"12\" cy=\"12\" r=\"10\"/> <path d=\"M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3\"/> <path d=\"M12 17h.01\"/>", "clipboard-list": "<rect width=\"8\" height=\"4\" x=\"8\" y=\"2\" rx=\"1\" ry=\"1\"/> <path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\"/> <path d=\"M12 11h4\"/> <path d=\"M12 16h4\"/> <path d=\"M8 11h.01\"/> <path d=\"M8 16h.01\"/>", "credit-card": "<rect width=\"20\" height=\"14\" x=\"2\" y=\"5\" rx=\"2\"/> <line x1=\"2\" x2=\"22\" y1=\"10\" y2=\"10\"/>", "crown": "<path d=\"M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z\"/> <path d=\"M5 21h14\"/>", "droplet": "<path d=\"M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z\"/>", "egg": "<path d=\"M12 22c6.23-.05 7.87-5.57 7.5-10-.36-4.34-3.95-9.96-7.5-10-3.55.04-7.14 5.66-7.5 10-.37 4.43 1.27 9.95 7.5 10z\"/>", "eye-off": "<path d=\"M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49\"/> <path d=\"M14.084 14.158a3 3 0 0 1-4.242-4.242\"/> <path d=\"M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143\"/> <path d=\"m2 2 20 20\"/>", "file-text": "<path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"/> <path d=\"M14 2v4a2 2 0 0 0 2 2h4\"/> <path d=\"M10 9H8\"/> <path d=\"M16 13H8\"/> <path d=\"M16 17H8\"/>", "flag": "<path d=\"M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z\"/> <line x1=\"4\" x2=\"4\" y1=\"22\" y2=\"15\"/>", "flame": "<path d=\"M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z\"/>", "flask-conical": "<path d=\"M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2\"/> <path d=\"M8.5 2h7\"/> <path d=\"M7 16h10\"/>", "flask-round": "<path d=\"M10 2v7.31\"/> <path d=\"M14 9.3V1.99\"/> <path d=\"M8.5 2h7\"/> <path d=\"M14 9.3a6.5 6.5 0 1 1-4 0\"/> <path d=\"M5.52 16h12.96\"/>", "flower": "<circle cx=\"12\" cy=\"12\" r=\"3\"/> <path d=\"M12 16.5A4.5 4.5 0 1 1 7.5 12 4.5 4.5 0 1 1 12 7.5a4.5 4.5 0 1 1 4.5 4.5 4.5 4.5 0 1 1-4.5 4.5\"/> <path d=\"M12 7.5V9\"/> <path d=\"M7.5 12H9\"/> <path d=\"M16.5 12H15\"/> <path d=\"M12 16.5V15\"/> <path d=\"m8 8 1.88 1.88\"/> <path d=\"M14.12 9.88 16 8\"/> <path d=\"m8 16 1.88-1.88\"/> <path d=\"M14.12 14.12 16 16\"/>", "flower-2": "<path d=\"M12 5a3 3 0 1 1 3 3m-3-3a3 3 0 1 0-3 3m3-3v1M9 8a3 3 0 1 0 3 3M9 8h1m5 0a3 3 0 1 1-3 3m3-3h-1m-2 3v-1\"/> <circle cx=\"12\" cy=\"8\" r=\"2\"/> <path d=\"M12 10v12\"/> <path d=\"M12 22c4.2 0 7-1.667 7-5-4.2 0-7 1.667-7 5Z\"/> <path d=\"M12 22c-4.2 0-7-1.667-7-5 4.2 0 7 1.667 7 5Z\"/>", "gem": "<path d=\"M6 3h12l4 6-10 13L2 9Z\"/> <path d=\"M11 3 8 9l4 13 4-13-3-6\"/> <path d=\"M2 9h20\"/>", "globe": "<circle cx=\"12\" cy=\"12\" r=\"10\"/> <path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\"/> <path d=\"M2 12h20\"/>", "graduation-cap": "<path d=\"M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z\"/> <path d=\"M22 10v6\"/> <path d=\"M6 12.5V16a6 3 0 0 0 12 0v-3.5\"/>", "hand": "<path d=\"M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2\"/> <path d=\"M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2\"/> <path d=\"M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8\"/> <path d=\"M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15\"/>", "handshake": "<path d=\"m11 17 2 2a1 1 0 1 0 3-3\"/> <path d=\"m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.88-3.88a3 3 0 0 0-4.24 0l-.88.88a1 1 0 1 1-3-3l2.81-2.81a5.79 5.79 0 0 1 7.06-.87l.47.28a2 2 0 0 0 1.42.25L21 4\"/> <path d=\"m21 3 1 11h-2\"/> <path d=\"M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3\"/> <path d=\"M3 4h8\"/>", "heart": "<path d=\"M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z\"/>", "hourglass": "<path d=\"M5 22h14\"/> <path d=\"M5 2h14\"/> <path d=\"M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22\"/> <path d=\"M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2\"/>", "house": "<path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\"/> <path d=\"M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\"/>", "id-card": "<path d=\"M16 10h2\"/> <path d=\"M16 14h2\"/> <path d=\"M6.17 15a3 3 0 0 1 5.66 0\"/> <circle cx=\"9\" cy=\"11\" r=\"2\"/> <rect x=\"2\" y=\"5\" width=\"20\" height=\"14\" rx=\"2\"/>", "image": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" ry=\"2\"/> <circle cx=\"9\" cy=\"9\" r=\"2\"/> <path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\"/>", "inbox": "<polyline points=\"22 12 16 12 14 15 10 15 8 12 2 12\"/> <path d=\"M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z\"/>", "key": "<path d=\"m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4\"/> <path d=\"m21 2-9.6 9.6\"/> <circle cx=\"7.5\" cy=\"15.5\" r=\"5.5\"/>", "laptop": "<path d=\"M20 16V7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v9m16 0H4m16 0 1.28 2.55a1 1 0 0 1-.9 1.45H3.62a1 1 0 0 1-.9-1.45L4 16\"/>", "leaf": "<path d=\"M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z\"/> <path d=\"M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12\"/>", "lightbulb": "<path d=\"M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5\"/> <path d=\"M9 18h6\"/> <path d=\"M10 22h4\"/>", "link": "<path d=\"M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71\"/> <path d=\"M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71\"/>", "lock": "<rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\"/> <path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/>", "mail": "<rect width=\"20\" height=\"16\" x=\"2\" y=\"4\" rx=\"2\"/> <path d=\"m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7\"/>", "mailbox": "<path d=\"M22 17a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9.5C2 7 4 5 6.5 5H18c2.2 0 4 1.8 4 4v8Z\"/> <polyline points=\"15,9 18,9 18,11\"/> <path d=\"M6.5 5C9 5 11 7 11 9.5V17a2 2 0 0 1-2 2\"/> <line x1=\"6\" x2=\"7\" y1=\"10\" y2=\"10\"/>", "map": "<path d=\"M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z\"/> <path d=\"M15 5.764v15\"/> <path d=\"M9 3.236v15\"/>", "medal": "<path d=\"M7.21 15 2.66 7.14a2 2 0 0 1 .13-2.2L4.4 2.8A2 2 0 0 1 6 2h12a2 2 0 0 1 1.6.8l1.6 2.14a2 2 0 0 1 .14 2.2L16.79 15\"/> <path d=\"M11 12 5.12 2.2\"/> <path d=\"m13 12 5.88-9.8\"/> <path d=\"M8 7h8\"/> <circle cx=\"12\" cy=\"17\" r=\"5\"/> <path d=\"M12 18v-2h-.5\"/>", "megaphone": "<path d=\"m3 11 18-5v12L3 14v-3z\"/> <path d=\"M11.6 16.8a3 3 0 1 1-5.8-1.6\"/>", "message-circle": "<path d=\"M7.9 20A9 9 0 1 0 4 16.1L2 22Z\"/>", "mic": "<path d=\"M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z\"/> <path d=\"M19 10v2a7 7 0 0 1-14 0v-2\"/> <line x1=\"12\" x2=\"12\" y1=\"19\" y2=\"22\"/>", "monitor": "<rect width=\"20\" height=\"14\" x=\"2\" y=\"3\" rx=\"2\"/> <line x1=\"8\" x2=\"16\" y1=\"21\" y2=\"21\"/> <line x1=\"12\" x2=\"12\" y1=\"17\" y2=\"21\"/>", "moon": "<path d=\"M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z\"/>", "mountain": "<path d=\"m8 3 4 8 5-5 5 15H2L8 3z\"/>", "notebook-pen": "<path d=\"M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4\"/> <path d=\"M2 6h4\"/> <path d=\"M2 10h4\"/> <path d=\"M2 14h4\"/> <path d=\"M2 18h4\"/> <path d=\"M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z\"/>", "palette": "<circle cx=\"13.5\" cy=\"6.5\" r=\".5\" fill=\"currentColor\"/> <circle cx=\"17.5\" cy=\"10.5\" r=\".5\" fill=\"currentColor\"/> <circle cx=\"8.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\"/> <circle cx=\"6.5\" cy=\"12.5\" r=\".5\" fill=\"currentColor\"/> <path d=\"M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z\"/>", "party-popper": "<path d=\"M5.8 11.3 2 22l10.7-3.79\"/> <path d=\"M4 3h.01\"/> <path d=\"M22 8h.01\"/> <path d=\"M15 2h.01\"/> <path d=\"M22 20h.01\"/> <path d=\"m22 2-2.24.75a2.9 2.9 0 0 0-1.96 3.12c.1.86-.57 1.63-1.45 1.63h-.38c-.86 0-1.6.6-1.76 1.44L14 10\"/> <path d=\"m22 13-.82-.33c-.86-.34-1.82.2-1.98 1.11c-.11.7-.72 1.22-1.43 1.22H17\"/> <path d=\"m11 2 .33.82c.34.86-.2 1.82-1.11 1.98C9.52 4.9 9 5.52 9 6.23V7\"/> <path d=\"M11 13c1.93 1.93 2.83 4.17 2 5-.83.83-3.07-.07-5-2-1.93-1.93-2.83-4.17-2-5 .83-.83 3.07.07 5 2Z\"/>", "pause": "<rect x=\"14\" y=\"4\" width=\"4\" height=\"16\" rx=\"1\"/> <rect x=\"6\" y=\"4\" width=\"4\" height=\"16\" rx=\"1\"/>", "pen-line": "<path d=\"M12 20h9\"/> <path d=\"M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z\"/>", "pencil": "<path d=\"M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z\"/> <path d=\"m15 5 4 4\"/>", "pin": "<path d=\"M12 17v5\"/> <path d=\"M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z\"/>", "plus": "<path d=\"M5 12h14\"/> <path d=\"M12 5v14\"/>", "printer": "<path d=\"M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2\"/> <path d=\"M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6\"/> <rect x=\"6\" y=\"14\" width=\"12\" height=\"8\" rx=\"1\"/>", "rainbow": "<path d=\"M22 17a10 10 0 0 0-20 0\"/> <path d=\"M6 17a6 6 0 0 1 12 0\"/> <path d=\"M10 17a2 2 0 0 1 4 0\"/>", "receipt": "<path d=\"M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z\"/> <path d=\"M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8\"/> <path d=\"M12 17.5v-11\"/>", "repeat": "<path d=\"m17 2 4 4-4 4\"/> <path d=\"M3 11v-1a4 4 0 0 1 4-4h14\"/> <path d=\"m7 22-4-4 4-4\"/> <path d=\"M21 13v1a4 4 0 0 1-4 4H3\"/>", "rocket": "<path d=\"M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z\"/> <path d=\"m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z\"/> <path d=\"M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0\"/> <path d=\"M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5\"/>", "ruler": "<path d=\"M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z\"/> <path d=\"m14.5 12.5 2-2\"/> <path d=\"m11.5 9.5 2-2\"/> <path d=\"m8.5 6.5 2-2\"/> <path d=\"m17.5 15.5 2-2\"/>", "scissors": "<circle cx=\"6\" cy=\"6\" r=\"3\"/> <path d=\"M8.12 8.12 12 12\"/> <path d=\"M20 4 8.12 15.88\"/> <circle cx=\"6\" cy=\"18\" r=\"3\"/> <path d=\"M14.8 14.8 20 20\"/>", "scroll-text": "<path d=\"M15 12h-5\"/> <path d=\"M15 8h-5\"/> <path d=\"M19 17V5a2 2 0 0 0-2-2H4\"/> <path d=\"M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3\"/>", "search": "<circle cx=\"11\" cy=\"11\" r=\"8\"/> <path d=\"m21 21-4.3-4.3\"/>", "settings": "<path d=\"M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z\"/> <circle cx=\"12\" cy=\"12\" r=\"3\"/>", "shield": "<path d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\"/>", "skull": "<path d=\"m12.5 17-.5-1-.5 1h1z\"/> <path d=\"M15 22a1 1 0 0 0 1-1v-1a2 2 0 0 0 1.56-3.25 8 8 0 1 0-11.12 0A2 2 0 0 0 8 20v1a1 1 0 0 0 1 1z\"/> <circle cx=\"15\" cy=\"12\" r=\"1\"/> <circle cx=\"9\" cy=\"12\" r=\"1\"/>", "smartphone": "<rect width=\"14\" height=\"20\" x=\"5\" y=\"2\" rx=\"2\" ry=\"2\"/> <path d=\"M12 18h.01\"/>", "sparkles": "<path d=\"M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z\"/> <path d=\"M20 3v4\"/> <path d=\"M22 5h-4\"/> <path d=\"M4 17v2\"/> <path d=\"M5 18H3\"/>", "sprout": "<path d=\"M7 20h10\"/> <path d=\"M10 20c5.5-2.5.8-6.4 3-10\"/> <path d=\"M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z\"/> <path d=\"M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z\"/>", "star": "<path d=\"M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z\"/>", "sun": "<circle cx=\"12\" cy=\"12\" r=\"4\"/> <path d=\"M12 2v2\"/> <path d=\"M12 20v2\"/> <path d=\"m4.93 4.93 1.41 1.41\"/> <path d=\"m17.66 17.66 1.41 1.41\"/> <path d=\"M2 12h2\"/> <path d=\"M20 12h2\"/> <path d=\"m6.34 17.66-1.41 1.41\"/> <path d=\"m19.07 4.93-1.41 1.41\"/>", "sunrise": "<path d=\"M12 2v8\"/> <path d=\"m4.93 10.93 1.41 1.41\"/> <path d=\"M2 18h2\"/> <path d=\"M20 18h2\"/> <path d=\"m19.07 10.93-1.41 1.41\"/> <path d=\"M22 22H2\"/> <path d=\"m8 6 4-4 4 4\"/> <path d=\"M16 18a4 4 0 0 0-8 0\"/>", "tag": "<path d=\"M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z\"/> <circle cx=\"7.5\" cy=\"7.5\" r=\".5\" fill=\"currentColor\"/>", "thumbs-up": "<path d=\"M7 10v12\"/> <path d=\"M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z\"/>", "ticket": "<path d=\"M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z\"/> <path d=\"M13 5v2\"/> <path d=\"M13 17v2\"/> <path d=\"M13 11v2\"/>", "timer": "<line x1=\"10\" x2=\"14\" y1=\"2\" y2=\"2\"/> <line x1=\"12\" x2=\"15\" y1=\"14\" y2=\"11\"/> <circle cx=\"12\" cy=\"14\" r=\"8\"/>", "tornado": "<path d=\"M21 4H3\"/> <path d=\"M18 8H6\"/> <path d=\"M19 12H9\"/> <path d=\"M16 16h-6\"/> <path d=\"M11 20H9\"/>", "trash-2": "<path d=\"M3 6h18\"/> <path d=\"M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6\"/> <path d=\"M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2\"/> <line x1=\"10\" x2=\"10\" y1=\"11\" y2=\"17\"/> <line x1=\"14\" x2=\"14\" y1=\"11\" y2=\"17\"/>", "trending-up": "<polyline points=\"22 7 13.5 15.5 8.5 10.5 2 17\"/> <polyline points=\"16 7 22 7 22 13\"/>", "triangle-alert": "<path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\"/> <path d=\"M12 9v4\"/> <path d=\"M12 17h.01\"/>", "type": "<polyline points=\"4 7 4 4 20 4 20 7\"/> <line x1=\"9\" x2=\"15\" y1=\"20\" y2=\"20\"/> <line x1=\"12\" x2=\"12\" y1=\"4\" y2=\"20\"/>", "user": "<path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\"/> <circle cx=\"12\" cy=\"7\" r=\"4\"/>", "users": "<path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/> <circle cx=\"9\" cy=\"7\" r=\"4\"/> <path d=\"M22 21v-2a4 4 0 0 0-3-3.87\"/> <path d=\"M16 3.13a4 4 0 0 1 0 7.75\"/>", "wallet": "<path d=\"M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1\"/> <path d=\"M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4\"/>", "wrench": "<path d=\"M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z\"/>", "x": "<path d=\"M18 6 6 18\"/> <path d=\"m6 6 12 12\"/>", "zap": "<path d=\"M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z\"/>"};
+var CK_EI_MAP = {"💜": "heart", "🎓": "graduation-cap", "⚙": "settings", "📝": "notebook-pen", "📱": "smartphone", "🧾": "receipt", "📊": "chart-column", "⚠": "triangle-alert", "📋": "clipboard-list", "👥": "users", "🔒": "lock", "📷": "camera", "💳": "credit-card", "⭐": "star", "💆": "flower", "🔔": "bell", "📜": "scroll-text", "🎉": "party-popper", "🔰": "sprout", "🧹": "brush", "✏": "pencil", "🏅": "medal", "💴": "banknote", "💻": "laptop", "🔗": "link", "👑": "crown", "🗑": "trash-2", "✨": "sparkles", "📄": "file-text", "💬": "message-circle", "🎟": "ticket", "🎫": "ticket", "🖤": "heart", "🙈": "eye-off", "🎤": "mic", "⏳": "hourglass", "📅": "calendar", "🌸": "flower-2", "🛠": "wrench", "🔥": "flame", "🛡": "shield", "💀": "skull", "🧪": "flask-conical", "📏": "ruler", "🎨": "palette", "📖": "book-open", "✅": "circle-check", "👤": "user", "📣": "megaphone", "⏰": "alarm-clock", "🐛": "bug", "👏": "thumbs-up", "🖼": "image", "📨": "mail", "📥": "inbox", "🐣": "egg", "📘": "book", "🔁": "repeat", "🔧": "wrench", "⏱": "timer", "⚡": "zap", "🚩": "flag", "🧴": "flask-round", "🗺": "map", "📈": "trending-up", "💎": "gem", "🐞": "bug", "👋": "hand", "👇": "arrow-down", "📮": "mailbox", "📗": "book", "🏷": "tag", "📌": "pin", "🖥": "monitor", "🔤": "type", "🤝": "handshake", "📲": "smartphone", "🚀": "rocket", "☀": "sun", "🗓": "calendar-days", "❔": "circle-help", "🔴": "circle", "👯": "users", "🧍": "user", "👆": "arrow-up", "⬆": "arrow-up", "📩": "mail", "🔎": "search", "🔍": "search", "➕": "plus", "🌅": "sunrise", "🌙": "moon", "💰": "wallet", "💧": "droplet", "🪨": "mountain", "🌀": "tornado", "🌈": "rainbow", "💪": "biceps-flexed", "🛏": "bed", "🛌": "bed", "⏸": "pause", "✂": "scissors", "🖨": "printer", "🏠": "house", "🌐": "globe", "🌟": "star", "💡": "lightbulb", "🌿": "leaf", "🧑": "user", "🪪": "id-card", "🔑": "key", "✍": "pen-line", "⛔": "ban", "💼": "briefcase", "🐤": "bird", "❌": "x"};
+var CK_EI_FILL = {"💜": "#7c4ddb", "🖤": "currentColor", "⭐": "#f2b705", "🌟": "#f2b705", "🔴": "#e5484d"};
+var gEiOn = false;
+// 受付 v182 の「絵文字 → SVG」（ckEmoSvg）に、Beauty の時だけ足す：どの絵文字も紫の線のアイコンにする（ヒヨコの絵は今のまま）
+function ckEiOn(){
+  if(gEiOn) return; gEiOn = true;
+  document.documentElement.classList.add('ei-on');
+  var ks = {};
+  [CK_EMO_L, CK_EMO_C, CK_EMO_ALIAS, CK_EI_MAP].forEach(function(o){ for(var k in o) if(o.hasOwnProperty(k)) ks[k.replace(/\uFE0F/g, '')] = 1; });
+  CK_EMO_RE = new RegExp('(' + Object.keys(ks).sort(function(x, y){ return y.length - x.length; }).map(function(k){ return k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')\uFE0F?', 'g');
+  if(!document.body) return;
+  // もう置きかえた所も、線のアイコンに描き直す
+  [].forEach.call(document.querySelectorAll('.emo'), function(sp){
+    var t = sp.querySelector('.emo-t'), e = t ? t.textContent : '';
+    if(!e) return;
+    sp.innerHTML = ckEmoSvg(e) + '<span class="emo-t"></span>'; sp.lastChild.textContent = e;
+  });
+  if(ckEmoStart.on) ckEmoScan(document.body);
+}
+function ckEiSvg(k){
+  var n = CK_EI_MAP[k]; if(!n || !CK_EI_SVG[n]) return '';
+  return '<svg class="ico ei" viewBox="0 0 24 24" fill="' + (k === '💜' ? 'currentColor' : 'none') + '" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + CK_EI_SVG[n] + '</svg>';
+}
 function ckUserAppHead(token){
+  ckEiOn();   // 💜 v211: 絵文字を線のアイコンに
   try{
     if(!document.querySelector('meta[name="apple-mobile-web-app-capable"]')){
       var m = document.createElement('meta'); m.name = 'apple-mobile-web-app-capable'; m.content = 'yes'; document.head.appendChild(m);
     }
-    var tt = document.querySelector('meta[name="apple-mobile-web-app-title"]'); if(tt) tt.content = 'NAVIGATOR Beauty';
+    // 💜 v204: ホーム画面の名前は「N Beauty」、アイコンは白地に紫のハート（icon-nb-*）
+    var tt = document.querySelector('meta[name="apple-mobile-web-app-title"]'); if(tt) tt.content = 'N Beauty';
+    var ti = document.querySelector('link[rel="apple-touch-icon"]'); if(ti) ti.href = './icon-nb-180.png?v=204';
+    Array.prototype.forEach.call(document.querySelectorAll('link[rel="icon"]'), function(l){
+      l.href = './icon-nb-' + ((String(l.sizes).indexOf('32') >= 0) ? '32' : '192') + '.png?v=204';
+    });
     if(!document.querySelector('link[rel="manifest"]')){
       var base = location.href.split('#')[0].replace(/[^\/]*$/, '');
-      var mf = { name: 'NAVIGATOR Beauty', short_name: 'NAVIGATOR Beauty', start_url: cardUrl(token), scope: base, display: 'standalone',
+      var mf = { name: 'N Beauty', short_name: 'N Beauty', start_url: cardUrl(token), scope: base, display: 'standalone',
         background_color: '#f2f2f3', theme_color: '#f2f2f3',
-        icons: [{ src: base + 'icon-192.png', sizes: '192x192', type: 'image/png' }, { src: base + 'icon-512.png', sizes: '512x512', type: 'image/png' }] };
+        icons: [{ src: base + 'icon-nb-192.png?v=204', sizes: '192x192', type: 'image/png' }, { src: base + 'icon-nb-512.png?v=204', sizes: '512x512', type: 'image/png' }] };
       var l = document.createElement('link'); l.rel = 'manifest'; l.href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify(mf));
       document.head.appendChild(l);
     }
@@ -18298,18 +18415,22 @@ var gCsCfg = null;
 function ckCsUi(c){
   if(window.__ckCsUi === true) return true;
   var g = gCsCfg; if(!g) return false;
-  c = c || (gUa && gUa.c) || {};
-  // 💜 v199: ユニオンで「相談を全員に」（un.{ユニオン}.cs === 'all'）。前の csOpen は REVE の全員の意味
-  var u = (g.un || {})[c.union || ''] || {};
-  return u.cs === 'all' || (g.open === true && c.union === 'REVE') || (g.nos || []).map(function(x){ return String(x).toUpperCase(); }).indexOf(String(c.no || '').toUpperCase()) >= 0;
+  return ckCsHit(g, c || (gUa && gUa.c) || {});
+}
+// 💜 v199: ユニオンで「相談を全員に」（un.{ユニオン}.cs === 'all'）。前の csOpen は REVE の全員の意味
+// 💜 v201: ユニオンの「相談を試すお客さん」（un.{ユニオン}.csNos。ユニオン管理者・リーダーが決める）も
+function ckCsHit(g, c){
+  var u = (g.un || {})[c.union || ''] || {}, no = String(c.no || '').toUpperCase(), has = function(a){ return (a || []).map(function(x){ return String(x).toUpperCase(); }).indexOf(no) >= 0; };
+  // 💜 v207: 「INVITATION を試すメンバー」（un.{ユニオン}.nos）が招待したお客さんにも、相談を出す（試すお客さんの番号を1人ずつ入れなくてよい）
+  var rf = String(c.referrerNo || '').toUpperCase(), hasRf = !!rf && (u.nos || []).map(function(x){ return String(x).toUpperCase(); }).indexOf(rf) >= 0;
+  return u.cs === 'all' || (g.open === true && c.union === 'REVE') || (!!no && (has(g.nos) || has(u.csNos))) || hasRf;
 }
 // 💜 v198: お客さんのアプリでは、相談がもう出ている人は30分覚える。まだ出ていない人は1分で読み直す（オーナーが番号を足したら、開き直すとすぐ出るように）
 function ckCsCfgLoad(c){
   try{
     var o = JSON.parse(localStorage.getItem('bci_cs_cfg') || 'null');
     if(o && o.g){
-      var no = c && c.no ? String(c.no).toUpperCase() : '';
-      var on = !c || ((o.g.un || {})[c.union || ''] || {}).cs === 'all' || (o.g.open === true && c.union === 'REVE') || (o.g.nos || []).map(function(x){ return String(x).toUpperCase(); }).indexOf(no) >= 0;
+      var on = !c || ckCsHit(o.g, c);
       if(Date.now() - o.at < (on ? 30 * 60000 : 60000)){ gCsCfg = o.g; return Promise.resolve(gCsCfg); }
     }
   }catch(e){}
@@ -18318,11 +18439,17 @@ function ckCsCfgLoad(c){
     gCsCfg = { open: d.csOpen === true, nos: d.csNos || [], un: d.un || {} };
     try{ localStorage.setItem('bci_cs_cfg', JSON.stringify({ at: Date.now(), g: gCsCfg })); }catch(e){}
     return gCsCfg;
-  }).catch(function(){ gCsCfg = { open: false, nos: [] }; return gCsCfg; });
+  }).catch(function(){
+    // 💜 v207: 読めなかった時（ホーム画面から開いた直後など）は、前に読んだ設定を使う（古くても）。何もない時だけ「出さない」
+    var o = null; try{ o = JSON.parse(localStorage.getItem('bci_cs_cfg') || 'null'); }catch(e){}
+    gCsCfg = o && o.g ? o.g : { open: false, nos: [] }; gCsCfg.fail = !(o && o.g); return gCsCfg;
+  });
 }
 function ckCsTags(){ return [['skin', 'スキンケア'], ['inner', '体内ケア'], ['body', 'ボディマネジメント'], ['bust', 'バストアップ']]; }
 function ckCsOn(un){ return !!un; }
-function ckCsTagN(k){ var T = ckCsTags(); for(var i = 0; i < T.length; i++) if(T[i][0] === k) return T[i][1]; return ''; }
+function ckCsTagN(k){ var T = ckCsTags(); for(var i = 0; i < T.length; i++) if(T[i][0] === k) return T[i][1]; return k && k !== 'other' ? String(k) : ''; }   // 💜 v202: 自由に足した分野は、その言葉のまま
+// 💜 v202: スタッフの得意分野のチップ（決まった4つ＋そのユニオンのスタッフが自由に足した分野）
+function ckCsTagList(staff){ var T = ckCsTags().slice(), have = T.map(function(t){ return t[0]; }); (staff || []).forEach(function(x){ (x.tags || []).forEach(function(t){ if(have.indexOf(t) < 0){ have.push(t); T.push([t, t]); } }); }); return T; }
 var gDev = null;   // { p: Promise, auth, db, uid }
 function ckDev(){
   if(gDev) return gDev.p;
@@ -18357,9 +18484,25 @@ function ckBindEnsure(token){
     }, function(e){ return e && e.code === 'permission-denied' ? 'other' : 'na'; });
   }).catch(function(){ return 'na'; });
 }
-function ckBindStart(c, token){
+var gBindAt = 0;
+function ckBindStart(c, token, again){
+  gBindAt = Date.now();
   // 💜 v199: 相談を出す人だけ、端末をひもづける（出ない人は匿名ログインも読み込みもしない）
-  ckCsCfgLoad(c).then(function(){ return ckCsUi(c) ? ckBindEnsure(token) : 'na'; }).then(function(st){
+  // 💜 v207: 設定か端末の確認が失敗した時は、4秒あけて1回だけ読み直す（ホーム画面から開いた直後は、まだつながっていないことがある）
+  ckCsCfgLoad(c).then(function(g){
+    var n = +again || 0;
+    if(g && g.fail && n < 2){ setTimeout(function(){ if(gUa && gUa.token === token) ckBindStart(c, token, n + 1); }, 4000); }
+    if(!ckCsUi(c)) return 'na';
+    // 💜 v210: 相談を出す人には、端末の確認を待たずにタブを先に出す（確認が終わらないと、タブが出ないままだった・T-008）
+    if(gUa && gUa.token === token && gUa.bind !== 'mine'){ gUa.bind = 'wait'; ckCsMount(); }
+    // 確認が8秒たっても終わらない時は「確かめられない」にして、やり直す（匿名ログインが止まっていることがある）
+    return new Promise(function(ok){
+      var t = setTimeout(function(){ gDev = null; ok('na'); }, 8000);
+      ckBindEnsure(token).then(function(x){ clearTimeout(t); ok(x); });
+    });
+  }).then(function(st){
+    var n = +again || 0;
+    if(st === 'na' && ckCsUi(c) && n < 2){ setTimeout(function(){ if(gUa && gUa.token === token) ckBindStart(c, token, n + 1); }, 4000); }
     if(!gUa || gUa.token !== token) return;
     gUa.bind = st;
     ckCsMount();
@@ -18402,6 +18545,7 @@ function ckCsDraw(){
   var el = $('csArea'); if(!el || !gUa) return;
   var dot = document.querySelector('.ua-dot[data-dot="cs"]');
   if(gUa.bind === 'other'){ el.innerHTML = '<div class="dv-note">📱 この会員証は、別のスマホで使われています。相談は、ひとつのスマホだけで使えます。このスマホで使う時は、会場でスタッフに「端末の付け替え」を頼んでください。</div>'; return; }
+  if(gUa.bind === 'wait'){ el.innerHTML = '<p class="ua-p">相談の準備をしています…</p>'; return; }   // 💜 v210
   if(gUa.bind !== 'mine'){ el.innerHTML = '<p class="ua-p">今は相談を使えません。電波の良い所で、開き直してください。</p>'; return; }
   if(!gCs || gCs.token !== gUa.token){ el.innerHTML = '<p class="ua-p">読み込み中…</p>'; return; }
   var T = gCs.threads;
@@ -18437,7 +18581,7 @@ function ckCsPick(){
       A = A.map(function(x){ return { x: x, met: !!met[btNameKey(x.name)], rec: !!want && (x.tags || []).indexOf(want) >= 0 }; })
         .sort(function(p, q){ return (p.x.off - q.x.off) || (q.met - p.met) || (q.rec - p.rec) || ((p.x.ord || 0) - (q.x.ord || 0)); });
       modal('<h2>だれに相談する？</h2><div class="ulg-chips" id="csFlt"><button type="button" data-v=""' + (!flt ? ' class="on"' : '') + '>すべて</button>'
-        + ckCsTags().map(function(t){ return '<button type="button" data-v="' + t[0] + '"' + (flt === t[0] ? ' class="on"' : '') + '>' + t[1] + '</button>'; }).join('') + '</div>'
+        + ckCsTagList(L).map(function(t){ return '<button type="button" data-v="' + esc(t[0]) + '"' + (flt === t[0] ? ' class="on"' : '') + '>' + esc(t[1]) + '</button>'; }).join('') + '</div>'
         + '<div class="cs-wrap">' + (A.length ? A.map(function(r, i){ var x = r.x;
             return '<button type="button" class="cs-st" data-st="' + i + '"' + (x.off ? ' disabled' : '') + '><span class="cs-av">' + esc(String(x.name || '?').replace(/^見本\s*/, '').charAt(0)) + '</span><span class="cs-b">'
               + '<b>' + esc(x.name || '') + (r.met ? '<span class="cs-bdg">DAYで担当した人</span>' : r.rec ? '<span class="cs-bdg">おすすめ</span>' : '') + '</b>'
@@ -18455,7 +18599,7 @@ function ckCsPick(){
 function ckCsCompose(st){
   var c = gUa.c, tk = gUa.token, topic = (st.tags || [])[0] || 'other';
   modal('<h2>' + esc(st.name) + ' さんに相談</h2>'
-    + '<label>なんの相談？</label><div class="ulg-chips" id="csTp">' + (st.tags || []).concat(['other']).map(function(t){ return '<button type="button" data-v="' + t + '"' + (t === topic ? ' class="on"' : '') + '>' + esc(t === 'other' ? 'その他' : ckCsTagN(t)) + '</button>'; }).join('') + '</div>'
+    + '<label>なんの相談？</label><div class="ulg-chips" id="csTp">' + (st.tags || []).concat(['other']).map(function(t){ return '<button type="button" data-v="' + esc(t) + '"' + (t === topic ? ' class="on"' : '') + '>' + esc(t === 'other' ? 'その他' : ckCsTagN(t)) + '</button>'; }).join('') + '</div>'
     + '<label for="csTx" style="margin-top:10px;">相談（1000文字まで）</label><textarea id="csTx" rows="5" maxlength="1000" placeholder="例: 冬になると、夜に保湿しても朝つっぱります。順番や量を変えた方がいいですか？"></textarea>'
     + '<p class="bt-note">相談の中身は、' + esc(st.name) + ' さんと運営（オーナー）が見ます。紹介者には見えません。</p>'
     + '<div class="btns"><button id="csCx">もどる</button><button class="primary" id="csGo">送る</button></div>', true);
@@ -18508,7 +18652,7 @@ function ckCsOpen(th){
   if(gCs && gCs.unsub){ try{ gCs.unsub(); }catch(e){} gCs.unsub = null; }
   modal('<h2>' + esc(th.sName || '') + ' さん</h2><p class="bt-note">' + esc(ckCsTagN(th.topic) || 'その他') + (th.st === 'done' ? ' ・ 解決済み' : '') + '</p>'
     + '<div class="cs-chat" id="csChat"><p class="cs-tm">読み込み中…</p></div>'
-    + (th.stop ? '<p class="bt-note">このスタッフを止めています。</p>' : '<label for="csRe" class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);">メッセージ</label><textarea id="csRe" rows="2" maxlength="1000" placeholder="メッセージを書く"></textarea>' + ckCsPhHtml('cs'))
+    + (th.stop ? '<p class="bt-note">このスタッフを止めています。<button type="button" id="csResume" style="margin-left:6px;">再開する</button></p>' : '<label for="csRe" class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);">メッセージ</label><textarea id="csRe" rows="2" maxlength="1000" placeholder="メッセージを書く"></textarea>' + ckCsPhHtml('cs'))
     // v182: スマホではボタンの帯が下に貼り付くので、解決・止める・報告は帯より前に置く（後ろだと帯の下に隠れる）
     + '<div class="cs-acts">' + (th.st !== 'done' ? '<button type="button" id="csDone">解決した</button>' : '') + (th.stop ? '' : '<button type="button" id="csStop">このスタッフを止める</button>') + (th.rep ? '' : '<button type="button" id="csRep">報告</button>') + '</div>'
     + '<div class="btns"><button id="csCl">閉じる</button>' + (th.stop ? '' : '<button class="primary" id="csSend">送る</button>') + '</div>', true);
@@ -18537,6 +18681,13 @@ function ckCsOpen(th){
         .catch(function(e){ $('csSend').disabled = false; toast(permMsg(e, '送れませんでした')); });
     };
     if($('csDone')) $('csDone').onclick = function(){ var t2 = Date.now(); ref.update({ st: 'done', upAt: t2 }).then(function(){ th.st = 'done'; th.upAt = t2; toast('解決にしました'); close(); }).catch(function(e){ toast(permMsg(e, '変えられませんでした')); }); };
+    // 💜 v208: 止めたスタッフとの相談を、お客さんが再開できる（Slack 林さんの要望）
+    if($('csResume')) $('csResume').onclick = function(){
+      if(!window.confirm(th.sName + ' さんとの相談を再開しますか？\nまた、このスタッフからメッセージが届くようになります。')) return;
+      var b = d.db.batch(), t2 = Date.now();
+      b.update(ref, { stop: false, upAt: t2 }); b['delete'](d.db.collection('ckDmStop').doc(th.tk + '_' + th.sUid));
+      b.commit().then(function(){ th.stop = false; toast('再開しました'); close(); ckCsOpen(th); }).catch(function(e){ toast(permMsg(e, '再開できませんでした')); });
+    };
     if($('csStop')) $('csStop').onclick = function(){
       if(!window.confirm(th.sName + ' さんからのメッセージを止めますか？\nこのスタッフからは、もう届かなくなります。')) return;
       var b = d.db.batch(), t2 = Date.now();
@@ -18659,7 +18810,7 @@ function btDmStart(){
 function btDmFirst(u){
   var me = gBt, my = (me.cs || []).filter(function(x){ return x.uid === gUser.uid; })[0] || {};
   modal('<h2>' + esc(u.name) + ' さんに送る</h2>'
-    + '<label>なんの話？</label><div class="ulg-chips" id="dmTp">' + (my.tags || []).concat(['other']).map(function(t, i){ return '<button type="button" data-v="' + t + '"' + (i === 0 ? ' class="on"' : '') + '>' + esc(t === 'other' ? 'その他' : ckCsTagN(t)) + '</button>'; }).join('') + '</div>'
+    + '<label>なんの話？</label><div class="ulg-chips" id="dmTp">' + (my.tags || []).concat(['other']).map(function(t, i){ return '<button type="button" data-v="' + esc(t) + '"' + (i === 0 ? ' class="on"' : '') + '>' + esc(t === 'other' ? 'その他' : ckCsTagN(t)) + '</button>'; }).join('') + '</div>'
     + '<label for="dmFt" style="margin-top:10px;">メッセージ（1000文字まで）</label><textarea id="dmFt" rows="4" maxlength="1000" placeholder="例: この前の DAY ではありがとうございました。その後、乾燥はどうですか？"></textarea>'
     + '<div class="btns"><button id="dmFx">もどる</button><button class="primary" id="dmFgo">送る</button></div>', true);
   var topic = (my.tags || [])[0] || 'other';
@@ -18730,7 +18881,7 @@ function btDsDraw(){
     + '<div><b class="mono">' + (d.avgFirstMin == null ? '—' : d.avgFirstMin < 60 ? d.avgFirstMin + '分' : Math.round(d.avgFirstMin / 6) / 10 + '時間') + '</b><small>最初の返事まで（平均）</small></div>'
     + '<div><b class="mono">' + (d.noReply || 0) + '</b><small>まだ返事のない相談</small></div>'
     + '<div><b class="mono">' + (d.open || 0) + ' / ' + (d.done || 0) + '</b><small>続いている / 解決済み</small></div></div>'
-    + '<p class="bt-note">分野：' + ckCsTags().concat([['other', 'その他']]).map(function(t){ return esc(t[1]) + ' ' + (tp[t[0]] || 0); }).join(' ・ ')
+    + '<p class="bt-note">分野：' + ckCsTags().concat([['other', 'その他']]).concat(Object.keys(tp).filter(function(k){ return k !== 'other' && ckCsTags().every(function(t){ return t[0] !== k; }); }).map(function(k){ return [k, k]; })).map(function(t){ return esc(t[1]) + ' ' + (tp[t[0]] || 0); }).join(' ・ ')
     + ' ／ スタッフから先に送った ' + (d.byStaff || 0) + ' ・ 止められた ' + (d.stop || 0) + (d.rep ? ' ・ <b>未対応の報告 ' + d.rep + '</b>' : '') + '</p>'
     + '<p class="bt-note">📷 相談の写真（これまで）：' + (d.imgN || 0) + '枚 ・ 約' + ((d.imgKB || 0) < 1024 ? (d.imgKB || 0) + 'KB' : Math.round((d.imgKB || 0) / 102.4) / 10 + 'MB') + '</p>';
 }
@@ -18792,13 +18943,17 @@ function btDrOpen(th){
 function btJnDraw(){
   var box = $('btJn'), me = gBt;
   if(!box || !me) return;
-  if(!isOwner()){ box.classList.add('hide'); box.innerHTML = ''; return; }
+  if(!(isOwner() || isCoreAdmin(me.un) || isLeader(me.un))){ box.classList.add('hide'); box.innerHTML = ''; return; }   // 💜 v201: ユニオン管理者・リーダーも、自分のユニオンの分を
   box.classList.remove('hide');
   var u = ckBun(me.un), yn = function(v){ return v ? '<b>オン</b>' : 'オフ'; };
-  box.innerHTML = '<h3>💜 ユニオンごとの Beauty' + hq('ユニオンごとに、Beauty を使うか・INVITATION と相談を全員に出すか・登録したらすぐカードを使えるかを決めます（オーナーだけ）。確認メンバー・試す会員番号の人は、オフのユニオンでも先に試せます。') + '</h3>'
-    + '<p class="bt-note">' + esc(me.un) + '：Beauty を使う ' + yn(u.on === true) + ' ・ INVITATION を全員に ' + yn(u.inv === 'all') + ' ・ 相談を全員に ' + yn(u.cs === 'all') + ' ・ すぐカード ' + yn(u.instant === true) + '</p>'
-    + '<div class="btns" style="justify-content:flex-start;margin:6px 0 0;"><button type="button" id="btBunGo">ユニオンごとに決める</button></div>';
-  $('btBunGo').onclick = ckBunModal;
+  var nI = (u.nos || []).length, nC = (u.csNos || []).length;
+  box.innerHTML = '<h3>💜 ' + esc(me.un) + ' の Beauty の設定' + hq('Beauty を使うか・INVITATION と相談を全員に出すか・登録したらすぐカードを使えるか、と、先に試す人を決めます。決められるのは、このユニオンのユニオン管理者・リーダーとオーナーです。') + '</h3>'
+    + '<p class="bt-note">Beauty を使う ' + yn(u.on === true) + ' ・ INVITATION を全員に ' + yn(u.inv === 'all') + ' ・ 相談を全員に ' + yn(u.cs === 'all') + ' ・ すぐカード ' + yn(u.instant === true)
+    + '<br>INVITATION を試すメンバー：' + nI + '人 ・ 相談を試すお客さん：' + nC + '人</p>'
+    + '<div class="btns" style="justify-content:flex-start;margin:6px 0 0;"><button type="button" id="btBunOne">設定を変える</button>'
+    + (isOwner() ? '<button type="button" id="btBunGo">全部のユニオン（オーナー）</button>' : '') + '</div>';
+  $('btBunOne').onclick = function(){ ckBunOneModal(me.un); };
+  if($('btBunGo')) $('btBunGo').onclick = ckBunModal;
 }
 // 💜 v199: ユニオンごとの Beauty（オーナーだけ）。全部のユニオンを1つの表で
 var BUN_COLS = [['on', 'Beauty を使う', 'そのユニオンの DAY HOST・管理者・リーダーが Beauty を使える'], ['inv', 'INVITATION を全員に', 'ビジネスメンバー全員の会員証に紹介者のQR'], ['cs', '相談を全員に', 'お客さん全員のアプリに「相談」'], ['instant', 'すぐカード', '登録したら、受付なしでカードを使える']];
@@ -18822,6 +18977,78 @@ function ckBunModal(){
         gBeautyUn = U; try{ localStorage.removeItem('bci_cs_cfg'); localStorage.removeItem('bci_bty_nos'); }catch(e){}
         closeModal(); toast('保存しました。お客さん・メンバーがアプリを開き直すと変わります'); ckBtApply(); if(gBt) btDraw();
       }).catch(function(e){ $('bunGo').disabled = false; toast(permMsg(e, '保存できませんでした。ルールの反映を確かめてください')); });
+    };
+  }).catch(function(e){ toast(permMsg(e, '読めませんでした')); });
+}
+// 💜 v201: 1つのユニオンの Beauty の設定（ユニオン管理者・リーダー・オーナー）。4つのスイッチと、先に試す人
+//   nos＝INVITATION を出すメンバーの会員番号、csNos＝相談を出すお客さんの会員番号（どちらも un.{ユニオン} の中）
+function ckBunNos(v, max){ return String(v || '').split(/[\s,、，]+/).map(function(x){ return x.trim().toUpperCase(); }).filter(function(x, i, a){ return x && a.indexOf(x) === i; }).slice(0, max); }
+function ckBunOneModal(un){
+  if(!(isOwner() || isCoreAdmin(un) || isLeader(un))) return;
+  db.collection('checkinConfig').doc('beauty').get().then(function(sn){
+    var d = sn.exists ? (sn.data() || {}) : {}, U = JSON.parse(JSON.stringify(d.un || {})), u = U[un] || {};
+    if(un === 'REVE' && d.csOpen === true && !u.cs) u.cs = 'all';
+    if(typeof u.instant !== 'boolean') u.instant = d.instant === true;
+    var cb = function(k, t, sub){ return '<label class="bun1-c"><input type="checkbox" id="bun1_' + k + '"' + (ckBunVal(u, k) ? ' checked' : '') + '> <span><b>' + esc(t) + '</b><br><small>' + esc(sub) + '</small></span></label>'; };
+    modal('<h2>💜 ' + esc(un) + ' の Beauty の設定</h2>'
+      + '<p class="bt-note">チェックを入れて「保存」。オフの間も、下の「試す人」に入れた人は先に使えます。</p>'
+      + cb('on', 'Beauty を使う', 'このユニオンの DAY HOST・ユニオン管理者・リーダーが、Beauty スタッフを使える')
+      + cb('inv', 'INVITATION を全員に', 'ビジネスメンバー全員の会員証に、お客さんを招待するQR')
+      + cb('cs', '相談を全員に', 'お客さん全員のアプリに「相談」')
+      + cb('instant', 'すぐカード', 'お客さんが登録したら、受付なしでカードを使える')
+      + '<h3 style="margin-top:14px;">INVITATION を試すメンバー</h3><p class="bt-note">「INVITATION を全員に」がオフの間は、ここの会員番号の人にだけ出ます（例：GR0012）。</p>'
+      + '<textarea id="bun1Nos" rows="2" placeholder="会員番号を、で区切って">' + esc((u.nos || []).join(', ')) + '</textarea>'
+      + '<div class="btns" style="justify-content:flex-start;margin:4px 0 0;"><button type="button" id="bun1MemGo">名簿から選ぶ</button></div><div id="bun1Mem"></div>'
+      + '<h3 style="margin-top:14px;">相談を試すお客さん</h3><p class="bt-note">「相談を全員に」がオフの間は、ここのお客さんにだけ「相談」が出ます。</p>'
+      + '<textarea id="bun1Cs" rows="2" placeholder="お客さんの会員番号を、で区切って">' + esc((u.csNos || []).join(', ')) + '</textarea>'
+      + '<div class="btns" style="justify-content:flex-start;margin:4px 0 0;"><button type="button" id="bun1UsrGo">お客さんから選ぶ</button></div><div id="bun1Usr"></div>'
+      + '<div class="btns"><button id="bun1X">キャンセル</button><button class="primary" id="bun1Go">保存</button></div>', true);
+    // 名簿・お客さんの一覧から選ぶ（チェックで番号を足す・外す）
+    var picker = function(btn, boxId, taId, load){
+      $(btn).onclick = function(){
+        $(btn).disabled = true;
+        load().then(function(rows){
+          var box = $(boxId);
+          box.innerHTML = '<input type="text" id="' + boxId + 'Q" placeholder="名前で絞る" style="width:100%;margin-top:6px;"><div class="bun1-l" id="' + boxId + 'L"></div>';
+          var paint = function(){
+            var q = $(boxId + 'Q').value.replace(/[\s　]/g, ''), cur = ckBunNos($(taId).value, 300);
+            var hit = rows.filter(function(r){ return !q || r.name.replace(/[\s　]/g, '').indexOf(q) >= 0; }).slice(0, 60);
+            $(boxId + 'L').innerHTML = hit.length ? hit.map(function(r, i){ return '<label><input type="checkbox" data-no="' + esc(r.no) + '"' + (cur.indexOf(r.no) >= 0 ? ' checked' : '') + '> ' + esc(r.name) + ' <span class="pill n mono">' + esc(r.no) + '</span></label>'; }).join('') : '<p class="bt-note">いません。</p>';
+            Array.prototype.forEach.call($(boxId + 'L').querySelectorAll('[data-no]'), function(x){ x.onchange = function(){
+              var no = x.getAttribute('data-no'), a = ckBunNos($(taId).value, 300).filter(function(y){ return y !== no; });
+              if(x.checked) a.push(no);
+              $(taId).value = a.join(', ');
+            }; });
+          };
+          $(boxId + 'Q').oninput = paint; paint();
+        }).catch(function(e){ $(btn).disabled = false; toast(permMsg(e, '読めませんでした。番号を手で入れてください')); });
+      };
+    };
+    picker('bun1MemGo', 'bun1Mem', 'bun1Nos', function(){
+      return db.collection('checkinMembers').where('union', '==', un).get().then(function(qs){
+        var a = []; qs.forEach(function(x){ var m = x.data() || {}; if(m.active !== false && !m.trainee) a.push({ no: String(m.no || x.id).toUpperCase(), name: m.name || '' }); });
+        return a.sort(function(p, q){ return p.no < q.no ? -1 : 1; });
+      });
+    });
+    picker('bun1UsrGo', 'bun1Usr', 'bun1Cs', function(){
+      return db.collection('checkinUsers').where('union', '==', un).get().then(function(qs){
+        var a = []; qs.forEach(function(x){ var m = x.data() || {}; if(m.active !== false) a.push({ no: String(x.id).toUpperCase(), name: m.name || '' }); });
+        return a.sort(function(p, q){ return p.name < q.name ? -1 : 1; });
+      });
+    });
+    $('bun1X').onclick = closeModal;
+    $('bun1Go').onclick = function(){
+      var nu = {};
+      BUN_COLS.forEach(function(c){ var on = $('bun1_' + c[0]).checked; nu[c[0]] = c[0] === 'inv' || c[0] === 'cs' ? (on ? 'all' : 'test') : on; });
+      nu.nos = ckBunNos($('bun1Nos').value, 300); nu.csNos = ckBunNos($('bun1Cs').value, 100);
+      U[un] = nu;
+      $('bun1Go').disabled = true;
+      // オーナー以外は「自分のユニオンの分だけ」をルールで確かめる（eu＝変えたユニオン）
+      db.collection('checkinConfig').doc('beauty').update({ un: U, eu: un, by: gUser.uid, at: FV.serverTimestamp() }).then(function(){
+        gBeautyUn = U; if(gCsCfg) gCsCfg.un = U;
+        try{ localStorage.removeItem('bci_cs_cfg'); localStorage.removeItem('bci_bty_nos'); }catch(e){}
+        closeModal(); toast('保存しました。メンバー・お客さんがアプリを開き直すと変わります'); ckBtApply(); if(gBt) btDraw();
+      }).catch(function(e){ $('bun1Go').disabled = false; toast(permMsg(e, '保存できませんでした。ルールの反映をオーナーに確かめてください')); });
     };
   }).catch(function(e){ toast(permMsg(e, '読めませんでした')); });
 }
@@ -18921,15 +19148,32 @@ function btCsDraw(){
 // 足す・直す。足す時は、このユニオンの NAVIGATOR のアカウントから選ぶ
 function btCsEdit(x){
   var me = gBt, un = me.un, tags = x ? (x.tags || []).slice() : [];
+  // ほかのスタッフが足した分野も、選べるように出す
+  var extra = ckCsTagList(me.cs || []).concat(tags.map(function(t){ return [t, t]; })).map(function(t){ return t[0]; }).filter(function(k, i, a){ return a.indexOf(k) === i && ckCsTags().every(function(t){ return t[0] !== k; }); });
+  var chips = function(){ return ckCsTags().concat(extra.map(function(k){ return [k, k]; })).map(function(t){ return '<button type="button" data-v="' + esc(t[0]) + '"' + (tags.indexOf(t[0]) >= 0 ? ' class="on"' : '') + '>' + esc(t[1]) + '</button>'; }).join(''); };
   var draw = function(users){
     var sel = x ? '<p><b>' + esc(x.name) + '</b></p>'
       : (users.length ? '<label>だれ？</label><div class="cs-pick" id="csWho">' + users.map(function(u, i){ return '<label><input type="radio" name="csWho" value="' + i + '"> ' + esc(u.name) + '</label>'; }).join('') + '</div>'
         : '<p class="bt-note">足せる人がいません（このユニオンの NAVIGATOR のアカウントがある人から選びます）。</p>');
     modal('<h2>' + (x ? '💬 スタッフを直す' : '💬 相談を受けるスタッフを足す') + '</h2>' + sel
-      + '<label>得意分野（いくつでも）</label><div class="ulg-chips" id="csTags">' + ckCsTags().map(function(t){ return '<button type="button" data-v="' + t[0] + '"' + (tags.indexOf(t[0]) >= 0 ? ' class="on"' : '') + '>' + t[1] + '</button>'; }).join('') + '</div>'
+      + '<label>得意分野（いくつでも）</label><div class="ulg-chips" id="csTags">' + chips() + '</div>'
+      + '<div style="display:flex;gap:6px;margin-top:6px;"><input type="text" id="csTagNew" maxlength="15" placeholder="ほかの分野を足す（例: 毛穴ケア）" style="flex:1;min-width:0;"><button type="button" id="csTagAdd">＋ 足す</button></div>'
       + '<label for="csBio" style="margin-top:10px;">ひとこと（60文字まで・お客さんに見えます）</label><input type="text" id="csBio" maxlength="60" value="' + esc(x ? x.bio || '' : '') + '" placeholder="例: 乾燥肌のケアならおまかせください">'
       + '<div class="btns"><button id="csX">キャンセル</button><button class="primary" id="csGo">保存</button></div>', true);
     $('csTags').onclick = function(e){ var b = e.target.closest ? e.target.closest('button[data-v]') : null; if(!b) return; var v = b.getAttribute('data-v'), i = tags.indexOf(v); if(i >= 0) tags.splice(i, 1); else tags.push(v); b.classList.toggle('on', i < 0); };
+    // 💜 v202: 決まった4つにない分野を、自由に足す（15文字まで・8つまで）
+    var addTag = function(){
+      var v = $('csTagNew').value.replace(/\s+/g, ' ').trim().slice(0, 15);
+      if(!v) return;
+      var ws = CK_LG_WARN.filter(function(w){ return v.indexOf(w) >= 0; });
+      if(ws.length){ toast('効果をうたう言葉（' + ws.join('・') + '）は使えません'); return; }
+      ckCsTags().forEach(function(t){ if(t[1] === v) v = t[0]; });
+      if(tags.indexOf(v) < 0){ if(tags.length >= 8){ toast('得意分野は8つまでです'); return; } tags.push(v); }
+      if(extra.indexOf(v) < 0 && ckCsTags().every(function(t){ return t[0] !== v; })) extra.push(v);
+      $('csTags').innerHTML = chips(); $('csTagNew').value = '';
+    };
+    $('csTagAdd').onclick = addTag;
+    $('csTagNew').onkeydown = function(e){ if(e.key === 'Enter'){ e.preventDefault(); addTag(); } };
     $('csX').onclick = closeModal;
     $('csGo').onclick = function(){
       var who = x || null;
@@ -18938,7 +19182,7 @@ function btCsEdit(x){
       var bio = $('csBio').value.replace(/\s+/g, ' ').trim().slice(0, 60);
       var ws = CK_LG_WARN.filter(function(w){ return bio.indexOf(w) >= 0; });
       if(ws.length){ toast('効果をうたう言葉（' + ws.join('・') + '）は使えません'); return; }
-      var d = { name: String(who.name || '').slice(0, 40), tags: ckCsTags().map(function(t){ return t[0]; }).filter(function(k){ return tags.indexOf(k) >= 0; }), bio: bio,
+      var d = { name: String(who.name || '').slice(0, 40), tags: ckCsTags().map(function(t){ return t[0]; }).concat(extra).filter(function(k){ return tags.indexOf(k) >= 0; }).slice(0, 8), bio: bio,
         off: x ? !!x.off : false, ord: x ? (x.ord || 0) : (me.cs.length ? Math.max.apply(null, me.cs.map(function(y){ return y.ord || 0; })) + 1 : 1), by: gUser.uid, at: FV.serverTimestamp() };
       $('csGo').disabled = true;
       db.collection('ckCs').doc(un).collection('s').doc(who.uid).set(d).then(function(){
