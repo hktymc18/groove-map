@@ -296,3 +296,27 @@ exports.navMcp = onRequest({ region: 'asia-northeast1', memory: '256MiB', invoke
     if (r.body === '' || r.body == null) res.end(); else if (typeof r.body === 'string') res.send(r.body); else res.json(r.body);
   } catch (e) { console.log('navMcp error ' + e); res.status(500).json({ error: 'internal' }); }
 });
+
+// ── 2026-12: 💬 マイブー（/myboo/）の頭。Claude と話す・覚える・振り返る（中身は boo.js・説明は docs/myboo.md）──
+//   呼び出し型（onCall）なので、Firebase のログインを関数の入口で確かめる。匿名ログインは断る。
+//   鍵はシークレット ANTHROPIC_API_KEY（firebase functions:secrets:set ANTHROPIC_API_KEY）。リポジトリには書かない。
+const { onCall, HttpsError } = require('firebase-functions/v2/https');
+const boo = require('./boo');
+const ANTHROPIC_API_KEY = defineSecret('ANTHROPIC_API_KEY');
+let booClient = null;
+// 拒否された時は、Anthropic 側が別のモデルで答え直す（fallbacks: 'default'）
+function booClaude(params) {
+  if (!booClient) { const m = require('@anthropic-ai/sdk'); const Anthropic = m.default || m; booClient = new Anthropic({ apiKey: ANTHROPIC_API_KEY.value() }); }
+  return booClient.beta.messages.create(Object.assign({ betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }, params));
+}
+exports.booTalk = onCall({ region: 'asia-northeast1', memory: '256MiB', secrets: [ANTHROPIC_API_KEY], invoker: 'public', maxInstances: 3, timeoutSeconds: 120 }, async (req) => {
+  const prov = req.auth && req.auth.token && req.auth.token.firebase ? req.auth.token.firebase.sign_in_provider : '';
+  if (!req.auth || prov === 'anonymous') throw new HttpsError('unauthenticated', 'ログインしてください');
+  try {
+    return await boo.handle(admin.firestore(), req.auth.uid, req.data, { claude: booClaude, now: Date.now() });
+  } catch (e) {
+    if (e && e.boo) throw new HttpsError(e.code, e.message);
+    console.log('booTalk error ' + e);
+    throw new HttpsError('internal', 'うまく返事ができませんでした。少し待ってからもう一度送ってください');
+  }
+});

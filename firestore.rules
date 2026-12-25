@@ -2088,5 +2088,60 @@ service cloud.firestore {
                          && request.resource.data.passedAt == request.time ) ) ) );
       allow delete: if false;
     }
+
+    // ============ 💬 マイブー（/myboo/・2026-12）============
+    //   中身は functions/boo.js・説明は docs/myboo.md。
+    //   ・使える人＝オーナー、または booAccess/{uid} がある人（退会・名簿で無効の人は使えない。pod と同じ）
+    //   ・会話・覚え書き・使った量・振り返りは、関数（booTalk）だけが書く。アプリからは読む・消すだけ
+    //     （アプリから Claude の発言を作れないようにするため）
+    //   ・キャラ（booChars）は運ぶ人が書く。会員は公開（pub）のものだけ読む（一覧は where('pub','==',true) で読む）
+    function booOk() {
+      return signedIn() && notDisabled(request.auth.uid)
+        && (isOwnerUid() || exists(/databases/$(database)/documents/booAccess/$(request.auth.uid)));
+    }
+    function booMgr() {
+      return isOwnerUid() || (booOk()
+        && get(/databases/$(database)/documents/booAccess/$(request.auth.uid)).data.get('mgr', false) == true);
+    }
+    match /booAccess/{uid} {
+      allow read: if isSelf(uid) || booMgr();
+      // 運ぶ人の印（mgr）を付け外しできるのはオーナーだけ
+      allow create: if booMgr() && request.resource.data.keys().hasOnly(['name', 'mgr', 'by', 'at'])
+        && (request.resource.data.get('mgr', false) == false || isOwnerUid())
+        && request.resource.data.at == request.time;
+      allow update: if booMgr() && request.resource.data.keys().hasOnly(['name', 'mgr', 'by', 'at'])
+        && (request.resource.data.get('mgr', false) == resource.data.get('mgr', false) || isOwnerUid())
+        && request.resource.data.at == request.time;
+      allow delete: if booMgr() && (resource.data.get('mgr', false) == false || isOwnerUid());
+    }
+    match /booChars/{cid} {
+      allow read: if booOk() && (resource.data.get('pub', false) == true || booMgr());
+      allow create, update: if booMgr()
+        && request.resource.data.keys().hasOnly(['name', 'role', 'intro', 'prompt', 'rubric', 'order', 'pub', 'by', 'at'])
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40
+        && request.resource.data.role in ['partner', 'coach', 'guide']
+        && request.resource.data.prompt is string && request.resource.data.prompt.size() <= 8000
+        && request.resource.data.get('rubric', '') is string && request.resource.data.get('rubric', '').size() <= 2000
+        && request.resource.data.get('pub', false) is bool
+        && request.resource.data.at == request.time;
+      allow delete: if booMgr();
+    }
+    match /booThreads/{tid} {
+      allow read, delete: if booOk() && resource.data.uid == request.auth.uid;
+      allow create, update: if false;
+    }
+    match /booMemo/{uid} {
+      allow read, delete: if isSelf(uid) && booOk();
+      allow create, update: if false;
+    }
+    match /booUse/{id} {
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || booMgr());
+      allow write: if false;
+    }
+    match /booReviews/{id} {
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || booMgr());
+      allow delete: if booOk() && resource.data.uid == request.auth.uid;
+      allow create, update: if false;
+    }
   }
 }

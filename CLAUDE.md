@@ -60,6 +60,9 @@ cd ~
   ルート `sw.js` の `/pod/` 除外（`/\/pod(\/|$)/`）を消さない（消すと pod の代わりに MAP が出る）。
 - `functions/navmcp.js` は Claude から予定と ToDo を使う接続（リモート MCP・OAuth。使える人は `ALLOWED` だけ）。説明とデプロイの手順は `docs/navmcp.md`。
   Cloud Functions は自動デプロイされない（オーナーが Cloud Shell で `firebase deploy --only functions:関数名`）。
+- `functions/boo.js`（入口は `functions/index.js` の `booTalk`）は 💬 マイブー（NAVIGATOR の中の話す練習の相手）の頭。Claude（Anthropic の API）を呼ぶのはこの関数だけ。
+  鍵はシークレット `ANTHROPIC_API_KEY`（ブラウザ・リポジトリに置かない）。キャラの設定文は Firestore（`booChars`）に入れ、リポジトリに書かない。説明は `docs/myboo.md`。
+  確かめ方は `node tools/test/tests/boo1_test.js`（にせの Claude）と `tools/test/rules/boo1_rules.js`（エミュレータ）。
 - `checkin/index.html` は受付システム（BASE CHECK-IN）の単一ファイルES5アプリ。
   GitHub Pages（mainブランチ）で配信され、マージ＝本番反映。
 - 実在メンバーの名簿CSV・会員証トークンの一覧・氏名の対応表など個人情報は
