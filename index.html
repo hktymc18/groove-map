@@ -3203,7 +3203,7 @@ body .sm1-r .fb .fbr,body .p2fb .fbr{filter:drop-shadow(0 1px 0 rgba(140,90,0,.2
     </div>
     <div id="sharedMapBtn" style="display:none;font-size:11px;padding:4px 10px;border-radius:12px;cursor:pointer;font-family:'Inter','IBM Plex Mono',monospace;border:1px solid var(--purple);color:var(--purple);background:var(--purple-dim);white-space:nowrap" onclick="openSharedDashboard()">共有MAP <span id="sharedMapCount"></span></div>
     <div class="user-dot" id="userDot" title=""></div>
-    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:1px"><div id="versionTag" onclick="openReleaseNotes()" style="font-size:9px;color:var(--text-dim);font-family:Inter,IBM Plex Mono,monospace;opacity:0.5;letter-spacing:0.5px;cursor:pointer" title="お知らせ（アップデート情報）">v956</div><div id="lastSavedTag" style="font-size:9px;color:var(--text-dim);font-family:Inter,IBM Plex Mono,monospace;opacity:0.5"></div></div>
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:1px"><div id="versionTag" onclick="openReleaseNotes()" style="font-size:9px;color:var(--text-dim);font-family:Inter,IBM Plex Mono,monospace;opacity:0.5;letter-spacing:0.5px;cursor:pointer" title="お知らせ（アップデート情報）">v957</div><div id="lastSavedTag" style="font-size:9px;color:var(--text-dim);font-family:Inter,IBM Plex Mono,monospace;opacity:0.5"></div></div>
   </div>
 </header>
 
@@ -4000,6 +4000,8 @@ body .sm1-r .fb .fbr,body .p2fb .fbr{filter:drop-shadow(0 1px 0 rgba(140,90,0,.2
         <div class="rb" id="evSeriesAll" onclick="evSeriesScope(true)">以降すべてに適用</div>
       </div>
     </div>
+    <!-- v957: 日程表からまとめて入れる（ユニオン予定を入れられる人・テスト中） -->
+    <button class="fol-add" id="evHwRow" style="display:none;margin:0 0 12px" onclick="closeEventModal(true);hwOpen()">📋 COM の日程表からまとめて入れる ›</button>
     <!-- v314: Lifebear式＝タイトル横の⧉でテンプレ/履歴パネルを開閉（v316: タスクは○＋タスク名＋☆のみ） -->
     <div class="fr"><label class="fl" id="evTitleLbl">タイトル</label>
       <div style="display:flex;gap:8px;align-items:center">
@@ -4160,7 +4162,7 @@ body .sm1-r .fb .fbr,body .p2fb .fbr{filter:drop-shadow(0 1px 0 rgba(140,90,0,.2
   </div>
 </div>
 
-<script>window.GM_EXPECT_JS='v956';</script>
-<script src="app.js?v=v956"></script>
+<script>window.GM_EXPECT_JS='v957';</script>
+<script src="app.js?v=v957"></script>
 </body>
 </html>
