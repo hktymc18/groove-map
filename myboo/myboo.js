@@ -1,0 +1,347 @@
+/* 💬 マイブー — 話す練習の相手。NAVIGATOR とは別のアプリ（自分のアイコンでホーム画面に置く。くわしくは docs/myboo.md）
+ * ・ログインのアカウントは NAVIGATOR と共通（Firebase プロジェクト hotlist-21865）。NAVIGATOR の画面からは開かない
+ * ・使える人＝オーナー、または booAccess/{uid} がある人（ルールと関数の両方で守る）
+ * ・Claude と話すのは関数 booTalk だけ（鍵はブラウザに置かない）。この画面は「呼ぶ・見せる・消す」だけ
+ * ・読むのは開いた時に1回だけ（見張り続ける読み方はしない。読み取りの無料枠を守る）
+ *   キャラ一覧 booChars・自分の会話 booThreads（uid で絞る）・覚え書き booMemo/{uid}
+ * ・画面：#/（キャラを選ぶ）・#/talk/{cid}（会話）・#/review/{cid}（振り返り）・#/memo（覚えていること）・#/admin（キャラを作る。運ぶ人だけ）
+ */
+'use strict';
+const APP_VER = 'myboo v1';
+const OWNERS = ['j2DPDAccCygHmR9i5K3bTvHnH0V2', 'E4WT7EHai5c6WANUgASz42Euu1y1']; // firestore.rules の isOwnerUid と同じ
+const ROLES = { partner: '相手役', coach: '指導役', guide: '案内役' };
+const TEXT_MAX = 1000;     // functions/boo.js と同じ
+const REVIEW_MIN = 2;      // 振り返りに要る、本人の発言の数（functions/boo.js と同じ）
+
+// 手元の確かめ（localhost で ?emu=1）の時だけエミュレータにつなぐ
+const EMU = /^(127\.0\.0\.1|localhost)$/.test(location.hostname) && /[?&]emu=1/.test(location.search);
+firebase.initializeApp({
+  apiKey: 'AIzaSyBHLz19p4wsSi043V0hhE-Crjwv6VBKBro',
+  authDomain: 'hotlist-21865.firebaseapp.com',
+  projectId: EMU ? 'demo-boo' : 'hotlist-21865',
+  storageBucket: 'hotlist-21865.firebasestorage.app',
+  messagingSenderId: '565556414915',
+  appId: '1:565556414915:web:f8c3489260e8d9d6e49576'
+});
+const auth = firebase.auth(), db = firebase.firestore();
+const fns = firebase.app().functions('asia-northeast1');
+if (EMU) { auth.useEmulator('http://127.0.0.1:9099'); db.useEmulator('127.0.0.1', 8080); fns.useEmulator('127.0.0.1', 5001); }
+const booTalk = fns.httpsCallable('booTalk', { timeout: 120000 });
+
+const st = { user: null, prof: null, owner: false, mgr: false, chars: [], threads: {}, memo: null, loaded: false, busy: false, left: null, review: {}, edit: null };
+const $ = (id) => document.getElementById(id);
+
+// ---------- 小物 ----------
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function view(html) { $('app').innerHTML = html; }
+function go(h) { if (location.hash === h) render(); else location.hash = h; }
+function toast(t) { const el = document.createElement('div'); el.className = 'toast'; el.textContent = t; document.body.appendChild(el); setTimeout(() => el.remove(), 2600); }
+function charById(cid) { return st.chars.find((c) => c.id === cid) || null; }
+function initial(c) { return esc(String((c && c.name) || '？').trim().charAt(0) || '？'); }
+function errText(e) { return (e && e.message) ? e.message : 'うまくいきませんでした。少し待ってからもう一度お試しください'; }
+const IC = {
+  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>',
+  book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/><path d="M9 8h5"/></svg>',
+  gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+  send: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg>',
+  chart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V9"/><path d="M10 19V5"/><path d="M16 19v-7"/><path d="M22 19H2"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>',
+  pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
+  next: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>',
+  trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/></svg>'
+};
+function head(title, back, right) {
+  return '<header class="hd bar"><a class="ib" href="' + back + '" aria-label="戻る">' + IC.back + '</a><h1>' + title + '</h1>' + (right || '') + '</header>';
+}
+
+// ---------- ログイン ----------
+function viewLogin(msg) {
+  view('<header class="hd"><div class="logo">MYBOO</div></header><main>'
+    + '<div class="card"><p class="muted s" style="margin-top:0">NAVIGATOR と同じメールアドレスとパスワードでログインします。</p>'
+    + '<label class="l" for="li-mail">メールアドレス</label><input class="fld" id="li-mail" type="email" autocomplete="username" inputmode="email">'
+    + '<label class="l" for="li-pass" style="margin-top:14px">パスワード</label><input class="fld" id="li-pass" type="password" autocomplete="current-password">'
+    + '<p class="err" id="li-err">' + esc(msg || '') + '</p>'
+    + '<button class="btn" data-act="login" style="margin-top:12px">ログイン</button></div></main>');
+}
+function viewGate(kind) {
+  const msg = kind === 'wait'
+    ? 'マイブーは、いまは試験中です。<br>使えるようになったら、お知らせします。'
+    : 'このアカウントでは使えません。<br>心当たりがない時は、運営に問い合わせてください。';
+  view('<header class="hd"><div class="logo">MYBOO</div></header>'
+    + '<main><div class="card center"><p>' + msg + '</p><p class="muted s">' + esc(st.user && st.user.email || '') + '</p>'
+    + '<button class="btn3" data-act="logout">ログアウト</button></div></main>');
+}
+
+auth.onAuthStateChanged(async (u) => {
+  st.user = u; st.loaded = false;
+  if (!u) { viewLogin(); return; }
+  view('<div class="center muted" style="padding:80px 20px">読み込み中…</div>');
+  try {
+    st.owner = OWNERS.indexOf(u.uid) >= 0;
+    const [pf, ac] = await Promise.all([db.collection('users').doc(u.uid).get(), db.collection('booAccess').doc(u.uid).get()]);
+    st.prof = pf.exists ? pf.data() : null;
+    if (!st.owner && (!st.prof || st.prof.status === 'disabled' || st.prof.status === 'pending')) { viewGate('off'); return; }
+    if (!st.owner && !ac.exists) { viewGate('wait'); return; }
+    st.mgr = st.owner || !!(ac.exists && ac.data().mgr);
+    await loadAll();
+    render();
+  } catch (e) {
+    console.warn('load', e);
+    if (e && e.code === 'permission-denied') viewGate('off');
+    else view('<main><div class="card center"><p>読み込めませんでした（' + esc(e && (e.code || e.message)) + '）。</p><button class="btn" onclick="location.reload()">もう一度</button></main>');
+  }
+});
+
+async function loadAll() {
+  const uid = st.user.uid;
+  const cq = st.mgr ? db.collection('booChars') : db.collection('booChars').where('pub', '==', true);
+  const [cs, ts, mm] = await Promise.all([cq.get(), db.collection('booThreads').where('uid', '==', uid).get(), db.collection('booMemo').doc(uid).get()]);
+  st.chars = cs.docs.map((d) => Object.assign({ id: d.id }, d.data()))
+    .sort((a, b) => (a.order == null ? 999 : a.order) - (b.order == null ? 999 : b.order) || String(a.name).localeCompare(String(b.name), 'ja'));
+  st.threads = {};
+  ts.docs.forEach((d) => { const t = d.data(); if (t && t.cid) st.threads[t.cid] = Object.assign({ id: d.id }, t); });
+  st.memo = mm.exists ? mm.data() : null;
+  st.loaded = true;
+}
+
+// ---------- 画面 ----------
+function render() {
+  if (!st.user || !st.loaded) return;
+  const h = location.hash || '#/';
+  let m;
+  if ((m = h.match(/^#\/talk\/(.+)$/))) return viewTalk(decodeURIComponent(m[1]));
+  if ((m = h.match(/^#\/review\/(.+)$/))) return viewReview(decodeURIComponent(m[1]));
+  if (h === '#/memo') return viewMemo();
+  if ((m = h.match(/^#\/admin\/(.+)$/)) && st.mgr) return viewAdmEdit(decodeURIComponent(m[1]));
+  if (h === '#/admin' && st.mgr) return viewAdmin();
+  return viewHome();
+}
+window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
+
+function viewHome() {
+  const pub = st.chars.filter((c) => c.pub || st.mgr);
+  const cards = pub.map((c) => {
+    const t = st.threads[c.id];
+    const state = !c.pub ? '準備中（運ぶ人だけに見えています）' : (t && t.msgs && t.msgs.length ? '続きから話せます' : 'まだ話していません');
+    return '<a class="card ch" href="#/talk/' + encodeURIComponent(c.id) + '">'
+      + '<span class="av r-' + esc(c.role) + '" aria-hidden="true">' + initial(c) + '</span>'
+      + '<span style="min-width:0;display:flex;flex-direction:column;gap:4px"><span><span class="nm">' + esc(c.name) + '</span><span class="tag r-' + esc(c.role) + '">' + esc(ROLES[c.role] || '') + '</span></span>'
+      + (c.intro ? '<span class="s" style="line-height:1.8">' + esc(c.intro) + '</span>' : '')
+      + '<span class="xs muted">' + state + '</span></span></a>';
+  }).join('');
+  view('<header class="hd"><span style="width:44px;flex:none"></span><div class="logo">MYBOO</div>'
+    + '<a class="ib" href="#/memo" aria-label="覚えていること">' + IC.book + '</a></header>'
+    + '<main>' + a2hs() + '<div><h2 class="ttl">だれと話す？</h2><p class="muted s" style="margin:4px 0 0">練習の相手を選んでください</p></div>'
+    + (cards || '<div class="card center muted">まだ練習の相手がいません。' + (st.mgr ? '<br>右下の「キャラを作る」から足してください。' : '') + '</div>')
+    + (st.mgr ? '<a class="btn3" href="#/admin" style="align-self:flex-end;display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--ink)">' + IC.gear.replace('<svg', '<svg style="width:16px;height:16px"') + 'キャラを作る</a>' : '')
+    + '<div class="sp"></div><div class="note">練習は作った人物で行います。本物のお客さんの名前や連絡先は入れないでください。会話は練習のために保存されます。</div>'
+    + '<p class="center xs muted" style="margin:0">' + esc(st.user.email || '') + ' ・ <button class="btn3" data-act="logout" style="height:32px;font-size:12px">ログアウト</button></p></main>');
+}
+
+// iPhone の Safari で開いた時だけ「ホーム画面に追加」の案内（閉じたら出さない）。アプリとして開いている時は出さない
+function a2hs() {
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const app = window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+  let seen = false; try { seen = localStorage.getItem('boo_a2hs') === '1'; } catch (e) {}
+  if (!ios || app || seen) return '';
+  return '<div class="card" id="a2hs" style="background:var(--yel-1);box-shadow:none;border:1px solid var(--line);display:flex;gap:12px;align-items:flex-start">'
+    + '<img src="icon-180.png?v=1" alt="" width="44" height="44" style="border-radius:10px;flex:none">'
+    + '<div class="s" style="flex:1;line-height:1.8"><b>ホーム画面に置くと、アプリのように開けます</b><br>下の共有ボタン（□に↑）→「ホーム画面に追加」</div>'
+    + '<button class="btn3" data-act="a2hsOff" style="height:32px;font-size:12px;flex:none">閉じる</button></div>';
+}
+
+function bubbles(msgs) {
+  return (msgs || []).map((m) => '<div class="b ' + (m.r === 'a' ? 'a' : 'u') + '">' + esc(m.t) + '</div>').join('');
+}
+function mineCount(cid) { const t = st.threads[cid]; return t ? (t.msgs || []).filter((m) => m.r === 'u').length : 0; }
+
+function viewTalk(cid) {
+  const c = charById(cid);
+  if (!c) { view(head('見つかりません', '#/') + '<main><div class="card center muted">そのキャラは見つかりません。</div></main>'); return; }
+  const t = st.threads[cid];
+  const msgs = (t && t.msgs) || [];
+  const memoChip = st.memo && st.memo.text ? '<div class="chip ok">' + IC.check.replace('<svg', '<svg style="width:13px;height:13px;vertical-align:-2px;margin-right:4px"') + '前に話したことを覚えています</div>' : '';
+  const hello = msgs.length ? '' : '<div class="chip">' + esc(c.name) + 'に話しかけてみましょう</div>';
+  view('<header class="hd bar"><a class="ib" href="#/" aria-label="キャラを選ぶに戻る">' + IC.back + '</a>'
+    + '<span class="av sm r-' + esc(c.role) + '" aria-hidden="true">' + initial(c) + '</span>'
+    + '<span style="flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.3"><span class="nm" style="font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(c.name) + '</span><span class="xs muted">' + esc(ROLES[c.role] || '') + '</span></span>'
+    + '<a class="ib" href="#/memo" aria-label="覚えていること">' + IC.book + '</a></header>'
+    + '<div class="log" id="log" aria-live="polite">' + memoChip + hello + bubbles(msgs) + '</div>'
+    + '<div class="ft"><div class="row"><button class="btn2" data-act="review" data-cid="' + esc(cid) + '" id="rvBtn"' + (mineCount(cid) < REVIEW_MIN ? ' disabled' : '') + '>' + IC.chart + '振り返りをもらう</button>'
+    + '<span class="sp"></span><span class="xs muted" id="left">' + (st.left != null ? '今日あと ' + st.left + ' 回' : '') + '</span></div>'
+    + '<p class="err" id="talkErr"></p>'
+    + '<div class="row"><label for="say" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">話しかける</label>'
+    + '<textarea class="say" id="say" rows="1" maxlength="' + TEXT_MAX + '" placeholder="話しかける…"></textarea>'
+    + '<button class="send" data-act="send" data-cid="' + esc(cid) + '" id="sendBtn" aria-label="送る">' + IC.send + '</button></div></div>');
+  scrollEnd();
+}
+function scrollEnd() { requestAnimationFrame(() => window.scrollTo(0, document.body.scrollHeight)); }
+
+async function send(cid) {
+  const el = $('say'); if (!el || st.busy) return;
+  const text = el.value.trim();
+  if (!text) return;
+  if (text.length > TEXT_MAX) { $('talkErr').textContent = '長すぎます（' + TEXT_MAX + '字まで）'; return; }
+  st.busy = true; $('talkErr').textContent = ''; $('sendBtn').disabled = true; el.value = '';
+  const log = $('log');
+  log.insertAdjacentHTML('beforeend', '<div class="b u">' + esc(text) + '</div><div class="dots" id="dots" aria-label="返事を考えています"><i></i><i></i><i></i></div>');
+  scrollEnd();
+  try {
+    const r = (await booTalk({ op: 'talk', cid, text })).data || {};
+    const now = Date.now();
+    const t = st.threads[cid] || { uid: st.user.uid, cid, msgs: [] };
+    t.msgs = (t.msgs || []).concat([{ r: 'u', t: text, at: now }, { r: 'a', t: r.reply, at: now }]).slice(-40);
+    st.threads[cid] = t;
+    if (r.memo) st.memo = { text: r.memo };
+    st.left = r.left;
+    $('dots').remove();
+    log.insertAdjacentHTML('beforeend', '<div class="b a">' + esc(r.reply) + '</div>');
+    $('left').textContent = '今日あと ' + r.left + ' 回';
+    $('rvBtn').disabled = mineCount(cid) < REVIEW_MIN;
+  } catch (e) {
+    const d = $('dots'); if (d) d.remove();
+    $('talkErr').textContent = errText(e);
+    el.value = text;
+  } finally {
+    st.busy = false; const b = $('sendBtn'); if (b) b.disabled = false;
+    scrollEnd();
+  }
+}
+
+function viewReview(cid) {
+  const c = charById(cid);
+  const r = st.review[cid];
+  if (!c) { go('#/'); return; }
+  if (!r) {
+    view(head('振り返り', '#/talk/' + encodeURIComponent(cid)) + '<main><div class="card center muted" style="padding:40px 18px">振り返りを作っています…<br><span class="xs">少し時間がかかります</span></div></main>');
+    return;
+  }
+  const list = (a) => '<ol>' + (a || []).map((x) => '<li>' + esc(x) + '</li>').join('') + '</ol>';
+  view(head('振り返り', '#/talk/' + encodeURIComponent(cid)) + '<main>'
+    + '<section class="card" style="border-radius:28px;padding:22px"><div class="xs muted">' + esc(c.name) + ' ・ ' + mineCount(cid) + '往復</div>'
+    + '<h2 style="margin:6px 0 0;font-family:var(--hd);font-size:20px;line-height:1.5;letter-spacing:.04em">' + esc(r.summary) + '</h2></section>'
+    + '<section class="card sec"><h2 style="color:var(--sub-t)"><span class="dotc" style="background:var(--sub)">' + IC.check + '</span>良かった所</h2>' + list(r.good) + '</section>'
+    + '<section class="card sec"><h2 style="color:var(--accent)"><span class="dotc" style="background:var(--accent-1);color:var(--accent)">' + IC.pen + '</span>直す所</h2>' + list(r.fix) + '</section>'
+    + '<section class="card sec"><h2><span class="dotc" style="background:var(--yel-1);border:1px solid var(--line)">' + IC.next + '</span>次の練習</h2>' + list(r.next) + '</section>'
+    + '<div class="sp"></div><a class="btn" href="#/talk/' + encodeURIComponent(cid) + '">もう一度練習する</a></main>');
+}
+async function review(cid) {
+  if (st.busy) return;
+  st.busy = true; delete st.review[cid];
+  go('#/review/' + encodeURIComponent(cid));
+  try {
+    const r = (await booTalk({ op: 'review', cid })).data || {};
+    st.review[cid] = r; st.left = r.left;
+    if (location.hash === '#/review/' + encodeURIComponent(cid)) render();
+  } catch (e) {
+    toast(errText(e));
+    go('#/talk/' + encodeURIComponent(cid));
+  } finally { st.busy = false; }
+}
+
+function viewMemo() {
+  const rows = st.chars.filter((c) => st.threads[c.id]).map((c) => {
+    const n = (st.threads[c.id].msgs || []).length;
+    return '<div class="li"><div style="display:flex;flex-direction:column;line-height:1.5"><span style="font-weight:500">' + esc(c.name) + '</span><span class="xs muted">' + n + ' 件（最近の 40 件まで残ります）</span></div>'
+      + '<button class="btn3" data-act="delThread" data-cid="' + esc(c.id) + '">消す</button></div>';
+  }).join('');
+  view(head('覚えていること', '#/') + '<main>'
+    + '<p class="muted s" style="margin:0">会話の中から、マイブーが覚えたことです。次の会話で使います。見られるのはあなただけです。</p>'
+    + '<section class="card">' + (st.memo && st.memo.text ? '<div class="memo">' + esc(st.memo.text) + '</div>' : '<p class="muted s" style="margin:0">まだ覚えていることはありません。何回か話すと、ここに出てきます。</p>') + '</section>'
+    + '<section><h2 style="margin:0 0 8px;font-family:var(--hd);font-size:15px;letter-spacing:.06em">会話の記録</h2>'
+    + '<div class="card" style="padding:6px 18px">' + (rows || '<p class="muted s">まだありません</p>') + '</div></section>'
+    + '<div class="sp"></div>'
+    + ((st.memo || rows) ? '<button class="btnd" data-act="delAll">' + IC.trash + '覚えていることをすべて消す</button><p class="center xs muted" style="margin:0">消したものは元に戻せません</p>' : '')
+    + '</main>');
+}
+async function delThread(cid) {
+  const t = st.threads[cid]; if (!t) return;
+  if (!confirm('この相手との会話の記録を消します。よいですか？')) return;
+  try { await db.collection('booThreads').doc(t.id).delete(); delete st.threads[cid]; toast('消しました'); render(); } catch (e) { toast(errText(e)); }
+}
+async function delAll() {
+  if (!confirm('覚えていることと、すべての会話の記録を消します。元に戻せません。よいですか？')) return;
+  try {
+    await Promise.all([db.collection('booMemo').doc(st.user.uid).delete()].concat(Object.keys(st.threads).map((k) => db.collection('booThreads').doc(st.threads[k].id).delete())));
+    st.memo = null; st.threads = {}; toast('すべて消しました'); render();
+  } catch (e) { toast(errText(e)); }
+}
+
+// ---------- キャラを作る（運ぶ人だけ） ----------
+function viewAdmin() {
+  const rows = st.chars.map((c) => '<div class="li"><div style="display:flex;align-items:center;gap:12px;min-width:0"><span class="av sm r-' + esc(c.role) + '" aria-hidden="true">' + initial(c) + '</span>'
+    + '<span style="display:flex;flex-direction:column;line-height:1.5;min-width:0"><span style="font-weight:500">' + esc(c.name) + '</span><span class="xs muted">' + esc(ROLES[c.role] || '') + ' ・ ' + (c.pub ? 'みんなに見せる' : '準備中') + '</span></span></div>'
+    + '<a class="btn3" href="#/admin/' + encodeURIComponent(c.id) + '" style="display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)">直す</a></div>').join('');
+  view(head('キャラを作る', '#/', '<span class="tag" style="background:var(--ink);color:var(--bg)">管理</span>') + '<main>'
+    + '<div class="card" style="padding:6px 18px">' + (rows || '<p class="muted s">まだありません</p>') + '</div>'
+    + '<div class="sp"></div><a class="btn" href="#/admin/new">新しいキャラを作る</a>'
+    + '<p class="xs muted center" style="margin:0">使える人を足すのは、いまは Firebase コンソールの booAccess から（docs/myboo.md）</p></main>');
+}
+function viewAdmEdit(cid) {
+  const c = cid === 'new' ? { role: 'partner', pub: false } : charById(cid);
+  if (!c) { go('#/admin'); return; }
+  st.edit = { id: cid === 'new' ? null : cid, role: c.role || 'partner' };
+  const seg = Object.keys(ROLES).map((k) => '<button type="button" data-act="role" data-role="' + k + '" aria-pressed="' + (st.edit.role === k) + '">' + ROLES[k] + '</button>').join('');
+  view(head(cid === 'new' ? '新しいキャラ' : 'キャラを直す', '#/admin', '<span class="tag" style="background:var(--ink);color:var(--bg)">管理</span>') + '<main style="gap:18px">'
+    + '<div><label class="l" for="a-name">名前</label><input class="fld" id="a-name" maxlength="40" value="' + esc(c.name || '') + '"></div>'
+    + '<fieldset style="margin:0;padding:0;border:0"><legend class="l" style="font-weight:500;font-size:13px;margin-bottom:6px">役</legend><div class="seg" id="a-role">' + seg + '</div></fieldset>'
+    + '<div><label class="l" for="a-intro">ひとこと紹介</label><textarea class="fld" id="a-intro" rows="2" maxlength="120">' + esc(c.intro || '') + '</textarea></div>'
+    + '<div><label class="l" for="a-prompt">設定文（どんな人として話すか）</label><textarea class="fld" id="a-prompt" rows="7" maxlength="8000">' + esc(c.prompt || '') + '</textarea>'
+    + '<p class="xs muted" style="margin:6px 0 0">8000字まで ・ アプリの中にだけ保存し、コードには入りません</p></div>'
+    + '<div><label class="l" for="a-rubric">振り返りで見る所</label><textarea class="fld" id="a-rubric" rows="3" maxlength="2000">' + esc(c.rubric || '') + '</textarea></div>'
+    + '<div><label class="l" for="a-order">並び順（小さいほど上）</label><input class="fld" id="a-order" type="number" inputmode="numeric" value="' + esc(c.order == null ? '' : c.order) + '"></div>'
+    + '<label class="tgl"><span style="display:flex;flex-direction:column;line-height:1.5"><span style="font-weight:500">みんなに見せる</span><span class="xs muted">オフの間は運ぶ人だけが試せます</span></span><input type="checkbox" id="a-pub"' + (c.pub ? ' checked' : '') + '></label>'
+    + '<p class="err" id="a-err"></p>'
+    + '<button class="btn" data-act="saveChar">保存</button>'
+    + (cid !== 'new' ? '<button class="btn3" data-act="delChar" style="align-self:center;color:var(--danger)">このキャラを消す</button>' : '')
+    + '</main>');
+}
+async function saveChar() {
+  const name = $('a-name').value.trim(), prompt = $('a-prompt').value.trim();
+  const orderRaw = $('a-order').value.trim();
+  if (!name) { $('a-err').textContent = '名前を入れてください'; return; }
+  if (!prompt) { $('a-err').textContent = '設定文を入れてください'; return; }
+  const d = {
+    name, role: st.edit.role, intro: $('a-intro').value.trim(), prompt, rubric: $('a-rubric').value.trim(),
+    pub: $('a-pub').checked, by: st.user.uid, at: firebase.firestore.FieldValue.serverTimestamp()
+  };
+  if (orderRaw !== '' && !isNaN(Number(orderRaw))) d.order = Number(orderRaw);
+  try {
+    const ref = st.edit.id ? db.collection('booChars').doc(st.edit.id) : db.collection('booChars').doc();
+    await ref.set(d);
+    const local = Object.assign({ id: ref.id }, d, { at: Date.now() });
+    st.chars = st.chars.filter((x) => x.id !== ref.id).concat([local])
+      .sort((a, b) => (a.order == null ? 999 : a.order) - (b.order == null ? 999 : b.order) || String(a.name).localeCompare(String(b.name), 'ja'));
+    toast('保存しました'); go('#/admin');
+  } catch (e) { $('a-err').textContent = errText(e); }
+}
+async function delChar() {
+  if (!st.edit || !st.edit.id || !confirm('このキャラを消します。会話の記録は残ります。よいですか？')) return;
+  try { await db.collection('booChars').doc(st.edit.id).delete(); st.chars = st.chars.filter((x) => x.id !== st.edit.id); toast('消しました'); go('#/admin'); } catch (e) { toast(errText(e)); }
+}
+
+// ---------- 操作 ----------
+document.addEventListener('click', async (ev) => {
+  const b = ev.target.closest('[data-act]'); if (!b) return;
+  const act = b.getAttribute('data-act'), cid = b.getAttribute('data-cid');
+  if (act === 'login') {
+    const m = $('li-mail').value.trim(), p = $('li-pass').value;
+    if (!m || !p) { $('li-err').textContent = 'メールアドレスとパスワードを入れてください'; return; }
+    try { await auth.signInWithEmailAndPassword(m, p); } catch (e) { $('li-err').textContent = 'ログインできませんでした（' + esc(e.code || '') + '）'; }
+  } else if (act === 'logout') { await auth.signOut(); }
+  else if (act === 'a2hsOff') { try { localStorage.setItem('boo_a2hs', '1'); } catch (e) {} const el = $('a2hs'); if (el) el.remove(); }
+  else if (act === 'send') send(cid);
+  else if (act === 'review') review(cid);
+  else if (act === 'delThread') delThread(cid);
+  else if (act === 'delAll') delAll();
+  else if (act === 'role') { st.edit.role = b.getAttribute('data-role'); [].forEach.call(document.querySelectorAll('#a-role button'), (x) => x.setAttribute('aria-pressed', String(x === b))); }
+  else if (act === 'saveChar') saveChar();
+  else if (act === 'delChar') delChar();
+});
+// 送る：Enter は改行（スマホで誤って送らない）。PC は Ctrl/⌘＋Enter で送る
+document.addEventListener('keydown', (ev) => {
+  if (ev.target && ev.target.id === 'say' && ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); const b = $('sendBtn'); if (b) send(b.getAttribute('data-cid')); }
+});
+document.addEventListener('input', (ev) => {
+  if (ev.target && ev.target.id === 'say') { const t = ev.target; t.style.height = 'auto'; t.style.height = Math.min(140, t.scrollHeight) + 'px'; }
+});
