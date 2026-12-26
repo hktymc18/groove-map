@@ -95,10 +95,12 @@ gcloud projects add-iam-policy-binding hotlist-21865 --member=serviceAccount:565
 
 決まったセリフを、押した瞬間に声で出す。会話（聞く→考える→声）は6〜7秒かかり、漫才の間にならないため。
 
-- キャラの設定文に `【セリフ】` を書き、その後に `1 セリフ` の形で1行ずつ並べる（40行・合計3000字まで）
+- 台本は画面で作る・直す（`#/script/{cid}`。「台本を直す」か、「キャラを作る」→「新しい台本を作る」）。1つずつ足す・並べ替える・消す・まとめて貼り付ける
+- 保存先はキャラの設定文の `【セリフ】` の後：`相方：言葉` ＝自分のカンペ（声にしない）、`1 言葉` ＝マイブーのセリフ（40個・合計3000字まで）。読み書きは `myboo/script.js`、関数の側は `boo-voice.js` の `scriptLines`（決まりをそろえること。`boo4_test.js` が見張る）
 - 会話の画面の「台本」から開く（運ぶ人だけ）。最初に全部の声を作り（関数 `script`）、端末に覚える。流している間は通信しない
-- 大きいボタン、PageDown・→・スペース・Enter（プレゼン用リモコン）で次へ。話している間の2度押しでは進まない
-- 設定文か声を変えると、次に開いた時に作り直す
+- 大きいボタン、PageDown・→・スペース・Enter（プレゼン用リモコン）で次へ。話している間の2度押しでは進まない。PageUp・← で戻る
+- 「読まずに次へ」「戻る」は声を出さずに動く
+- マイブーのセリフか声を変えると、次に開いた時に作り直す（カンペだけなら作り直さない）
 
 ## 呼び方（画面 myboo.js から）
 
@@ -145,6 +147,7 @@ await booTalk({ op: 'review', cid: 'c1' });                      // → { summar
 node tools/test/tests/boo1_test.js     # 入口（boo.js）の中身（にせのデータベース・にせの Claude。お金はかからない）
 node tools/test/tests/boo2_test.js     # 頭（boo-core.js）だけ。資料・道具の入口
 node tools/test/tests/boo3_test.js     # 声（boo-voice.js）と、覚え書きの後回し
+node tools/test/tests/boo4_test.js     # 台本の読み書き（script.js）
 node tools/test/myboo/shot.js          # 画面（にせの Firebase・架空データ）。動きを確かめ、写真を tools/test/out/boo_*.png に出す
 # ルール（エミュレータ。手順は verify-groove-map）
 NODE_PATH=<firebase の道具を入れた場所>/node_modules node tools/test/rules/boo1_rules.js

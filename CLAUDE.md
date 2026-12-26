@@ -82,7 +82,7 @@ cd ~
 - 💬 マイブー（話す練習の相手。NAVIGATOR とは別のアプリで、アカウントだけ共通。メニューには出さない）：頭は `functions/boo-core.js`（NAVIGATOR を知らない。AX などでも使う）、耳と口（声）は `functions/boo-voice.js`、NAVIGATOR の入口は `functions/boo.js`（`functions/index.js` の `booTalk` から）、画面は `myboo/`。Claude（Anthropic の API）を呼ぶのはこの関数だけ。
   ルート `sw.js` の `/myboo/` 除外（`/\/myboo(\/|$)/`）を消さない（消すとマイブーの代わりに MAP が出る）。
   鍵はシークレット `ANTHROPIC_API_KEY`（ブラウザ・リポジトリに置かない）。キャラの設定文は Firestore（`booChars`）に入れ、リポジトリに書かない。説明は `docs/myboo.md`。
-  確かめ方は `node tools/test/tests/boo1_test.js`・`boo2_test.js`・`boo3_test.js`（にせの Claude）、`tools/test/rules/boo1_rules.js`（エミュレータ）、`node tools/test/myboo/shot.js`（画面）。
+  確かめ方は `node tools/test/tests/boo1_test.js`・`boo2_test.js`・`boo3_test.js`・`boo4_test.js`（にせの Claude）、`tools/test/rules/boo1_rules.js`（エミュレータ）、`node tools/test/myboo/shot.js`（画面）。
 - `checkin/index.html` は受付システム（BASE CHECK-IN）の単一ファイルES5アプリ。
   GitHub Pages（mainブランチ）で配信され、マージ＝本番反映。
 - 実在メンバーの名簿CSV・会員証トークンの一覧・氏名の対応表など個人情報は

@@ -7,7 +7,7 @@
  * ・画面：#/（キャラを選ぶ）・#/talk/{cid}（会話）・#/review/{cid}（振り返り）・#/memo（覚えていること）・#/admin（キャラを作る。運ぶ人だけ）
  */
 'use strict';
-const APP_VER = 'myboo v3';
+const APP_VER = 'myboo v4';
 const OWNERS = ['j2DPDAccCygHmR9i5K3bTvHnH0V2', 'E4WT7EHai5c6WANUgASz42Euu1y1']; // firestore.rules の isOwnerUid と同じ
 const ROLES = { partner: '相手役', coach: '指導役', guide: '案内役' };
 const TEXT_MAX = 1000;     // functions/boo.js と同じ
@@ -118,6 +118,7 @@ function render() {
   if ((m = h.match(/^#\/talk\/(.+)$/))) return viewTalk(decodeURIComponent(m[1]));
   if ((m = h.match(/^#\/review\/(.+)$/))) return viewReview(decodeURIComponent(m[1]));
   if ((m = h.match(/^#\/stage\/(.+)$/)) && st.mgr) return viewStage(decodeURIComponent(m[1]));
+  if ((m = h.match(/^#\/script\/(.+)$/)) && st.mgr) return viewScript(decodeURIComponent(m[1]));
   if (h === '#/memo') return viewMemo();
   if ((m = h.match(/^#\/admin\/(.+)$/)) && st.mgr) return viewAdmEdit(decodeURIComponent(m[1]));
   if (h === '#/admin' && st.mgr) return viewAdmin();
@@ -205,7 +206,7 @@ function sayBtns() {
   $('micBtn').hidden = !mic; $('sendBtn').hidden = mic; $('micBtn').disabled = $('sendBtn').disabled = st.busy;
 }
 function recUi(on, txt) { const b = $('recBar'); if (!b) return; b.hidden = !on; $('sayRow').hidden = on; $('recSend').disabled = false; if (txt) $('recTxt').textContent = txt; }
-function quiet() { stageOff(); clearInterval(st.recT); st.rec = false; BooVoice.cancel(); BooVoice.stopPlay(); }   // 画面を離れる時：マイクも声も止める
+function quiet() { stageOff(); st.sed = null; clearInterval(st.recT); st.rec = false; BooVoice.cancel(); BooVoice.stopPlay(); }   // 画面を離れる時：マイクも声も止める
 document.addEventListener('visibilitychange', () => { if (document.hidden && st.rec) { quiet(); recUi(false); } });
 
 async function micStart(cid) {
@@ -307,9 +308,15 @@ async function sampleVoice(btn) {
 }
 
 // ---------- 台本モード（漫才など、決まったセリフを押した瞬間に声で出す。運ぶ人だけ） ----------
-// セリフは設定文の【セリフ】の後の番号つきの行。声は最初に全部作り、端末に覚えておく（本番中は通信しない）
-function hasScript(c) { return /【セリフ】/.test((c && c.prompt) || ''); }
-const stageKey = (c) => JSON.stringify([st.user.uid, c.id, c.voice || '', c.role, c.prompt]);
+// 台本は設定文の【セリフ】の後（script.js）。マイブーの声は最初に全部作り、端末に覚えておく（本番中は通信しない）
+function hasScript(c) { return ((c && c.prompt) || '').indexOf(BooScript.MARK) >= 0; }
+const stageKey = (c, rows) => JSON.stringify([st.user.uid, c.voice || '', c.role, rows.map((r) => r.boo).filter(Boolean)]);   // カンペだけ直した時は、声を作り直さない
+const VOICE_KEY = 'boo_script_';
+function voiceDrop(but) { try { Object.keys(localStorage).forEach((k) => { if (k.indexOf('boo_script') === 0 && k !== but) localStorage.removeItem(k); }); } catch (e) {} }
+function voiceKeep(k, o) {
+  const v = JSON.stringify(o);
+  try { localStorage.setItem(k, v); } catch (e) { voiceDrop(k); try { localStorage.setItem(k, v); } catch (e2) { console.warn('script cache', e2); } }   // いっぱいなら、ほかの台本の声を捨てる
+}
 function stageOff() { const s = st.stage; st.stage = null; if (s && s.lock) { try { s.lock.release().catch(() => {}); } catch (e) {} } }
 async function stageAwake(s) { try { const l = await navigator.wakeLock.request('screen'); if (st.stage === s) s.lock = l; else l.release(); } catch (e) {} }   // 本番中に画面が消えないように
 document.addEventListener('visibilitychange', () => { if (!document.hidden && st.stage) stageAwake(st.stage); });
@@ -317,31 +324,39 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && st
 function viewStage(cid) {
   const c = charById(cid);
   if (!c || !hasScript(c)) { go('#/'); return; }
-  const s = st.stage = { cid, i: 0, lines: [], bufs: [], until: 0 };
-  view(head('台本モード', '#/talk/' + encodeURIComponent(cid)) + '<main class="stage"><div class="card cue"><div class="xs muted" id="sgNo">' + esc(c.name) + '</div><p id="sgTx">声を用意しています…</p></div>'
-    + '<button class="go" data-act="sgGo" id="sgGo" disabled>準備中</button>'
-    + '<div class="trio"><button class="btn3" data-act="sgBack">1つ戻る</button><button class="btn3" data-act="sgAgain">もう一度</button><button class="btn3" data-act="sgTop">最初から</button></div>'
-    + '<p class="err" id="sgErr"></p></main>');
-  stageAwake(s); stageLoad(s, c);
+  const id = encodeURIComponent(cid), rows = BooScript.parse(c.prompt).rows;
+  const s = st.stage = { cid, i: 0, rows, n: rows.filter((r) => r.boo).length, bufs: [], until: 0 };
+  view(head('台本モード', '#/talk/' + id, '<a class="btn3 lnk" href="#/script/' + id + '">台本を直す</a>') + '<main class="stage"><div class="card cue">'
+    + '<div class="xs muted" id="sgNo"></div><p class="pv" id="sgPv"></p>'
+    + '<div class="who">自分</div><p class="me" id="sgMe"></p><div class="who">マイブー</div><p class="nx" id="sgTx"></p></div>'
+    + '<button class="go" data-act="sgGo" id="sgGo" disabled>声を準備中</button>'
+    + '<div class="trio"><button class="btn3" data-act="sgBack">← 戻る</button><button class="btn3" data-act="sgAgain">もう一度</button><button class="btn3" data-act="sgSkip">読まずに次へ →</button></div>'
+    + '<button class="btn3 top" data-act="sgTop">最初から</button><p class="err" id="sgErr"></p></main>');
+  stageShow(s); stageAwake(s); stageLoad(s, c);
 }
 async function stageLoad(s, c) {
-  const key = stageKey(c); let lines = null;
-  try { const o = JSON.parse(localStorage.getItem('boo_script') || 'null'); if (o && o.key === key) lines = o.lines; } catch (e) {}
+  const key = stageKey(c, s.rows), slot = VOICE_KEY + c.id; let lines = null;
+  try { const o = JSON.parse(localStorage.getItem(slot) || 'null'); if (o && o.key === key) lines = o.lines; } catch (e) {}
   try {
     if (!lines) {
       lines = ((await booTalk({ op: 'script', cid: c.id })).data || {}).lines || [];
-      try { localStorage.setItem('boo_script', JSON.stringify({ key, lines })); } catch (e) { console.warn('script cache', e); }
+      if (lines.length !== s.n) throw new Error('台本と声の数が合いません。「台本を直す」で保存し直してください');
+      voiceKeep(slot, { key, lines });
     }
     const bufs = await BooVoice.prep(lines.map((l) => l.audio));
     if (st.stage !== s) return;
-    s.lines = lines; s.bufs = bufs; stageShow(s);
-  } catch (e) { if (st.stage === s) { $('sgTx').textContent = '声を用意できませんでした'; $('sgErr').textContent = errText(e); } }
+    s.bufs = bufs; stageShow(s);
+  } catch (e) { if (st.stage === s) $('sgErr').textContent = '声を用意できませんでした（' + errText(e) + '）'; }
 }
+// 上から「いま流れた言葉・自分のカンペ・マイブーの次の言葉」。話し始めたら、すぐ次のカンペを出す
 function stageShow(s) {
-  const n = s.lines.length, end = s.i >= n, on = Date.now() < s.until;
+  const n = s.n, end = s.i >= n, on = Date.now() < s.until, r = s.rows[s.i] || { me: '', boo: '' };
   $('sgNo').textContent = on ? 'いま ' + s.i + ' / ' + n : (end ? 'おしまい' : '次 ' + (s.i + 1) + ' / ' + n);
-  $('sgTx').textContent = on ? s.lines[s.i - 1].t : (end ? 'おつかれさまでした' : s.lines[s.i].t);
-  const b = $('sgGo'); b.disabled = end && !on; b.classList.toggle('on', on); b.textContent = on ? '話しています' : (end ? 'おしまい' : '次のセリフ');
+  $('sgPv').textContent = s.i ? s.rows[s.i - 1].boo : ''; $('sgPv').classList.toggle('on', on);
+  $('sgMe').textContent = r.me || (end ? 'おつかれさまでした' : '（カンペなし）'); $('sgMe').classList.toggle('muted', !r.me);
+  $('sgTx').textContent = r.boo || '（ここで終わり）';
+  const b = $('sgGo'); b.disabled = !s.bufs.length || (end && !on); b.classList.toggle('on', on);
+  b.textContent = !s.bufs.length ? '声を準備中' : on ? '話しています' : (end ? 'おしまい' : '次のセリフ');
 }
 // i 番目を流す。話している間に続けて押しても進まない（2度押しでセリフが飛ばないように）
 function stagePlay(i, force) {
@@ -352,7 +367,70 @@ function stagePlay(i, force) {
   clearTimeout(s.t); s.t = setTimeout(() => { if (st.stage === s) stageShow(s); }, s.until - Date.now() + 10);
   stageShow(s);
 }
-function stageMove(i) { const s = st.stage; if (!s || !s.bufs.length) return; BooVoice.stopPlay(); BooVoice.unlock(); clearTimeout(s.t); s.until = 0; s.i = Math.max(0, i); stageShow(s); }
+// 声を出さずに動く（戻る・読まずに次へ・最初から）。流れている声は止める
+function stageMove(i) { const s = st.stage; if (!s) return; BooVoice.stopPlay(); BooVoice.unlock(); clearTimeout(s.t); s.until = 0; s.i = Math.min(s.n, Math.max(0, i)); stageShow(s); }
+function stageSkip() { const s = st.stage; if (s) stageMove(Date.now() < s.until ? s.i : s.i + 1); }   // 話している間に押したら、その声を止めて次へ
+
+// ---------- 台本を作る・直す（運ぶ人だけ） ----------
+const NEW_BASE = 'あなたは「マイブー」です。相方と、台本のあるかけ合いをしています。\n\n【決まり】\n・下の番号つきのセリフを、1番から順番に、1回の返事で1つだけ、そのまま言う。\n・「相方：」の行は相手が言う言葉なので、言わない。\n・番号、説明、記号、絵文字は付けない。';
+function viewScript(cid) {
+  const c = cid === 'new' ? { name: '', role: 'partner', prompt: '' } : charById(cid);
+  if (!c) { go('#/admin'); return; }
+  const p = BooScript.parse(c.prompt || '');
+  if (cid === 'new') p.base = NEW_BASE;
+  st.edit = { id: cid === 'new' ? null : cid, role: c.role || 'partner' };
+  st.sed = { c, p, rows: p.rows.length ? p.rows : [{ me: '', boo: '' }], dirty: false };
+  view(head(cid === 'new' ? '新しい台本' : '台本を直す', cid === 'new' ? '#/admin' : (hasScript(c) ? '#/stage/' : '#/admin/') + encodeURIComponent(cid)) + '<main class="sed">'
+    + '<div><label class="l" for="s-name">名前</label><input class="fld" id="s-name" maxlength="40" value="' + esc(c.name || '') + '"></div>'
+    + '<div><label class="l" for="a-voice">マイブーの声</label><div class="row"><select class="fld" id="a-voice" style="flex:1;min-width:0">' + VOICES.map((v) => '<option value="' + v[0] + '"' + ((c.voice || '') === v[0] ? ' selected' : '') + '>' + v[1] + '</option>').join('') + '</select>'
+    + '<button class="btn2" data-act="sample" type="button" style="flex:none">' + IC.spk + '試し聞き</button></div></div>'
+    + '<details class="card"><summary>まとめて貼り付ける</summary><p class="xs muted">「北斗：〜」「ブー：〜」の形で貼ると、自分のカンペとマイブーのセリフに分けます。今の台本と入れ替わります。</p>'
+    + '<textarea class="fld" id="s-paste" rows="6" placeholder="北斗：どうもー！&#10;ブー：マイブーです。"></textarea><button class="btn2" data-act="sdPaste" type="button">この台本に入れ替える</button></details>'
+    + '<div id="s-rows"></div><button class="btn3" data-act="sdAdd" data-i="-1" type="button">＋ 最後に足す</button>'
+    + '<div class="bar2"><p class="err" id="a-err"></p><button class="btn" data-act="sdSave">保存</button></div></main>');
+  sedDraw();
+}
+function sedDraw() {
+  const R = st.sed.rows; let n = 0;
+  $('s-rows').innerHTML = R.map((r, i) => '<div class="card sr"><div class="sh"><b>' + (++n) + '</b><span class="sp"></span>'
+    + '<button class="btn3" type="button" data-act="sdUp" data-i="' + i + '" aria-label="上へ"' + (i ? '' : ' disabled') + '>↑</button><button class="btn3" type="button" data-act="sdDown" data-i="' + i + '" aria-label="下へ"' + (i < R.length - 1 ? '' : ' disabled') + '>↓</button>'
+    + '<button class="btn3" type="button" data-act="sdDel" data-i="' + i + '">消す</button></div>'
+    + '<label class="l" for="me' + i + '">自分（カンペ）</label><textarea class="fld" id="me' + i + '" data-k="me" data-i="' + i + '" rows="2">' + esc(r.me) + '</textarea>'
+    + '<label class="l" for="bo' + i + '">マイブー（声が出る）</label><textarea class="fld bo" id="bo' + i + '" data-k="boo" data-i="' + i + '" rows="2" maxlength="200">' + esc(r.boo) + '</textarea>'
+    + '<button class="btn3 ins" type="button" data-act="sdAdd" data-i="' + i + '">＋ この下に足す</button></div>').join('');
+  document.querySelectorAll('#s-rows textarea').forEach(grow);
+}
+function grow(t) { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; }
+function sedDo(act, i) {
+  const e = st.sed, R = e && e.rows; if (!e) return;
+  let at = -1;
+  if (act === 'sdAdd') { at = i < 0 ? R.length : i + 1; R.splice(at, 0, { me: '', boo: '' }); }
+  else if (act === 'sdDel') { const r = R[i]; if ((r.me || r.boo) && !confirm((i + 1) + '番の「自分」と「マイブー」を消します。よいですか？')) return; R.splice(i, 1); if (!R.length) R.push({ me: '', boo: '' }); }
+  else if (act === 'sdUp' && i > 0) R.splice(i - 1, 0, R.splice(i, 1)[0]);
+  else if (act === 'sdDown' && i < R.length - 1) R.splice(i + 1, 0, R.splice(i, 1)[0]);
+  else if (act === 'sdPaste') {
+    const rows = BooScript.paste($('s-paste').value);
+    if (!rows.some((r) => r.boo)) { toast('「ブー：」の行が見つかりません'); return; }
+    if (R.some((r) => r.me || r.boo) && !confirm('今の台本を、貼り付けたものに入れ替えます。よいですか？')) return;
+    e.rows = rows; $('s-paste').value = ''; toast('入れ替えました。よければ「保存」を押してください');
+  }
+  e.dirty = true; sedDraw();
+  if (at >= 0) $('me' + at).focus();
+}
+async function sedSave(btn) {
+  const e = st.sed, c = e.c, name = $('s-name').value.trim(), prompt = BooScript.build(e.p, e.rows);
+  const bad = name ? BooScript.check(e.rows, prompt) : '名前を入れてください';
+  $('a-err').textContent = bad; if (bad) return;
+  const d = { name, role: c.role || 'partner', intro: c.intro || '', prompt, rubric: c.rubric || '', pub: !!c.pub, by: st.user.uid, at: firebase.firestore.FieldValue.serverTimestamp() };
+  if ($('a-voice').value) d.voice = $('a-voice').value;
+  if (c.order != null) d.order = c.order;
+  btn.disabled = true;
+  try { const id = await putChar(st.edit.id, d); e.dirty = false; toast('保存しました'); if (st.sed === e) go('#/stage/' + encodeURIComponent(id)); }
+  catch (x) { if (btn.isConnected) { $('a-err').textContent = errText(x); btn.disabled = false; } }
+}
+// 保存していない直しがある時に、うっかり離れない
+document.addEventListener('click', (ev) => { const a = ev.target.closest('a[href]'); if (a && st.sed && st.sed.dirty && !confirm('まだ保存していません。直した所を捨てて戻りますか？')) { ev.preventDefault(); ev.stopPropagation(); } }, true);
+window.addEventListener('beforeunload', (ev) => { if (st.sed && st.sed.dirty) { ev.preventDefault(); ev.returnValue = ''; } });
 
 function viewReview(cid) {
   const c = charById(cid);
@@ -420,7 +498,7 @@ function viewAdmin() {
     + '<a class="btn3" href="#/admin/' + encodeURIComponent(c.id) + '" style="display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)">直す</a></div>').join('');
   view(head('キャラを作る', '#/', '<span class="tag" style="background:var(--ink);color:var(--bg)">管理</span>') + '<main>'
     + '<div class="card" style="padding:6px 18px">' + (rows || '<p class="muted s">まだありません</p>') + '</div>'
-    + '<div class="sp"></div><a class="btn" href="#/admin/new">新しいキャラを作る</a>'
+    + '<div class="sp"></div><a class="btn" href="#/admin/new">新しいキャラを作る</a><a class="btn2" style="justify-content:center;text-decoration:none" href="#/script/new">新しい台本を作る</a>'
     + '<p class="xs muted center" style="margin:0">使える人を足すのは、いまは Firebase コンソールの booAccess から（docs/myboo.md）</p></main>');
 }
 function viewAdmEdit(cid) {
@@ -444,6 +522,13 @@ function viewAdmEdit(cid) {
     + (cid !== 'new' ? '<button class="btn3" data-act="delChar" style="align-self:center;color:var(--danger)">このキャラを消す</button>' : '')
     + '</main>');
 }
+async function putChar(id, d) {
+  const col = db.collection('booChars'), ref = id ? col.doc(id) : col.doc();
+  await ref.set(d);
+  st.chars = st.chars.filter((x) => x.id !== ref.id).concat([Object.assign({ id: ref.id }, d, { at: Date.now() })])
+    .sort((a, b) => (a.order == null ? 999 : a.order) - (b.order == null ? 999 : b.order) || String(a.name).localeCompare(String(b.name), 'ja'));
+  return ref.id;
+}
 async function saveChar() {
   const name = $('a-name').value.trim(), prompt = $('a-prompt').value.trim();
   const orderRaw = $('a-order').value.trim();
@@ -456,11 +541,7 @@ async function saveChar() {
   if ($('a-voice').value) d.voice = $('a-voice').value;
   if (orderRaw !== '' && !isNaN(Number(orderRaw))) d.order = Number(orderRaw);
   try {
-    const ref = st.edit.id ? db.collection('booChars').doc(st.edit.id) : db.collection('booChars').doc();
-    await ref.set(d);
-    const local = Object.assign({ id: ref.id }, d, { at: Date.now() });
-    st.chars = st.chars.filter((x) => x.id !== ref.id).concat([local])
-      .sort((a, b) => (a.order == null ? 999 : a.order) - (b.order == null ? 999 : b.order) || String(a.name).localeCompare(String(b.name), 'ja'));
+    await putChar(st.edit.id, d);
     toast('保存しました'); go('#/admin');
   } catch (e) { $('a-err').textContent = errText(e); }
 }
@@ -477,7 +558,7 @@ document.addEventListener('click', async (ev) => {
     const m = $('li-mail').value.trim(), p = $('li-pass').value;
     if (!m || !p) { $('li-err').textContent = 'メールアドレスとパスワードを入れてください'; return; }
     try { await auth.signInWithEmailAndPassword(m, p); } catch (e) { $('li-err').textContent = 'ログインできませんでした（' + esc(e.code || '') + '）'; }
-  } else if (act === 'logout') { try { localStorage.removeItem('boo_script'); } catch (e) {} await auth.signOut(); }
+  } else if (act === 'logout') { voiceDrop(); await auth.signOut(); }
   else if (act === 'a2hsOff') { try { localStorage.setItem('boo_a2hs', '1'); } catch (e) {} const el = $('a2hs'); if (el) el.remove(); }
   else if (act === 'send') send(cid);
   else if (act === 'mic') micStart(cid);
@@ -489,6 +570,9 @@ document.addEventListener('click', async (ev) => {
   else if (act === 'sgAgain') { if (st.stage && st.stage.i) stagePlay(st.stage.i - 1, true); }
   else if (act === 'sgBack') { if (st.stage) stageMove(st.stage.i - 1); }
   else if (act === 'sgTop') stageMove(0);
+  else if (act === 'sgSkip') stageSkip();
+  else if (act === 'sdSave') sedSave(b);
+  else if (/^sd/.test(act)) sedDo(act, Number(b.getAttribute('data-i')));
   else if (act === 'review') review(cid);
   else if (act === 'delThread') delThread(cid);
   else if (act === 'delAll') delAll();
@@ -498,10 +582,12 @@ document.addEventListener('click', async (ev) => {
 });
 // 送る：Enter は改行（スマホで誤って送らない）。PC は Ctrl/⌘＋Enter で送る
 document.addEventListener('keydown', (ev) => {
+  if (st.stage && !ev.repeat && /^(PageUp|ArrowLeft)$/.test(ev.key)) { ev.preventDefault(); stageMove(st.stage.i - 1); return; }
   // 台本モード：プレゼン用リモコンやキーボードでも送れる（ボタンの上の Enter・スペースは、押した扱いになるのでそのまま）
   if (st.stage && !ev.repeat && (/^(PageDown|ArrowRight)$/.test(ev.key) || (/^( |Enter)$/.test(ev.key) && !(ev.target.closest && ev.target.closest('button,a'))))) { ev.preventDefault(); stagePlay(st.stage.i); return; }
   if (ev.target && ev.target.id === 'say' && ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); const b = $('sendBtn'); if (b) send(b.getAttribute('data-cid')); }
 });
 document.addEventListener('input', (ev) => {
+  if (st.sed && ev.target) { const t = ev.target, k = t.getAttribute('data-k'); if (t.id !== 's-paste') st.sed.dirty = true; if (k) { st.sed.rows[Number(t.getAttribute('data-i'))][k] = t.value; grow(t); } }
   if (ev.target && ev.target.id === 'say') { const t = ev.target; t.style.height = 'auto'; t.style.height = Math.min(140, t.scrollHeight) + 'px'; sayBtns(); }
 });
