@@ -7,7 +7,7 @@
  * ・画面：#/（キャラを選ぶ）・#/talk/{cid}（会話）・#/review/{cid}（振り返り）・#/memo（覚えていること）・#/admin（キャラを作る。運ぶ人だけ）
  */
 'use strict';
-const APP_VER = 'myboo v2';
+const APP_VER = 'myboo v3';
 const OWNERS = ['j2DPDAccCygHmR9i5K3bTvHnH0V2', 'E4WT7EHai5c6WANUgASz42Euu1y1']; // firestore.rules の isOwnerUid と同じ
 const ROLES = { partner: '相手役', coach: '指導役', guide: '案内役' };
 const TEXT_MAX = 1000;     // functions/boo.js と同じ
@@ -117,6 +117,7 @@ function render() {
   let m;
   if ((m = h.match(/^#\/talk\/(.+)$/))) return viewTalk(decodeURIComponent(m[1]));
   if ((m = h.match(/^#\/review\/(.+)$/))) return viewReview(decodeURIComponent(m[1]));
+  if ((m = h.match(/^#\/stage\/(.+)$/)) && st.mgr) return viewStage(decodeURIComponent(m[1]));
   if (h === '#/memo') return viewMemo();
   if ((m = h.match(/^#\/admin\/(.+)$/)) && st.mgr) return viewAdmEdit(decodeURIComponent(m[1]));
   if (h === '#/admin' && st.mgr) return viewAdmin();
@@ -175,6 +176,7 @@ function viewTalk(cid) {
     + '<a class="ib" href="#/memo" aria-label="覚えていること">' + IC.book + '</a></header>'
     + '<div class="log" id="log" aria-live="polite">' + memoChip + hello + bubbles(msgs) + '</div>'
     + '<div class="ft"><div class="row"><button class="btn2" data-act="review" data-cid="' + esc(cid) + '" id="rvBtn"' + (mineCount(cid) < REVIEW_MIN ? ' disabled' : '') + '>' + IC.chart + '振り返りをもらう</button>'
+    + (st.mgr && hasScript(c) ? '<a class="btn2" href="#/stage/' + encodeURIComponent(cid) + '" style="text-decoration:none">台本</a>' : '')
     + '<span class="sp"></span><span class="xs muted" id="left">' + (st.left != null ? '今日あと ' + st.left + ' 回' : '') + '</span></div>'
     + '<p class="err" id="talkErr"></p>'
     + '<div class="row" id="recBar" hidden><button class="ib" data-act="recCancel" aria-label="録音をやめる">' + IC.x + '</button>'
@@ -203,7 +205,7 @@ function sayBtns() {
   $('micBtn').hidden = !mic; $('sendBtn').hidden = mic; $('micBtn').disabled = $('sendBtn').disabled = st.busy;
 }
 function recUi(on, txt) { const b = $('recBar'); if (!b) return; b.hidden = !on; $('sayRow').hidden = on; $('recSend').disabled = false; if (txt) $('recTxt').textContent = txt; }
-function quiet() { clearInterval(st.recT); st.rec = false; BooVoice.cancel(); BooVoice.stopPlay(); }   // 画面を離れる時：マイクも声も止める
+function quiet() { stageOff(); clearInterval(st.recT); st.rec = false; BooVoice.cancel(); BooVoice.stopPlay(); }   // 画面を離れる時：マイクも声も止める
 document.addEventListener('visibilitychange', () => { if (document.hidden && st.rec) { quiet(); recUi(false); } });
 
 async function micStart(cid) {
@@ -303,6 +305,54 @@ async function sampleVoice(btn) {
   } catch (e) { if (btn.isConnected) $('a-err').textContent = errText(e); }
   btn.disabled = false;
 }
+
+// ---------- 台本モード（漫才など、決まったセリフを押した瞬間に声で出す。運ぶ人だけ） ----------
+// セリフは設定文の【セリフ】の後の番号つきの行。声は最初に全部作り、端末に覚えておく（本番中は通信しない）
+function hasScript(c) { return /【セリフ】/.test((c && c.prompt) || ''); }
+const stageKey = (c) => JSON.stringify([st.user.uid, c.id, c.voice || '', c.role, c.prompt]);
+function stageOff() { const s = st.stage; st.stage = null; if (s && s.lock) { try { s.lock.release().catch(() => {}); } catch (e) {} } }
+async function stageAwake(s) { try { const l = await navigator.wakeLock.request('screen'); if (st.stage === s) s.lock = l; else l.release(); } catch (e) {} }   // 本番中に画面が消えないように
+document.addEventListener('visibilitychange', () => { if (!document.hidden && st.stage) stageAwake(st.stage); });
+
+function viewStage(cid) {
+  const c = charById(cid);
+  if (!c || !hasScript(c)) { go('#/'); return; }
+  const s = st.stage = { cid, i: 0, lines: [], bufs: [], until: 0 };
+  view(head('台本モード', '#/talk/' + encodeURIComponent(cid)) + '<main class="stage"><div class="card cue"><div class="xs muted" id="sgNo">' + esc(c.name) + '</div><p id="sgTx">声を用意しています…</p></div>'
+    + '<button class="go" data-act="sgGo" id="sgGo" disabled>準備中</button>'
+    + '<div class="trio"><button class="btn3" data-act="sgBack">1つ戻る</button><button class="btn3" data-act="sgAgain">もう一度</button><button class="btn3" data-act="sgTop">最初から</button></div>'
+    + '<p class="err" id="sgErr"></p></main>');
+  stageAwake(s); stageLoad(s, c);
+}
+async function stageLoad(s, c) {
+  const key = stageKey(c); let lines = null;
+  try { const o = JSON.parse(localStorage.getItem('boo_script') || 'null'); if (o && o.key === key) lines = o.lines; } catch (e) {}
+  try {
+    if (!lines) {
+      lines = ((await booTalk({ op: 'script', cid: c.id })).data || {}).lines || [];
+      try { localStorage.setItem('boo_script', JSON.stringify({ key, lines })); } catch (e) { console.warn('script cache', e); }
+    }
+    const bufs = await BooVoice.prep(lines.map((l) => l.audio));
+    if (st.stage !== s) return;
+    s.lines = lines; s.bufs = bufs; stageShow(s);
+  } catch (e) { if (st.stage === s) { $('sgTx').textContent = '声を用意できませんでした'; $('sgErr').textContent = errText(e); } }
+}
+function stageShow(s) {
+  const n = s.lines.length, end = s.i >= n, on = Date.now() < s.until;
+  $('sgNo').textContent = on ? 'いま ' + s.i + ' / ' + n : (end ? 'おしまい' : '次 ' + (s.i + 1) + ' / ' + n);
+  $('sgTx').textContent = on ? s.lines[s.i - 1].t : (end ? 'おつかれさまでした' : s.lines[s.i].t);
+  const b = $('sgGo'); b.disabled = end && !on; b.classList.toggle('on', on); b.textContent = on ? '話しています' : (end ? 'おしまい' : '次のセリフ');
+}
+// i 番目を流す。話している間に続けて押しても進まない（2度押しでセリフが飛ばないように）
+function stagePlay(i, force) {
+  const s = st.stage; if (!s || !s.bufs[i] || (!force && Date.now() < s.until)) return;
+  const ms = s.bufs[i].duration * 1000;
+  BooVoice.playNow(s.bufs[i]);
+  s.i = i + 1; s.until = Date.now() + Math.max(400, ms - 150);
+  clearTimeout(s.t); s.t = setTimeout(() => { if (st.stage === s) stageShow(s); }, s.until - Date.now() + 10);
+  stageShow(s);
+}
+function stageMove(i) { const s = st.stage; if (!s || !s.bufs.length) return; BooVoice.stopPlay(); BooVoice.unlock(); clearTimeout(s.t); s.until = 0; s.i = Math.max(0, i); stageShow(s); }
 
 function viewReview(cid) {
   const c = charById(cid);
@@ -427,7 +477,7 @@ document.addEventListener('click', async (ev) => {
     const m = $('li-mail').value.trim(), p = $('li-pass').value;
     if (!m || !p) { $('li-err').textContent = 'メールアドレスとパスワードを入れてください'; return; }
     try { await auth.signInWithEmailAndPassword(m, p); } catch (e) { $('li-err').textContent = 'ログインできませんでした（' + esc(e.code || '') + '）'; }
-  } else if (act === 'logout') { await auth.signOut(); }
+  } else if (act === 'logout') { try { localStorage.removeItem('boo_script'); } catch (e) {} await auth.signOut(); }
   else if (act === 'a2hsOff') { try { localStorage.setItem('boo_a2hs', '1'); } catch (e) {} const el = $('a2hs'); if (el) el.remove(); }
   else if (act === 'send') send(cid);
   else if (act === 'mic') micStart(cid);
@@ -435,6 +485,10 @@ document.addEventListener('click', async (ev) => {
   else if (act === 'recCancel') micCancel();
   else if (act === 'voice') { BooVoice.unlock(); setVoice(!voiceOn()); toast(voiceOn() ? '返事を声で流します' : '声を止めました'); }
   else if (act === 'sample') sampleVoice(b);
+  else if (act === 'sgGo') { if (st.stage) stagePlay(st.stage.i); }
+  else if (act === 'sgAgain') { if (st.stage && st.stage.i) stagePlay(st.stage.i - 1, true); }
+  else if (act === 'sgBack') { if (st.stage) stageMove(st.stage.i - 1); }
+  else if (act === 'sgTop') stageMove(0);
   else if (act === 'review') review(cid);
   else if (act === 'delThread') delThread(cid);
   else if (act === 'delAll') delAll();
@@ -444,6 +498,8 @@ document.addEventListener('click', async (ev) => {
 });
 // 送る：Enter は改行（スマホで誤って送らない）。PC は Ctrl/⌘＋Enter で送る
 document.addEventListener('keydown', (ev) => {
+  // 台本モード：プレゼン用リモコンやキーボードでも送れる（ボタンの上の Enter・スペースは、押した扱いになるのでそのまま）
+  if (st.stage && !ev.repeat && (/^(PageDown|ArrowRight)$/.test(ev.key) || (/^( |Enter)$/.test(ev.key) && !(ev.target.closest && ev.target.closest('button,a'))))) { ev.preventDefault(); stagePlay(st.stage.i); return; }
   if (ev.target && ev.target.id === 'say' && ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); const b = $('sendBtn'); if (b) send(b.getAttribute('data-cid')); }
 });
 document.addEventListener('input', (ev) => {

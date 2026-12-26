@@ -32,6 +32,7 @@
     if (F.talkError) return Promise.reject({ code: 'resource-exhausted', message: F.talkError });
     if (data.op === 'hear') return Promise.resolve({ data: { text: '声で話した言葉です' } });
     if (data.op === 'speak' || data.op === 'sample') return Promise.resolve({ data: { audio: [window.__TONE, window.__TONE] } });
+    if (data.op === 'script') return Promise.resolve({ data: { lines: ['架空のセリフ1です。', '架空のセリフ2です。', '架空のセリフ3です。'].map(function (t) { return { t: t, audio: window.__TONE }; }) } });
     if (data.op === 'memo') return Promise.resolve({ data: { memo: '' } });
     if (data.op === 'review') return Promise.resolve({ data: { summary: '相手の話をよく聞けていました', good: ['最初にお礼を言えた', '共感から入れた', '時間の目安を先に伝えた'], fix: ['自分の話が先に出た'], next: ['相手の言葉をくり返してから質問する'], left: --left } });
     return new Promise(function (ok) { setTimeout(function () { ok({ data: { reply: 'それで、具体的にはどんなところが変わったんですか？', left: --left, memo: '' } }); }, 200); });

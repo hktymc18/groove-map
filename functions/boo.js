@@ -182,7 +182,18 @@ async function review(db, uid, a, ch, cid, deps) {
   return Object.assign({ left: DAILY_MAX - use.n - 1 }, out);
 }
 
-// 入口。data = { op: 'talk' | 'review' | 'memo' | 'hear' | 'speak' | 'sample', cid, text, audio, voice }。deps = { claude: async (params) => 返事, now: ミリ秒, extras?: 試し用 }
+// 台本モード：キャラの設定文の【セリフ】を全部、先に声にして返す（画面が覚えておき、押した瞬間に流す）
+async function script(db, uid, a, ch, deps) {
+  if (!a.mgr) throw fail('permission-denied', '台本モードは運ぶ人だけが使えます');
+  const lines = voice.scriptLines(ch.prompt);
+  const chars = lines.join('').length;
+  if (!lines.length) throw fail('failed-precondition', '設定文に【セリフ】と、番号つきのセリフを書いてください');
+  if (chars > voice.LINES_CHARS) throw fail('failed-precondition', 'セリフが長すぎます（全部で' + voice.LINES_CHARS + '字まで）');
+  await countVoice(db, uid, deps.now, 'speak', { chars });
+  return { lines: await voice.sayLines({ engines: deps.voice.engines, voice: voice.voiceFor(ch), lines }) };
+}
+
+// 入口。data = { op: 'talk' | 'review' | 'memo' | 'hear' | 'speak' | 'sample' | 'script', cid, text, audio, voice }。deps = { claude: async (params) => 返事, now: ミリ秒, extras?: 試し用 }
 async function handle(db, uid, data, deps) {
   data = data || {};
   const a = await access(db, uid);
@@ -195,6 +206,7 @@ async function handle(db, uid, data, deps) {
   if (op === 'memo') return memoLater(db, uid, ch, cid, deps);
   if (op === 'hear') return hear(db, uid, data, deps);
   if (op === 'speak') return speak(db, uid, ch, cid, deps);
+  if (op === 'script') return script(db, uid, a, ch, deps);
   throw fail('invalid-argument', 'わからない操作です');
 }
 
