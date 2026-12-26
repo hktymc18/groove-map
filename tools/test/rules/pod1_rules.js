@@ -1,5 +1,5 @@
 // 🎧 NAVIGATOR pod（/pod/）の firestore.rules を、エミュレータで試す（架空のデータだけ）
-//   聞ける人・運ぶ人・退会した人／鍵なし（どの回も最初から記録できる）／点数は正解と合っている時だけ／合格は5問全部正解の時だけ
+//   聞ける人・運ぶ人・退会した人／タイトルで解禁（音声の場所 podSrc は段階が足りる人だけ）／鍵なし（どの回も最初から記録できる）／点数は正解と合っている時だけ／合格は5問全部正解の時だけ
 const fs = require('fs'), path = require('path');
 const { initializeTestEnvironment } = require('@firebase/rules-unit-testing');
 const { doc, setDoc, getDoc, updateDoc, deleteDoc, collection, getDocs, serverTimestamp } = require('firebase/firestore');
@@ -81,6 +81,43 @@ const OWNER = 'j2DPDAccCygHmR9i5K3bTvHnH0V2';
   c('問題の無い回：どの回も最初から記録できる', await ok(setDoc(B, b2('eb'))) && await ok(setDoc(A, b2('ea'))));
   c('問題の無い回：聞き終わりを付けられる', await ok(updateDoc(A, { heardAt: T(), far: 330, at: T() })));
   c('問題の無い回ではテストの点を書けない（正解が無い）', !(await ok(updateDoc(A, { ans: [0, 0, 0, 0, 0], score: 0, tries: 1, at: T() }))));
+  // 🔒 タイトルで解禁：音声の場所（podSrc）は、受付の名簿のタイトルが足りる人だけ
+  await env.withSecurityRulesDisabled(async (cx) => {
+    const d = cx.firestore();
+    const ppl = { tbm: '', tbr: 'N-BR', tgold: 'N-GOLD', tgrade: 'N-GR', truby: 'N-RUBY', tdia: 'N-DIA', tnolink: '', ttest: '', tbadge: 'N-OLD' };
+    for (const u of Object.keys(ppl)) { await setDoc(doc(d, 'users/' + u), { name: '見本 ' + u, status: 'active', ckNo: ppl[u] }); await setDoc(doc(d, 'podAccess/' + u), { name: '見本', mgr: false, all: u === 'ttest' }); }
+    await setDoc(doc(d, 'checkinMembers/N-BR'), { no: 'N-BR', cardTitle: 'BR' });
+    await setDoc(doc(d, 'checkinMembers/N-GOLD'), { no: 'N-GOLD', cardTitle: 'GOLD' });
+    await setDoc(doc(d, 'checkinMembers/N-GR'), { no: 'N-GR', grade: 'JETCLUB' });
+    await setDoc(doc(d, 'checkinMembers/N-RUBY'), { no: 'N-RUBY', cardTitle: 'RUBY' });
+    await setDoc(doc(d, 'checkinMembers/N-DIA'), { no: 'N-DIA', cardTitle: 'DIAMOND', grade: 'BR' });
+    await setDoc(doc(d, 'checkinMembers/N-OLD'), { no: 'N-OLD', badge: 'RUBY' });
+    await setDoc(doc(d, 'podSrc/v0'), { path: 'pod/v0.m4a', lv: 0 });
+    await setDoc(doc(d, 'podSrc/v1'), { path: 'pod/v1.m4a', lv: 1 });
+    await setDoc(doc(d, 'podSrc/v2'), { path: 'pod/v2.m4a', lv: 2 });
+  });
+  const can = async (u, eid) => ok(getDoc(doc(F(u), 'podSrc/' + eid)));
+  const lvOf = async (u) => (await can(u, 'v2')) ? 2 : (await can(u, 'v1')) ? 1 : (await can(u, 'v0')) ? 0 : -1;
+  c('タイトルなし（名簿と紐付いている・タイトル空）：BM の回だけ', await lvOf('tbm') === 0);
+  c('名簿と紐付いていない人：BM の回だけ', await lvOf('tnolink') === 0);
+  c('BR：BR の回まで（ルビーの回は読めない）', await lvOf('tbr') === 1);
+  c('GOLD：BR の回まで', await lvOf('tgold') === 1);
+  c('タイトルが空でもグレード JETCLUB なら BR の回まで', await lvOf('tgrade') === 1);
+  c('RUBY：すべて', await lvOf('truby') === 2);
+  c('DIAMOND：すべて', await lvOf('tdia') === 2);
+  c('古い形（badge に RUBY）：すべて', await lvOf('tbadge') === 2);
+  c('テスター（podAccess.all）：タイトルに関係なくすべて', await lvOf('ttest') === 2);
+  c('オーナー：すべて', await lvOf(OWNER) === 2);
+  c('聞ける人でない人は BM の回の場所も読めない', await lvOf('none') === -1 || !(await can('x9', 'v0')));
+  c('会員は音声の場所の一覧を読めない', !(await ok(getDocs(collection(F('truby'), 'podSrc')))));
+  c('運ぶ人は音声の場所の一覧を読める', await ok(getDocs(collection(MGR, 'podSrc'))));
+  c('会員は音声の場所を書けない', !(await ok(setDoc(doc(F('truby'), 'podSrc/v9'), { path: 'x', lv: 0 }))));
+  c('会員は自分をテスターにできない', !(await ok(updateDoc(doc(F('tbm'), 'podAccess/tbm'), { all: true }))));
+  c('運ぶ人はテスターを付けられる', await ok(setDoc(doc(MGR, 'podAccess/tbm'), { name: '見本', mgr: false, all: true, by: 'mgr', at: T() })));
+  c('テスターにした人は、すべて聞ける', await lvOf('tbm') === 2);
+  // 名簿で RUBY から外すと、すぐ読めなくなる
+  await env.withSecurityRulesDisabled(async (cx) => { await setDoc(doc(cx.firestore(), 'checkinMembers/N-RUBY'), { no: 'N-RUBY', cardTitle: 'LAPIS' }); });
+  c('名簿のタイトルを下げると、ルビーの回は読めなくなる', await lvOf('truby') === 1);
   // 退会したら記録も書けない
   c('退会（無効）の人は記録を書けない', !(await ok(setDoc(doc(OFF, 'podProg/off_s1-001'), Object.assign(base('s1-001'), { uid: 'off' })))));
   await env.cleanup();
