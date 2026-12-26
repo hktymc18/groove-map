@@ -88,16 +88,16 @@ async function run(page, args) { if (args) await page.evaluate((a) => { window._
 
   const mem = (id, ln, fn, title, parentId) => ({ id, lastName: ln, firstName: fn, title, parentId, ptSelf: 0, ptCurrent: 0, mapType: 'current' });
   const tree = () => [mem('r', '見本', '太郎', 'BR', ''), mem('a', '架空', '一郎', 'LOI', 'r'), mem('b', '架空', '二郎', 'B3', 'a'), mem('u', '上位', '番頭', 'BR', 'r'),
-    mem('d', '下位', '番頭', 'BR', 'u'), mem('s', '配下', '四郎', 'B2', 'u'), mem('z', '配下', 'ゼロ', 'B2', 'u')];
+    mem('d', '下位', '番頭', 'BR', 'u'), mem('s', '配下', '四郎', 'B2', 'u'), Object.assign(mem('z', '配下', 'ゼロ', 'B2', 'u'), { ptSelf: 30 })];
   const D0 = {};
   D0['appConfig/features'] = { flags: { nsimp: { on: false, testers: [OWNER] } } };
-  D0['maps/' + OWNER + '/months/' + CUR + '_current'] = { members: tree(), updatedAt: 'T1' };
+  D0['maps/' + OWNER + '/months/' + CUR + '_current'] = { members: tree().filter((m) => m.id !== 'z'), updatedAt: 'T1' };
   D0['maps/' + OWNER + '/months/' + PREV + '_current'] = { members: tree(), updatedAt: 'T1' };
   const ctx = await newCtx(b, D0), errs = [];
   ctx.on('page', (p) => p.on('pageerror', (e) => errs.push(e.message)));
   const nav = await ctx.newPage();
   await nav.goto('https://hktymc18.github.io/groove-map/');
-  await nav.waitForFunction(() => window.state && typeof currentUser !== 'undefined' && currentUser && state.members.length === 7 && _fsReady, null, { timeout: 60000 });
+  await nav.waitForFunction(() => window.state && typeof currentUser !== 'undefined' && currentUser && state.members.length === 6 && _fsReady, null, { timeout: 60000 });
   await nav.addStyleTag({ content: '#toast,#rnPopOv{display:none!important}' });
   await nav.evaluate(() => { switchView('current'); });
 
@@ -112,8 +112,10 @@ async function run(page, args) { if (args) await page.evaluate((a) => { window._
   c('グループ：全部・ポイント0の人も読む（人数が「グループ サイズ」と合う）', R.group && R.group.read === GROUP.length && R.group.size === GROUP.length && R.group.ok, js);
   c('チーム：全部を読む', R.team && R.team.read === TEAM.length && R.team.ok, js);
   c('プロキシ：レベル1以上の2人分を読み、人数が合う', R.proxy.length === 2 && R.proxy.every((p) => p.ok) && R.proxy[0].read === 6 && R.proxy[1].read === 3, JSON.stringify(R.proxy));
-  c('まとめ：重なりを除き、0 で MAP にいない人は渡さない（11人）', R.passed === 11, R.passed);
-  c('NAVIGATOR：その月に切り替えて確認の一覧（変わる6・同じ1・見つからない4・うちポイントあり3）', R.ret === 'switching' && R.open && R.chg === 6 && R.same === 1 && R.none === 4 && R.nonePt === 3, js);
+  c('まとめ：重なりを除き、0 の人も全員渡す（12人）', R.passed === 12, R.passed);
+  c('NAVIGATOR：その月に切り替えて確認の一覧（変わる7・同じ0・見つからない5・うちポイントあり3）', R.ret === 'switching' && R.open && R.chg === 7 && R.same === 0 && R.none === 5 && R.nonePt === 3, js);
+  const zz = await nav.evaluate(() => { const x = _ns.items.filter((y) => y.mid === 'z')[0]; return x ? [x.g, x.on, _nsM('z').ptCurrent] : null; });
+  c('開いていた月の MAP にいなくても、その月にいる人は 0 に直す一覧に入る', !!zz && zz[0] === 0 && zz[1] === true && zz[2] === 30, JSON.stringify(zz));
   c('返り値に名前が入らない', !ALLNAMES.some((n) => js.indexOf(n) >= 0), js);
   c('「詳細」の中身は読まない（返り値に無い）', js.indexOf(SECRET) < 0);
   const nv = await nav.evaluate((m) => ({ cur: state.currentMonth, ov: !!document.getElementById('nsOv'), g: _ns && _ns.items.filter((x) => x.n === '上位 番頭')[0].g, saved: window._nsLast || null }), PREV);
@@ -127,7 +129,7 @@ async function run(page, args) { if (args) await page.evaluate((a) => { window._
   await ns.mouse.click(...await ns.evaluate(() => { const e = [].find.call(document.querySelectorAll('.nm'), (x) => x.textContent === '上位 番頭'); const b = e.getBoundingClientRect(); return [b.left + 5, b.top + 5]; }));
   await ns.waitForTimeout(500);
   const R2 = await run(blank, { ym: PREV });
-  c('前の重なった画面が残っていても、グループ・チームを取り違えない', R2.group && R2.group.read === GROUP.length && R2.team && R2.team.read === TEAM.length && R2.passed === 11, JSON.stringify(R2));
+  c('前の重なった画面が残っていても、グループ・チームを取り違えない', R2.group && R2.group.read === GROUP.length && R2.team && R2.team.read === TEAM.length && R2.passed === 12, JSON.stringify(R2));
 
   // ④ 頼んだ月が Nu Skin に無い
   const M = await run(blank, { ym: '2024.03' });
@@ -138,7 +140,7 @@ async function run(page, args) { if (args) await page.evaluate((a) => { window._
   const ctx2 = await newCtx(b, D0, { login: true });
   const nav2 = await ctx2.newPage();
   await nav2.goto('https://hktymc18.github.io/groove-map/');
-  await nav2.waitForFunction(() => window.state && typeof currentUser !== 'undefined' && currentUser && state.members.length === 7 && _fsReady, null, { timeout: 60000 });
+  await nav2.waitForFunction(() => window.state && typeof currentUser !== 'undefined' && currentUser && state.members.length === 6 && _fsReady, null, { timeout: 60000 });
   const L = await run(nav2, { ym: CUR });
   c('Nu Skin がログイン画面なら止まる（パスワードは入れない）', L.stop === 'login-nuskin' && await ctx2.pages().find((p) => /nuskin/.test(p.url())).evaluate(() => document.querySelector('input[type=password]').value === ''), JSON.stringify(L));
   await ctx2.close();
