@@ -428,6 +428,31 @@ async function signUp(email) {
   c('CORS がまだの時は、前の形（ダウンロード URL）で再生できる', await pg.evaluate(() => { const a = document.getElementById('au'); return /token=/.test(a.src) && a.currentTime > 0.5; }));
   await pg.close();
 
+  // 形1のファイル名（番号_シリーズ_タイトル。番号は全体の通し番号）
+  pg = await open('mgr');
+  await pg.click('[data-act=go][data-h="#/admin"]');
+  await pg.setInputFiles('#aufiles', [mp3(3, '05_BR_組織とは.mp3'), mp3(3, '02_初心者_ABCはお見合いです2_当日編.mp3'), mp3(3, '04_BR_SFの重要性_商売人の自覚.mp3'), mp3(3, '21_ルビー_遅咲き早咲き.mp3'), mp3(3, '01_初心者_ABCはお見合いです1_前日編.mp3')]);
+  await pg.waitForSelector('[data-up=ser]');
+  const upv = await pg.evaluate(() => [...document.querySelectorAll('.uprow')].map((d) => [d.querySelector('[data-up=ser]').value, d.querySelector('[data-up=no]').value, d.querySelector('[data-up=title]').value].join('|')));
+  c('形1：番号_シリーズ_タイトル を読み、シリーズの中で通し番号の順に第1回から数える', JSON.stringify(upv) === JSON.stringify(['BR|2|組織とは', '初心者|2|ABCはお見合いです2 当日編', 'BR|1|SFの重要性 商売人の自覚', 'ルビー|1|遅咲き早咲き', '初心者|1|ABCはお見合いです1 前日編']));
+  c('形1：新しいシリーズの段階の見当が出る（BR 以上・ルビー 以上）', /「BR」を作ります（聞ける人：BR 以上/.test(await pg.textContent('#adm')) && /「ルビー」を作ります（聞ける人：ルビー 以上/.test(await pg.textContent('#adm')));
+  await shot(pg, '19_admin_up_form1');
+  await pg.click('[data-act=upgo]');
+  await pg.waitForFunction(() => /5本 入れました/.test(document.getElementById('toast').textContent), null, { timeout: 60000 });
+  const SS = await adminList(env, 'podSeries'), EE = await eps();
+  const lvOfS = (t) => (SS.find((x) => x.title === t) || {}).lv;
+  c('形1：新しいシリーズは BR→BR 以上・ルビー→ルビー 以上・初心者→だれでも で作る', lvOfS('BR') === 1 && lvOfS('ルビー') === 2 && (lvOfS('初心者') || 0) === 0);
+  const brE = EE.filter((e) => e.sid === (SS.find((x) => x.title === 'BR') || {}).id).sort((a, b) => a.no - b.no).map((e) => e.no + e.title);
+  c('形1：BR の回が通し番号の順に並ぶ（第1回 SF・第2回 組織とは）', JSON.stringify(brE) === JSON.stringify(['1SFの重要性 商売人の自覚', '2組織とは']));
+  // 同じファイル名をもう一度 → 差し替え（新しい回は増えない）
+  await pg.setInputFiles('#aufiles', [mp3(1, '04_BR_SFの重要性_商売人の自覚.mp3')]);
+  await pg.waitForSelector('[data-up=ser]');
+  c('形1：同じタイトルは「差し替え」', /差し替え/.test(await pg.textContent('.uprow')));
+  await pg.click('[data-act=upgo]');
+  await pg.waitForFunction(() => /1本 入れました/.test(document.getElementById('toast').textContent), null, { timeout: 30000 });
+  c('形1：差し替えても回は増えない', (await eps()).length === EE.length);
+  await pg.close();
+
   await browser.close(); srv.close(); await env.cleanup();
   console.log(fails ? 'FAIL ' + fails : 'ALL PASS'); process.exit(fails ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -14,7 +14,7 @@
  *   回ごとの問題づくり・問題CSV（任意）・公開・聞ける人・記録
  */
 'use strict';
-const APP_VER = 'pod v11';
+const APP_VER = 'pod v12';
 const OWNERS = ['j2DPDAccCygHmR9i5K3bTvHnH0V2', 'E4WT7EHai5c6WANUgASz42Euu1y1'];
 const HEARD_RATIO = 0.9;      // 9割聞いたら聞き終わり
 const SAVE_EVERY = 60000;     // 再生中、記録を書く間隔（ミリ秒）
@@ -562,18 +562,40 @@ function serByName(name) {
   return n ? st.series.find((s) => nm(s.title) === n || (s.alias || []).some((a) => nm(a) === n)) : null;
 }
 function epAt(sid, no) { return st.eps.find((e) => e.sid === sid && e.no === no); }
+function epByTitle(sid, title) { const t = nm(title); return t ? st.eps.find((e) => e.sid === sid && nm(e.title) === t) : null; }
 // ファイル名からシリーズ・回・タイトル（例：伝え方01_何を言うかより誰が言うか.m4a）
 function parseName(fname) {
   // 数字だけ半角にそろえる（タイトルの全角かっこ等はそのまま残す）
   const base = tx(String(fname || '').normalize('NFC').replace(/[０-９]/g, (d) => String.fromCharCode(d.charCodeAt(0) - 0xFEE0))).replace(/\.[a-z0-9]+$/i, '');
+  // 形1（2026/12〜）：番号_シリーズ_タイトル（例：04_BR_SFの重要性_商売人の自覚）。番号は全体の通し番号＝並び順に使う
+  //   タイトルの中の「_」は空白にする。回の番号は、シリーズの中で数え直す（numberRows）
+  const m1 = base.match(/^(\d{1,3})\s*[_＿]\s*([^_＿]+?)\s*[_＿]\s*(.+)$/);
+  if (m1) return { ser: tx(m1[2]), gno: parseInt(m1[1], 10), no: 0, title: tx(m1[3].replace(/\s*[_＿]\s*/g, ' ')) };
+  // 形2（前から）：シリーズ番号_タイトル（例：伝え方01_何を言うかより誰が言うか）
   const m = base.match(/^(.+?)\s*(\d{1,3})\s*[_＿\-－ー・.．。 　]+\s*(.+)$/);
   return m ? { ser: tx(m[1]), no: parseInt(m[2], 10), title: tx(m[3]) } : { ser: '', no: 0, title: base };
+}
+// 形1の回の番号：シリーズごとに通し番号の順に並べ、もうある回（同じタイトル）はその番号のまま、新しい回はシリーズの最後に続ける
+function numberRows(rows) {
+  const by = {};
+  rows.filter((r) => r.gno != null).forEach((r) => { (by[nm(r.ser)] = by[nm(r.ser)] || []).push(r); });
+  Object.keys(by).forEach((k) => {
+    const L = by[k].sort((a, b) => a.gno - b.gno), sr = serByName(L[0].ser);
+    let top = sr ? epsOf(sr.id).reduce((m, e) => Math.max(m, e.no), 0) : 0;
+    L.forEach((r) => { const ex = sr && epByTitle(sr.id, r.title); r.no = ex ? ex.no : ++top; });
+  });
+  return rows;
+}
+// シリーズの名前から、聞ける段階の見当（新しいシリーズを作る時だけ。あとで変えられる）：ルビー→ルビー以上・BR→BR以上
+function guessLv(name) {
+  const n = String(name || '').normalize('NFKC').toUpperCase();
+  return /ルビー|RUBY/.test(n) ? 2 : /(^|[^A-Z])BR([^A-Z]|$)/.test(n) ? 1 : 0;
 }
 async function ensureSeries(name) {
   const hit = serByName(name);
   if (hit) return hit;
-  const s = { id: newId('s'), title: tx(name), alias: [tx(name)], order: st.series.reduce((m, x) => Math.max(m, x.order || 0), 0) + 1 };
-  await db.collection('podSeries').doc(s.id).set({ title: s.title, alias: s.alias, order: s.order, at: FV.serverTimestamp() });
+  const s = { id: newId('s'), title: tx(name), alias: [tx(name)], order: st.series.reduce((m, x) => Math.max(m, x.order || 0), 0) + 1, lv: guessLv(name) };
+  await db.collection('podSeries').doc(s.id).set({ title: s.title, alias: s.alias, order: s.order, lv: s.lv, at: FV.serverTimestamp() });
   st.series.push(s);
   return s;
 }
@@ -601,7 +623,7 @@ function viewAdmin(tab) {
 function admEps() {
   const A = st.adm, U = A.up;
   let html = '<div class="card"><b>音声を入れる</b>'
-    + '<p class="muted" style="margin:4px 0 8px">m4a を何本でも選べます。ファイル名（例：<b>伝え方01_何を言うかより誰が言うか.m4a</b>）から、シリーズ・回・タイトルを読み取ります。入れる前に直せます。<br>同じシリーズ・同じ回がもうあれば、音声を差し替えます。</p>'
+    + '<p class="muted" style="margin:4px 0 8px">m4a を何本でも選べます。ファイル名（例：<b>04_BR_SFの重要性_商売人の自覚.m4a</b> や <b>伝え方01_何を言うかより誰が言うか.m4a</b>）から、シリーズ・回・タイトルを読み取ります。入れる前に直せます。<br>先頭の通し番号の順に、シリーズの中で第1回から並べます。同じシリーズに同じタイトル（か同じ回）がもうあれば、音声を差し替えます。<br>新しいシリーズは、名前に「BR」があれば BR 以上、「ルビー」があればルビー以上の人だけが聞ける形で作ります。</p>'
     + '<input type="file" id="aufiles" accept="audio/*,.m4a,.mp3" multiple ' + (U && U.busy ? 'disabled' : '') + '>';
   if (U && U.rows.length) {
     const info = U.rows.map(upInfo), ok = info.filter((x, i) => !x.err && !U.rows[i].done).length;
@@ -612,6 +634,7 @@ function admEps() {
         const x = info[i], dis = U.busy || r.done ? 'disabled' : '';
         return '<div class="uprow"><div class="row2" style="gap:8px"><span class="muted" style="flex:1;word-break:break-all;font-size:12px">' + esc(r.file.name) + '</span>'
           + '<span style="font-size:12px;white-space:nowrap" data-st="' + i + '">' + (r.st ? esc(r.st) : (x.err ? '<span style="color:var(--ng)">' + esc(x.err) + '</span>' : (x.ex ? '<span class="tag heard">差し替え</span>' : '<span class="tag new">新しい回</span>'))) + '</span></div>'
+          + (x.newSer && nm(r.ser) && !r.done ? '<div class="muted" style="font-size:12px;margin-top:4px">新しいシリーズ「' + esc(tx(r.ser)) + '」を作ります（聞ける人：' + (guessLv(r.ser) ? esc(LV_NAME[guessLv(r.ser)]) + ' 以上' : 'だれでも') + '。あとで変えられます）</div>' : '')
           + '<div class="row2" style="gap:6px;margin-top:6px"><input class="fld" style="margin:0;padding:7px;flex:1;min-width:0" list="serlist" data-up="ser" data-i="' + i + '" value="' + esc(r.ser) + '" placeholder="シリーズ" aria-label="シリーズ" ' + dis + '>'
           + '<span class="muted">第</span><input class="fld" style="margin:0;padding:7px;width:58px" type="number" min="1" data-up="no" data-i="' + i + '" value="' + (r.no || '') + '" aria-label="回" ' + dis + '><span class="muted">回</span></div>'
           + '<input class="fld" style="margin:6px 0 0;padding:7px" data-up="title" data-i="' + i + '" value="' + esc(r.title) + '" placeholder="タイトル" aria-label="タイトル" ' + dis + '></div>';
@@ -661,11 +684,11 @@ function upInfo(r) {
   const same = U.rows.filter((x) => !x.done && nm(x.ser) === nm(r.ser) && x.no === r.no);
   if (!r.done && same.length > 1) return { err: '同じシリーズ・回が2つあります' };
   const s = serByName(r.ser);
-  return { ex: s ? epAt(s.id, r.no) : null };
+  return { ex: s ? (epByTitle(s.id, r.title) || epAt(s.id, r.no)) : null, newSer: !s };
 }
 function onAuFiles(files) {
   const pubPref = recall('pod-pub');
-  st.adm.up = { rows: Array.from(files).map((file) => Object.assign({ file }, parseName(file.name))), pub: pubPref == null ? true : pubPref === '1', busy: false, done: 0, total: 0 };
+  st.adm.up = { rows: numberRows(Array.from(files).map((file) => Object.assign({ file }, parseName(file.name)))), pub: pubPref == null ? true : pubPref === '1', busy: false, done: 0, total: 0 };
   admEps();
 }
 async function upGo() {
@@ -681,7 +704,7 @@ async function upGo() {
     r.st = 'アップロード中…'; admEps();
     try {
       const s = await ensureSeries(r.ser), title = tx(r.title);
-      let ep = epAt(s.id, r.no);
+      let ep = epByTitle(s.id, title) || epAt(s.id, r.no);   // 同じタイトルの回があれば差し替え（並べ替えで番号が変わっていても）
       if (!ep) {
         ep = { id: newId('e'), sid: s.id, no: r.no, title, prev: '', au: false, lv: serLv(s), dur: 0, pub: false, qs: [], qn: 0 };
         await db.collection('podEps').doc(ep.id).set({ sid: ep.sid, no: ep.no, title, prev: '', au: false, lv: ep.lv, dur: 0, pub: false, qs: [], qn: 0, at: FV.serverTimestamp() });
