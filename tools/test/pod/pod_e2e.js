@@ -246,6 +246,7 @@ async function signUp(email) {
   await pg.waitForFunction(() => document.getElementById('au').currentTime > 2, null, { timeout: 15000 });
   await pg.evaluate(() => { document.getElementById('au').currentTime = 15; });
   await sleep(600);
+  c('音声は端末の中だけの URL（blob:）で流す（人に渡せるダウンロード URL は使わない）', await pg.evaluate(() => /^blob:/.test(document.getElementById('au').src)));
   c('1回目は先へ飛ばせない（15秒へ動かしても戻る）', await pg.evaluate(() => document.getElementById('au').currentTime < 8));
   await pg.evaluate(() => { document.getElementById('au').playbackRate = 2; });
   await sleep(300);
@@ -376,6 +377,7 @@ async function signUp(email) {
   await pg.click('.ep:has-text("BRの回")');
   await pg.click('[data-act=play]');
   await pg.waitForFunction(() => { const a = document.getElementById('au'); return a.src && !a.paused && a.currentTime > 0.5; }, null, { timeout: 15000 }).catch(() => {});
+  c('BR の回も blob: で流す', await pg.evaluate(() => /^blob:/.test(document.getElementById('au').src)));
   c('BR の回を再生できる', await pg.evaluate(() => { const a = document.getElementById('au'); return !!a.src && a.currentTime > 0.5; }));
   await shot(pg, '42_ep_br_open');
   await pg.close();
@@ -415,6 +417,15 @@ async function signUp(email) {
   pg = await open('mgr');
   const eo = await adminGet(env, 'podEps/eold'), so = await adminGet(env, 'podSrc/eold');
   c('前の形の回：運ぶ人が開くと、音声の場所が podSrc に移る（回からは消える）', eo && !eo.path && eo.au === true && so && so.path === 'pod/old-xxxx.mp3' && so.lv === 0);
+  await pg.close();
+
+  // CORS がまだの時（本番で setup_pod_cors.sh の前）：取りに行けなくても、前の形（ダウンロード URL）で聞ける
+  pg = await open('me');
+  await pg.route(/alt=media/, (rt) => (/^Firebase /.test(rt.request().headers().authorization || '') ? rt.abort() : rt.continue()));
+  await pg.click('.ep >> nth=0');
+  await pg.click('[data-act=play]');
+  await pg.waitForFunction(() => { const a = document.getElementById('au'); return a.src && a.currentTime > 0.5; }, null, { timeout: 15000 }).catch(() => {});
+  c('CORS がまだの時は、前の形（ダウンロード URL）で再生できる', await pg.evaluate(() => { const a = document.getElementById('au'); return /token=/.test(a.src) && a.currentTime > 0.5; }));
   await pg.close();
 
   await browser.close(); srv.close(); await env.cleanup();

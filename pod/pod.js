@@ -14,7 +14,7 @@
  *   回ごとの問題づくり・問題CSV（任意）・公開・聞ける人・記録
  */
 'use strict';
-const APP_VER = 'pod v10';
+const APP_VER = 'pod v11';
 const OWNERS = ['j2DPDAccCygHmR9i5K3bTvHnH0V2', 'E4WT7EHai5c6WANUgASz42Euu1y1'];
 const HEARD_RATIO = 0.9;      // 9割聞いたら聞き終わり
 const SAVE_EVERY = 60000;     // 再生中、記録を書く間隔（ミリ秒）
@@ -360,7 +360,41 @@ async function submitTest() {
 
 // ---------- 再生 ----------
 let cur = null;        // { eid, far, heard, wall, savedAt }
-const urlCache = {};
+// 音声の渡し方（2026/12「流出は絶対にさせたくない」）：Firebase のダウンロード URL（だれでも開ける・人に渡せる）は使わず、
+//   毎回ログインの証明書を付けて Storage から取り、端末の中だけの blob: の URL で流す（ルールで聞ける人・退会を確かめる）。
+//   バケットの CORS（tools/deploy/setup_pod_cors.sh・オーナーが1回）が入るまでは取りに行けないので、その間だけ前の形（ダウンロード URL）
+const urlCache = {};   // 音声の場所 → blob: の URL（今の回と次の回くらいだけ持つ）
+let blobOff = false;   // CORS がまだで取りに行けない時は、この端末では前の形にする
+const BUCKET = firebase.app().options.storageBucket;
+async function audioUrl(pth) {
+  if (urlCache[pth]) return urlCache[pth];
+  if (!blobOff) {
+    let r;
+    try {
+      const tok = await auth.currentUser.getIdToken();
+      const base = EMU ? 'http://127.0.0.1:9199' : 'https://firebasestorage.googleapis.com';
+      r = await fetch(base + '/v0/b/' + BUCKET + '/o/' + encodeURIComponent(pth) + '?alt=media', { headers: { Authorization: 'Firebase ' + tok }, cache: 'no-store' });
+    } catch (e) { console.warn('audio fetch（CORS がまだ？）→ 前の形で流す', e); blobOff = true; }
+    if (r) {
+      if (!r.ok) throw { code: r.status === 403 ? 'storage/unauthorized' : r.status === 404 ? 'storage/object-not-found' : 'http-' + r.status };
+      const u = URL.createObjectURL(await r.blob());
+      urlCache[pth] = u; trimCache(pth);
+      return u;
+    }
+  }
+  return storage.ref(pth).getDownloadURL();   // 前の形（CORS が入るまで）。覚えない
+}
+// 持っておく音声は、今流している物と、最近の2つだけ（1本 6MB ほど）
+const cacheOrder = [];
+function trimCache(pth) {
+  cacheOrder.push(pth);
+  while (cacheOrder.length > 3) {
+    const i = cacheOrder.findIndex((x) => urlCache[x] !== au.src);   // 流している物は消さない
+    if (i < 0) break;
+    const old = cacheOrder.splice(i, 1)[0];
+    URL.revokeObjectURL(urlCache[old]); delete urlCache[old];
+  }
+}
 async function playEp(eid, from) {
   const ep = epById(eid);
   if (!ep || !hasAudio(ep)) return;
@@ -374,8 +408,8 @@ async function playEp(eid, from) {
   $('player').hidden = false;
   try {
     const pth = await srcPath(ep);
-    const url = urlCache[pth] || await storage.ref(pth).getDownloadURL();
-    urlCache[pth] = url;
+    if (!urlCache[pth] && !blobOff) toast('読み込み中…');
+    const url = await audioUrl(pth);
     if (!cur || cur.eid !== eid) return;
     au.src = url;
     au.playbackRate = cur.heard ? (Number(recall('pod-rate')) || 1) : 1;
@@ -400,10 +434,10 @@ function nextInList(ep) {
   const i = L.findIndex((e) => e.id === ep.id);
   return i >= 0 ? L[i + 1] || null : null;
 }
-// 画面を消している間に次へ移れるよう、次の回の音声の URL を先に取っておく（取りに行く間に止められないように）
+// 画面を消している間に次へ移れるよう、次の回の音声を先に取っておく（取りに行く間に止められないように）
 function prefetchNext(ep) {
   const nx = autoOn() && nextInList(ep);
-  if (nx) srcPath(nx).then((pth) => urlCache[pth] || storage.ref(pth).getDownloadURL().then((u) => { urlCache[pth] = u; })).catch(() => {});
+  if (nx && !blobOff) srcPath(nx).then((pth) => audioUrl(pth)).catch(() => {});
 }
 function playNextAuto() {
   if (!cur || !autoOn()) return false;
