@@ -45,6 +45,28 @@ function sentences(text) {
   return out;
 }
 
+// 台本モード：設定文の「【セリフ】」の後にある「1 こんにちは。」の形の行を、番号の順に取り出す
+const LINE_MAX = 40, LINES_CHARS = 3000;
+function scriptLines(prompt) {
+  const t = String(prompt || ''), i = t.lastIndexOf('【セリフ】');
+  if (i < 0) return [];
+  const out = [];
+  t.slice(i + 5).split(/\r?\n/).forEach((l) => {
+    const m = l.match(/^\s*[0-9０-９]{1,2}[\s.．、:：)）]+(\S.*)$/);
+    if (m && clean(m[1])) out.push(m[1].trim().slice(0, 200));
+  });
+  return out.slice(0, LINE_MAX);
+}
+// セリフを1つずつ声にする（混み合わないよう、同時は6つまで）。1つのセリフは分けずに1つの声にする
+async function sayLines({ engines, voice, lines }) {
+  const i = voice.indexOf(':'), run = engines[voice.slice(0, i)], out = new Array(lines.length);
+  if (!run) throw new Error('声の会社がありません: ' + voice.slice(0, i));
+  let k = 0;
+  const work = async () => { while (k < lines.length) { const n = k++; out[n] = { t: lines[n], audio: await run({ voice: voice.slice(i + 1), text: clean(lines[n]) }) }; } };
+  await Promise.all(Array.from({ length: Math.min(6, lines.length) }, work));
+  return out;
+}
+
 // 文字 → 声。文の順に並んだ mp3（base64）の配列と、声にした文字数を返す
 async function say({ engines, voice, text }) {
   const parts = sentences(text);
@@ -93,4 +115,4 @@ function google({ project, token, fetch: f }) {
   };
 }
 
-module.exports = { VOICES, ROLE_VOICE, REC_MAX_SEC, SAY_MAX, B64_MAX, voiceFor, clean, sentences, say, wavSec, google };
+module.exports = { VOICES, ROLE_VOICE, REC_MAX_SEC, SAY_MAX, B64_MAX, voiceFor, clean, sentences, scriptLines, sayLines, LINES_CHARS, say, wavSec, google };

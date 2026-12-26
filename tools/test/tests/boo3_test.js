@@ -53,6 +53,16 @@ const deps = (o) => { const log = { hear: 0, say: [], claude: 0 }; return Object
   c('試し聞きは運ぶ人だけ', (await code(B.handle(db, 'me', { op: 'sample', voice: 'google:Kore' }, d))) === 'permission-denied');
   c('試し聞き', (await B.handle(db, 'mgr', { op: 'sample', voice: 'google:Kore' }, d)).audio.length > 0 && d.log.say.slice(-1)[0].voice === 'Kore');
 
+  // 台本モード
+  const P = '決まり\n1 これは決まりの番号\n【セリフ】\n1 どうも、架空です。二人で話します。\n２　なんでやねん！\n\n3. **おわり**です。\nメモ';
+  c('【セリフ】の後の番号つきの行だけ取り出す', JSON.stringify(V.scriptLines(P)) === JSON.stringify(['どうも、架空です。二人で話します。', 'なんでやねん！', '**おわり**です。']), V.scriptLines(P));
+  db = base(); d = deps(); db.d['booChars/s1'] = { name: '架空の相方', role: 'partner', prompt: P, pub: true };
+  const sc = await B.handle(db, 'mgr', { op: 'script', cid: 's1' }, d);
+  c('全部のセリフが、分けずに順番どおり声になる', JSON.stringify(sc.lines.map((l) => l.audio)) === JSON.stringify(['mp3:どうも、架空です。二人で話します。', 'mp3:なんでやねん！', 'mp3:おわりです。']), sc);
+  c('会話の回数は減らず、Claude も呼ばない', d.log.claude === 0 && !db.d['booUse/mgr_' + DAY] && db.d['booUse/mgr_' + DAY + '_v'].speak === 1);
+  c('台本モードは運ぶ人だけ', (await code(B.handle(db, 'me', { op: 'script', cid: 's1' }, d))) === 'permission-denied');
+  c('セリフが無ければ断る', (await code(B.handle(db, 'mgr', { op: 'script', cid: 'c1' }, d))) === 'failed-precondition');
+
   // 覚え書きの後回し
   db = base(); d = deps();
   const t = await B.handle(db, 'me', { op: 'talk', cid: 'c1', text: '6回目', later: true }, d);

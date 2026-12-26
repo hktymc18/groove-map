@@ -35,7 +35,7 @@ const c = (n, ok) => { console.log((ok ? 'PASS' : 'FAIL') + ': ' + n); if (!ok) 
     uid: 'me', user: { name: '見本 さくら', status: 'active' }, access: { mgr: true },
     chars: {
       c1: { name: 'はじめてのお客さん', role: 'partner', intro: '興味はあるけれど、少し疑っている人。説明の練習に。', prompt: '架空の会社員。', rubric: '共感・質問', order: 1, pub: true },
-      c2: { name: '話し方コーチ', role: 'coach', intro: 'スピーチの原稿や話し方を見て、伝わり方を一緒に直します。', prompt: '架空のコーチ。', order: 2, pub: true },
+      c2: { name: '話し方コーチ', role: 'coach', intro: 'スピーチの原稿や話し方を見て、伝わり方を一緒に直します。', prompt: '架空のコーチ。【セリフ】\n1 架空のセリフ1です。', order: 2, pub: true },
       c3: { name: '案内係', role: 'guide', intro: '使い方や、練習の進め方を案内します。', prompt: '架空の案内係。', order: 3, pub: false }
     },
     threads: { me_c1: { uid: 'me', cid: 'c1', n: 3, msgs: [
@@ -89,6 +89,27 @@ const c = (n, ok) => { console.log((ok ? 'PASS' : 'FAIL') + ': ' + n); if (!ok) 
   await pg.click('#micBtn'); await pg.waitForFunction(() => /0:0/.test(document.getElementById('recTxt').textContent));
   await pg.goto(base + '#/memo'); await pg.waitForSelector('.memo'); await pg.waitForTimeout(300);
   c('録音中に画面を離れたら送らない', await pg.evaluate(() => window.__CALLS.filter((x) => x.op === 'hear').length === 1));
+  // 台本モード
+  await pg.goto(base + '#/talk/c1'); await pg.waitForSelector('#micBtn');
+  c('【セリフ】の無いキャラには台本のボタンを出さない', (await pg.locator('a[href^="#/stage/"]').count()) === 0);
+  await pg.goto(base + '#/talk/c2'); await pg.click('a[href="#/stage/c2"]'); await pg.waitForSelector('#sgGo:not([disabled])');
+  c('次のセリフが見える', (await pg.textContent('#sgTx')) === '架空のセリフ1です。' && (await pg.textContent('#sgNo')) === '次 1 / 3');
+  await shot(pg, 'stage');
+  const nCall = await pg.evaluate(() => window.__CALLS.length);
+  c('押した瞬間に流れる（待たない）', await pg.evaluate(() => { document.getElementById('sgGo').click(); return window.BooVoice.isPlaying(); }));
+  await pg.evaluate(() => document.getElementById('sgGo').click());
+  c('話している間の2度押しで進まない', (await pg.textContent('#sgNo')) === 'いま 1 / 3');
+  await pg.waitForFunction(() => document.getElementById('sgNo').textContent === '次 2 / 3');
+  await pg.keyboard.press('PageDown'); await pg.waitForFunction(() => document.getElementById('sgNo').textContent === '次 3 / 3');
+  c('リモコン（PageDown）でも送れる', true);
+  await pg.click('[data-act=sgBack]'); c('1つ戻る', (await pg.textContent('#sgNo')) === '次 2 / 3');
+  await pg.click('#sgGo'); await pg.waitForFunction(() => document.getElementById('sgNo').textContent === '次 3 / 3');
+  await pg.click('#sgGo'); await pg.waitForFunction(() => document.getElementById('sgNo').textContent === 'おしまい');
+  c('最後まで行くと、押せなくなる', await pg.isDisabled('#sgGo'));
+  await pg.click('[data-act=sgTop]'); c('最初から', (await pg.textContent('#sgNo')) === '次 1 / 3');
+  c('流している間は通信しない', (await pg.evaluate(() => window.__CALLS.length)) === nCall);
+  await pg.goto(base + '#/talk/c1'); await pg.goto(base + '#/stage/c2'); await pg.waitForSelector('#sgGo:not([disabled])');
+  c('2回目からは、覚えてある声を使う', (await pg.evaluate(() => window.__CALLS.filter((x) => x.op === 'script').length)) === 1);
   await pg.goto(base + '#/talk/c1'); await pg.waitForSelector('#micBtn');
   // 振り返り
   await pg.click('#rvBtn'); await pg.waitForSelector('.sec');

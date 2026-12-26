@@ -68,19 +68,28 @@ window.BooVoice = (function () {
   }
 
   function stopPlay() { const p = playing; playing = null; if (p) { p.src.forEach((s) => { try { s.stop(); } catch (e) {} }); p.end(); } }
+  const prep = (list) => Promise.all((list || []).map((b) => decode(Uint8Array.from(atob(b), (x) => x.charCodeAt(0)).buffer)));   // 先に開いておく（押した瞬間に流すため）
   // mp3 の配列を順に流す。鳴り終わるか止められたら終わる
   async function play(list) {
     stopPlay(); session('playback');
     const p = { src: [], end: null }; const over = new Promise((ok) => { p.end = ok; }); playing = p;
-    const bufs = await Promise.all((list || []).map((b) => decode(Uint8Array.from(atob(b), (x) => x.charCodeAt(0)).buffer)));
+    const bufs = await prep(list);
     if (playing !== p) return;
+    run(p, bufs);
+    return over;
+  }
+  // 開いておいた声を、待たずにすぐ流す（押した時の処理の中で呼ぶ）
+  function playNow(buf) {
+    stopPlay(); session('playback');
+    const p = { src: [], end: () => {} }; playing = p; run(p, [buf]);
+  }
+  function run(p, bufs) {
     if (!bufs.length) { stopPlay(); return; }
-    const c = audio(); let at = c.currentTime + 0.05;
+    const c = audio(); let at = c.currentTime + 0.02;
     bufs.forEach((b, i) => {
       const s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(at); at += b.duration; p.src.push(s);
       if (i === bufs.length - 1) s.onended = () => { if (playing === p) stopPlay(); };
     });
-    return over;
   }
-  return { supported, unlock: audio, start, stop, cancel, play, stopPlay, MAX_SEC, isPlaying: () => !!playing };
+  return { prep, playNow, supported, unlock: audio, start, stop, cancel, play, stopPlay, MAX_SEC, isPlaying: () => !!playing };
 })();
