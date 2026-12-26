@@ -4,6 +4,8 @@
 //   会員：鍵なし（どの回も最初から聞ける）／問題のある回は聞き終わるとテスト（間違い→点数だけ、全部正解→合格）
 //         1回目は早送り・速さの変更が戻される
 //   聞ける人でない人・退会の人：入口で止まる
+//   🔒 タイトルで解禁：シリーズを BR 以上にする → タイトルなしの人は題名と鍵だけ → 受付の名簿で BR → 聞ける → ルビー以上 → また鍵 → テスターで全部
+//      前の形（podEps.path）は、運ぶ人が開くと podSrc に移る
 // 実行：bash tools/test/pod/run.sh e2e（画面写真は tools/test/out/pod/*.png）
 const fs = require('fs'), path = require('path'), http = require('http');
 const { chromium } = require('playwright');
@@ -101,7 +103,9 @@ async function signUp(email) {
   await pg.click('[data-act=upgo]');
   await pg.waitForFunction(() => /4本 入れました/.test(document.getElementById('toast').textContent), null, { timeout: 30000 });
   let E = await eps();
-  c('問題なしで、シリーズ2つ・回4つができる', E.length === 4 && new Set(E.map((e) => e.sid)).size === 2 && E.every((e) => e.path && e.qn === 0 && e.pub === true));
+  c('問題なしで、シリーズ2つ・回4つができる', E.length === 4 && new Set(E.map((e) => e.sid)).size === 2 && E.every((e) => e.au === true && !e.path && e.qn === 0 && e.pub === true));
+  const S0 = await adminList(env, 'podSrc');
+  c('音声の場所は回（だれでも読める）ではなく podSrc に入る（段階 0）', S0.length === 4 && S0.every((x) => /^pod\//.test(x.path) && x.lv === 0));
   const t1 = E.find((e) => e.title === '架空の回1'), t2 = E.find((e) => e.title === '架空の回2'), t3 = E.find((e) => e.title === '架空の回3'), bt = E.find((e) => e.title === 'べつの回');
   c('前の回のつながりが付く（1→2→3）', t1.prev === '' && t2.prev === t1.id && t3.prev === t2.id && bt.prev === '');
   c('回の ID は番号に頼らない', !/-00\d$/.test(t1.id));
@@ -222,7 +226,7 @@ async function signUp(email) {
 
   // ---- 会員 ----
   pg = await open('me');
-  const home = await pg.textContent('#app');
+  let home = await pg.textContent('#app');
   c('会員：一覧に3回', (await pg.$$('.ep')).length === 3);
   c('鍵なし：どの回にも鍵が付いていない', (await pg.$$('.ep.lock')).length === 0 && !/開きます|🔒/.test(home));
   await shot(pg, '30_home');
@@ -326,6 +330,91 @@ async function signUp(email) {
   await pg.waitForFunction(() => /受けた/.test(document.getElementById('adm').textContent), null, { timeout: 10000 });
   c('記録に「聞く人」が第2回まで進んだと出る', /架空 聞く人[\s\S]*ナギ編（架空） 第2回まで/.test(await pg.textContent('#adm')));
   await shot(pg, '16_admin_rec');
+  await pg.close();
+
+  // ---- 🔒 タイトルで解禁 ----
+  pg = await open('mgr');
+  await pg.click('[data-act=go][data-h="#/admin"]');
+  // BR 用のシリーズを、音声を入れて作る
+  await pg.setInputFiles('#aufiles', [mp3(3, 'BR編01_BRの回.mp3')]);
+  await pg.waitForSelector('[data-up=ser]');
+  await pg.click('[data-act=upgo]');
+  await pg.waitForFunction(() => /1本 入れました/.test(document.getElementById('toast').textContent), null, { timeout: 30000 });
+  const br = (await eps()).find((e) => e.title === 'BRの回'), sidR = br.sid;
+  await pg.selectOption('select[data-act=slv][data-id="' + sidR + '"]', '1');
+  await pg.waitForFunction(() => /BR 以上聞けます/.test(document.getElementById('toast').textContent), null, { timeout: 10000 }).catch(() => {});
+  const sB = await adminGet(env, 'podSeries/' + sidR), eB = await adminGet(env, 'podEps/' + br.id), srcB = await adminGet(env, 'podSrc/' + br.id);
+  c('運ぶ人：シリーズを「BR 以上」にできる（回・音声の場所の段階もそろう）', sB.lv === 1 && eB.lv === 1 && srcB.lv === 1);
+  await pg.click('[data-act=snum][data-id="' + sidR + '"]');
+  await sleep(800);
+  c('運ぶ人：番号を出さない設定にできる', (await adminGet(env, 'podSeries/' + sidR)).nonum === true);
+  await shot(pg, '17_admin_lv');
+  await pg.close();
+
+  pg = await open('me');
+  home = await pg.textContent("#app");
+  c('タイトルなし（名簿と紐付いていない）：BR の回は題名と🔒だけ', /BRの回/.test(home) && /BRになったら聞ける/.test(home) && (await pg.$$('.tag.lock')).length === 1);
+  c('自分のタイトルが出る（紐付いていない）', /あなたのタイトル：なし（受付の名簿と紐付いていません）/.test(home));
+  await shot(pg, '40_home_locked');
+  await pg.click('.ep:has-text("BRの回")');
+  await pg.waitForSelector('.card');
+  c('鍵の回を開いても、再生ボタンは出ない', !(await pg.$('[data-act=play]')) && /BR 以上の人が聞けます/.test(await pg.textContent('#app')));
+  await shot(pg, '41_ep_locked');
+  c('ルール：タイトルが足りない人は、音声の場所を読めない', await pg.evaluate(async (id) => { try { await firebase.firestore().collection('podSrc').doc(id).get(); return false; } catch (e) { return e.code === 'permission-denied'; } }, br.id));
+  await pg.close();
+
+  // 受付の名簿と紐付け、タイトルを BR に（受付管理者が付ける想定）
+  await env.withSecurityRulesDisabled(async (cx) => {
+    const d = cx.firestore();
+    await setDoc(doc(d, 'checkinMembers/T-ME'), { no: 'T-ME', name: '架空 聞く人', union: '架空ユニオン', cardTitle: 'BR' });
+    await setDoc(doc(d, 'users/' + U.me), { ckNo: 'T-ME' }, { merge: true });
+  });
+  pg = await open('me');
+  home = await pg.textContent('#app');
+  c('受付の名簿で BR：BR の回が開く', !/BRになったら聞ける/.test(home) && (await pg.$$('.tag.lock')).length === 0 && /あなたのタイトル：BR/.test(home));
+  c('番号を出さないシリーズは「・」', await pg.evaluate(() => [...document.querySelectorAll('.ep')].some((e) => /BRの回/.test(e.textContent) && e.querySelector('.no').textContent === '・')));
+  await pg.click('.ep:has-text("BRの回")');
+  await pg.click('[data-act=play]');
+  await pg.waitForFunction(() => { const a = document.getElementById('au'); return a.src && !a.paused && a.currentTime > 0.5; }, null, { timeout: 15000 }).catch(() => {});
+  c('BR の回を再生できる', await pg.evaluate(() => { const a = document.getElementById('au'); return !!a.src && a.currentTime > 0.5; }));
+  await shot(pg, '42_ep_br_open');
+  await pg.close();
+
+  // シリーズをルビー以上に上げると、BR の人にはまた鍵
+  await env.withSecurityRulesDisabled(async (cx) => {
+    const d = cx.firestore();
+    await setDoc(doc(d, 'podSeries/' + sidR), { lv: 2 }, { merge: true });
+    await setDoc(doc(d, 'podEps/' + br.id), { lv: 2 }, { merge: true });
+    await setDoc(doc(d, 'podSrc/' + br.id), { lv: 2 }, { merge: true });
+  });
+  pg = await open('me');
+  c('ルビー以上の回は、BR の人には🔒（ルビーになったら聞ける）', /ルビーになったら聞ける/.test(await pg.textContent('#app')));
+  await pg.close();
+
+  // テスター：タイトルに関係なく全部
+  pg = await open('mgr');
+  await pg.click('[data-act=go][data-h="#/admin"]');
+  await pg.click('[data-act=go][data-h="#/admin/people"]');
+  await pg.waitForSelector('#plist [data-act=tester]');
+  await pg.waitForFunction(() => /開く回：(BRまで（BR）|？)/.test(document.getElementById('plist').textContent), null, { timeout: 8000 }).catch(() => {});
+  c('聞ける人の一覧に、受付のタイトルでの判定が出る（BRまで）', /開く回：BRまで（BR）/.test(await pg.textContent('#plist')));
+  await pg.click('[data-act=tester][data-id="' + U.me + '"]');
+  await pg.waitForSelector('[data-act=tester][data-id="' + U.me + '"].on', { timeout: 8000 }).catch(() => {});
+  c('運ぶ人：テスターを付けられる', (await adminGet(env, 'podAccess/' + U.me)).all === true);
+  await shot(pg, '18_admin_people_lv');
+  await pg.close();
+  pg = await open('me');
+  home = await pg.textContent('#app');
+  c('テスター：タイトルに関係なくすべて聞ける', (await pg.$$('.tag.lock')).length === 0 && /テスター：すべての回を聞けます/.test(home));
+  await pg.close();
+
+  // 前の形（音声の場所が podEps.path）は、運ぶ人が開くと podSrc に移る
+  await env.withSecurityRulesDisabled(async (cx) => {
+    await setDoc(doc(cx.firestore(), 'podEps/eold'), { sid: sidT, no: 9, title: '前の形の回', prev: '', path: 'pod/old-xxxx.mp3', dur: 20, pub: true, qs: [], qn: 0 });
+  });
+  pg = await open('mgr');
+  const eo = await adminGet(env, 'podEps/eold'), so = await adminGet(env, 'podSrc/eold');
+  c('前の形の回：運ぶ人が開くと、音声の場所が podSrc に移る（回からは消える）', eo && !eo.path && eo.au === true && so && so.path === 'pod/old-xxxx.mp3' && so.lv === 0);
   await pg.close();
 
   await browser.close(); srv.close(); await env.cleanup();

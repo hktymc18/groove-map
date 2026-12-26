@@ -94,6 +94,9 @@ label.l{font-size:12px;font-weight:700;letter-spacing:.02em;color:var(--ink)}
 .tag.done{background:var(--pink)}       /* 聞いた：問題の無い回を聞き終わった */
 .tag.pass{background:var(--coral);color:var(--ink)}        /* 合格：珊瑚色（「聞いた」のピンクを一段濃く。黒い文字で 8.1:1） */
 .tag.ok{background:var(--ink);color:var(--white)}            /* 公開・オーナー：黒のまま */
+/* 🔒 まだ開いていない回（タイトルで解禁）：題名と鍵だけ。灰で静かに */
+.tag.lock{background:var(--line);color:var(--g5)}
+.ser.locked .ep b{color:var(--g5)}
 .prog{height:2px;background:var(--line);margin-top:8px;overflow:hidden}
 .prog i{display:block;height:100%;background:var(--ink)}
 .rule{font-size:13px;color:var(--ink);background:var(--white);border-radius:20px;padding:12px 16px;margin:14px 0 0;box-shadow:inset 0 0 0 1px var(--line)}
@@ -178,6 +181,6 @@ pre.log{background:var(--white);border-radius:20px;padding:12px 16px;box-shadow:
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-storage-compat.js"></script>
-<script src="pod.js?v=9"></script>
+<script src="pod.js?v=10"></script>
 </body>
 </html>

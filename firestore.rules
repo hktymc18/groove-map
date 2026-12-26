@@ -2056,7 +2056,12 @@ service cloud.firestore {
     //   podProg/{uid}_{eid}：記録（uid, eid, sid, pos, far, dur, heardAt, passedAt, tries, score, ans, at）
     //     ・点数（score）は、ルールが正解と照らして合っている時だけ書ける（アプリは正解を知らない）
     //     ・合格（passedAt）は 5問全部正解の時だけ。聞き終わり（heardAt）の後だけ。一度付いたら消せない
-    //     ・鍵はない：公開した回は最初から全部聞ける（2026/12 オーナーの判断。前は「前の回の合格・聞き終わりで次が開く」だった）
+    //     ・順番の鍵はない：公開した回は最初から聞ける（2026/12 オーナーの判断。前は「前の回の合格・聞き終わりで次が開く」だった）
+    //   🔒 タイトルで解禁（2026/12）：podSeries.lv と podEps.lv（0=BM だれでも・1=BR 以上・2=ルビー 以上）
+    //     本人の段階＝受付の名簿のタイトル（users/{uid}.ckNo → checkinMembers/{番号} の cardTitle。空ならグレード BR・JETCLUB を BR に）
+    //     テスター（podAccess.all）・運ぶ人（音声を確かめるため）・オーナーは全部。題名（podEps）はだれでも読める（鍵の回も「題名と🔒」を見せるため）
+    //   podSrc/{eid}：音声の場所（path, lv）。段階が足りる人だけ読める＝足りない人には音声の場所が分からない
+    //     （Storage のルールは Firestore を2つまでしか読めずタイトルまでたどれないので、ここで守る。音声の場所は毎回ちがう乱数）
     function podOk() {
       return signedIn() && notDisabled(request.auth.uid)
         && (isOwnerUid() || exists(/databases/$(database)/documents/podAccess/$(request.auth.uid)));
@@ -2065,13 +2070,30 @@ service cloud.firestore {
       return isOwnerUid() || (podOk()
         && get(/databases/$(database)/documents/podAccess/$(request.auth.uid)).data.get('mgr', false) == true);
     }
+    // 本人の受付の名簿（紐付いていなければ空）
+    function podMem() {
+      let no = profile(request.auth.uid).get('ckNo', '');
+      return (no is string && no != '' && exists(/databases/$(database)/documents/checkinMembers/$(no)))
+        ? get(/databases/$(database)/documents/checkinMembers/$(no)).data : {};
+    }
+    // タイトルの段階（pod/pod.js の rankOf と同じ）：RUBY 以上=2・BR/GOLD/LAPIS（またはグレード BR・JETCLUB）=1・ほか=0
+    function podRank(m) {
+      let t = m.get('cardTitle', '') != '' ? m.get('cardTitle', '') : m.get('badge', '');
+      return t in ['RUBY', 'EMERALD', 'DIAMOND', 'BLUE DIAMOND', 'TEAM ELITE'] ? 2
+        : ((t in ['BR', 'GOLD', 'LAPIS'] || m.get('grade', '') in ['BR', 'JETCLUB', 'ゴールド', 'プラチナ', 'ブラック']) ? 1 : 0);
+    }
+    function podLvOk(need) {
+      return need == 0 || isOwnerUid()
+        || get(/databases/$(database)/documents/podAccess/$(request.auth.uid)).data.get('all', false) == true
+        || podRank(podMem()) >= need;
+    }
     match /podAccess/{uid} {
       allow read: if isSelf(uid) || podMgr();
-      // 運ぶ人の印（mgr）を付け外しできるのはオーナーだけ
-      allow create: if podMgr() && request.resource.data.keys().hasOnly(['name', 'mgr', 'by', 'at'])
+      // 運ぶ人の印（mgr）を付け外しできるのはオーナーだけ。テスター（all＝タイトルに関係なく全部）は運ぶ人が付ける
+      allow create: if podMgr() && request.resource.data.keys().hasOnly(['name', 'mgr', 'all', 'by', 'at'])
         && (request.resource.data.get('mgr', false) == false || isOwnerUid())
         && request.resource.data.at == request.time;
-      allow update: if podMgr() && request.resource.data.keys().hasOnly(['name', 'mgr', 'by', 'at'])
+      allow update: if podMgr() && request.resource.data.keys().hasOnly(['name', 'mgr', 'all', 'by', 'at'])
         && (request.resource.data.get('mgr', false) == resource.data.get('mgr', false) || isOwnerUid())
         && request.resource.data.at == request.time;
       allow delete: if podMgr() && (resource.data.get('mgr', false) == false || isOwnerUid());
@@ -2086,6 +2108,11 @@ service cloud.firestore {
     }
     match /podKeys/{eid} {
       allow read, write: if podMgr();
+    }
+    match /podSrc/{eid} {
+      allow get: if podMgr() || (podOk() && podLvOk(resource.data.get('lv', 0)));
+      allow list: if podMgr();
+      allow write: if podMgr();
     }
     match /podProg/{pid} {
       function podEp(eid) { return get(/databases/$(database)/documents/podEps/$(eid)).data; }
