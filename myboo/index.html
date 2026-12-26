@@ -80,9 +80,27 @@ main{flex:1;padding:12px 20px 24px;display:flex;flex-direction:column;gap:16px}
 #vcBtn[aria-pressed="true"]{background:var(--accent-1);color:var(--accent-9)}
 /* 台本モード */
 .stage{gap:14px;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
-.cue{padding:16px 18px;min-height:132px}
-.cue p{margin:6px 0 0;font-size:18px;line-height:1.7;font-weight:500}
-.go{flex:1;min-height:260px;border:0;border-radius:28px;background:var(--primary);color:var(--ink);font-family:var(--hd);font-size:26px;letter-spacing:.06em;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.cue{padding:14px 18px;max-height:56vh;overflow:auto}
+.cue p{margin:2px 0 0;font-size:16px;line-height:1.6;white-space:pre-line}
+.cue .pv{font-size:13px;color:var(--muted);min-height:1.6em}
+.cue .pv.on{color:var(--accent);font-weight:500}
+.cue .me{font-size:20px;font-weight:500}
+.cue .me.muted{font-size:14px;font-weight:400}
+.who{font-size:11px;color:var(--muted);margin-top:10px}
+.lnk{display:inline-flex;align-items:center;text-decoration:none;color:var(--ink);flex:none}
+.top{align-self:center;padding:0 22px}
+.sed details p{margin:8px 0}
+.sed summary{font-weight:500;font-size:14px}
+.sed details .btn2{margin-top:10px}
+#s-rows{display:flex;flex-direction:column;gap:12px}
+.sh{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.sr .fld{box-shadow:none;background:var(--surface2);margin-bottom:10px;overflow:hidden;resize:none}
+.sr .bo{border-left:4px solid var(--accent)}
+.sr .ins{width:100%}
+.sr button:disabled{opacity:.35}
+.bar2{position:sticky;bottom:0;padding:10px 0 calc(12px + env(safe-area-inset-bottom));background:var(--bg)}
+.bar2 .err{margin:0 0 8px}
+.go{flex:1;min-height:170px;border:0;border-radius:28px;background:var(--primary);color:var(--ink);font-family:var(--hd);font-size:26px;letter-spacing:.06em;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 .go.on{background:var(--ink);color:var(--bg)}
 .go:disabled{background:var(--surface2);color:var(--muted)}
 .trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
@@ -115,7 +133,8 @@ textarea.fld{line-height:1.8;resize:vertical}
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-functions-compat.js"></script>
-<script src="voice.js?v=3"></script>
-<script src="myboo.js?v=3"></script>
+<script src="voice.js?v=4"></script>
+<script src="script.js?v=4"></script>
+<script src="myboo.js?v=4"></script>
 </body>
 </html>

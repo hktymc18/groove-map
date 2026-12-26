@@ -35,7 +35,7 @@ const c = (n, ok) => { console.log((ok ? 'PASS' : 'FAIL') + ': ' + n); if (!ok) 
     uid: 'me', user: { name: '見本 さくら', status: 'active' }, access: { mgr: true },
     chars: {
       c1: { name: 'はじめてのお客さん', role: 'partner', intro: '興味はあるけれど、少し疑っている人。説明の練習に。', prompt: '架空の会社員。', rubric: '共感・質問', order: 1, pub: true },
-      c2: { name: '話し方コーチ', role: 'coach', intro: 'スピーチの原稿や話し方を見て、伝わり方を一緒に直します。', prompt: '架空のコーチ。【セリフ】\n1 架空のセリフ1です。', order: 2, pub: true },
+      c2: { name: '話し方コーチ', role: 'coach', intro: 'スピーチの原稿や話し方を見て、伝わり方を一緒に直します。', prompt: '架空のコーチ。【セリフ】\n相方：架空のカンペ1\n1 架空のセリフ1です。\n相方：架空のカンペ2\n2 架空のセリフ2です。\n3 架空のセリフ3です。\n相方：架空のしめ', order: 2, pub: true },
       c3: { name: '案内係', role: 'guide', intro: '使い方や、練習の進め方を案内します。', prompt: '架空の案内係。', order: 3, pub: false }
     },
     threads: { me_c1: { uid: 'me', cid: 'c1', n: 3, msgs: [
@@ -110,6 +110,31 @@ const c = (n, ok) => { console.log((ok ? 'PASS' : 'FAIL') + ': ' + n); if (!ok) 
   c('流している間は通信しない', (await pg.evaluate(() => window.__CALLS.length)) === nCall);
   await pg.goto(base + '#/talk/c1'); await pg.goto(base + '#/stage/c2'); await pg.waitForSelector('#sgGo:not([disabled])');
   c('2回目からは、覚えてある声を使う', (await pg.evaluate(() => window.__CALLS.filter((x) => x.op === 'script').length)) === 1);
+  c('自分のカンペが見える', (await pg.textContent('#sgMe')) === '架空のカンペ1');
+  await pg.click('[data-act=sgSkip]');
+  c('読まずに次へ：声を出さずに進む', (await pg.textContent('#sgNo')) === '次 2 / 3' && (await pg.textContent('#sgMe')) === '架空のカンペ2' && !(await pg.evaluate(() => window.BooVoice.isPlaying())));
+  c('話している間に押すと、声を止めて次へ（飛ばしすぎない）', await pg.evaluate(() => { document.getElementById('sgGo').click(); const on = window.BooVoice.isPlaying(); document.querySelector('[data-act=sgSkip]').click(); return on && !window.BooVoice.isPlaying() && document.getElementById('sgNo').textContent === '次 3 / 3'; }));
+  await pg.click('[data-act=sgSkip]'); await pg.click('[data-act=sgSkip]');
+  c('最後まで飛ばすと、しめのカンペ', (await pg.textContent('#sgNo')) === 'おしまい' && (await pg.textContent('#sgMe')) === '架空のしめ');
+  await pg.keyboard.press('PageUp'); c('リモコン（PageUp）で戻る', (await pg.textContent('#sgNo')) === '次 3 / 3');
+  // 台本を直す
+  await pg.click('a[href="#/script/c2"]'); await pg.waitForSelector('#bo3');
+  await pg.fill('#me2', '足したカンペ'); await pg.click('[data-act=sdSave]'); await pg.waitForSelector('#sgGo:not([disabled])');
+  c('カンペだけ直した時は、声を作り直さない', (await pg.evaluate(() => window.__CALLS.filter((x) => x.op === 'script').length)) === 1);
+  await pg.click('a[href="#/script/c2"]'); await pg.waitForSelector('#bo3');
+  await pg.click('[data-act=sdAdd][data-i="0"]'); await pg.fill('#me1', '間のカンペ'); await pg.fill('#bo1', '間のセリフです。');
+  await pg.click('[data-act=sdDown][data-i="1"]'); await shot(pg, 'script', true);
+  await pg.evaluate(() => { window.__SAID = []; window.confirm = (m) => { window.__SAID.push(m); return false; }; });
+  await pg.click('header a.ib'); c('保存していない時は、離れる前に聞く', await pg.evaluate(() => { const ok = window.__SAID.length === 1 && location.hash === '#/script/c2'; window.confirm = () => true; return ok; }));
+  await pg.click('[data-act=sdSave]'); await pg.waitForSelector('#sgGo:not([disabled])');
+  const w2 = await pg.evaluate(() => window.__WRITES['booChars/c2']);
+  c('足して並べ替えて保存できる（ほかの項目は残る）', w2.prompt === '架空のコーチ。\n\n【セリフ】\n相方：架空のカンペ1\n1 架空のセリフ1です。\n相方：架空のカンペ2\n2 架空のセリフ2です。\n相方：間のカンペ\n3 間のセリフです。\n相方：足したカンペ\n4 架空のセリフ3です。\n相方：架空のしめ' && w2.role === 'coach' && w2.order === 2 && w2.pub === true && !!w2.intro, w2);
+  c('セリフが変わったら、声を作り直す', (await pg.textContent('#sgNo')) === '次 1 / 4' && (await pg.evaluate(() => window.__CALLS.filter((x) => x.op === 'script').length)) === 2);
+  // 新しい台本を、貼り付けて作る
+  await pg.goto(base + '#/admin'); await pg.click('a[href="#/script/new"]'); await pg.fill('#s-name', '架空の台本');
+  await pg.click('summary'); await pg.fill('#s-paste', '架空：どうもー！\nブー：マイブーです。\n架空：もうええわ'); await pg.click('[data-act=sdPaste]');
+  await pg.click('[data-act=sdSave]'); await pg.waitForSelector('#sgGo:not([disabled])');
+  c('貼り付けて、新しい台本を作れる', (await pg.textContent('#sgNo')) === '次 1 / 1' && (await pg.textContent('#sgMe')) === 'どうもー！' && await pg.evaluate(() => { const k = Object.keys(window.__WRITES).find((x) => /new/.test(x)); return window.__WRITES[k].pub === false && window.__WRITES[k].role === 'partner'; }));
   await pg.goto(base + '#/talk/c1'); await pg.waitForSelector('#micBtn');
   // 振り返り
   await pg.click('#rvBtn'); await pg.waitForSelector('.sec');
