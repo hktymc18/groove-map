@@ -86,6 +86,10 @@ const OWNER = 'j2DPDAccCygHmR9i5K3bTvHnH0V2';
   c('ほかの人の振り返りは消せない', !(await ok(deleteDoc(doc(ME, 'booReviews/you_1')))));
   c('本人は自分の振り返りを消せる', await ok(deleteDoc(doc(ME, 'booReviews/me_1'))));
 
+  const vch = (o) => Object.assign({ name: '架空', role: 'partner', prompt: '架空', pub: false, by: 'mgr', at: serverTimestamp() }, o);
+  c('運ぶ人はキャラに声を付けられる', await ok(setDoc(doc(MGR, 'booChars/v1'), vch({ voice: 'google:Kore' }))));
+  c('声が文字でなければ書けない', !(await ok(setDoc(doc(MGR, 'booChars/v2'), vch({ voice: 5 })))));
+  c('運ぶ人でなければ声を変えられない', !(await ok(setDoc(doc(ME, 'booChars/c1'), vch({ voice: 'google:Kore' })))));
   // 画面（myboo/myboo.js）が開いた時に読む一覧（v958）
   c('会員は公開のキャラだけの一覧を読める（pub で絞る）', await ok(getDocs(query(collection(ME, 'booChars'), where('pub', '==', true)))));
   c('会員は絞らずにキャラの一覧を読めない（準備中が混ざるため）', !(await ok(getDocs(collection(ME, 'booChars')))));

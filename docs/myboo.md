@@ -37,7 +37,8 @@
 | キャラを作る（運ぶ人だけ） | 画面・テストまで |
 | 使える人を足す画面 | まだ（今は Firebase コンソールで `booAccess/{uid}` を作る） |
 | 資料・道具の入口（ノート・MAP） | 入口だけ（中身はまだ） |
-| 声（スピーチを録って採点） | まだ（3週目以降） |
+| 声で会話する（押して話す・返事を声で聞く） | 関数・画面・テストまで（本物の Google・Claude・iPhone はデプロイ後） |
+| 話し方の採点（速さ・間） | まだ |
 
 ## 決まり
 
@@ -65,6 +66,30 @@
 - キャラの設定文はチームのノウハウなので、**リポジトリには書かない**（このリポジトリは公開）。Firestore に入れる。
 - 時刻（at）はミリ秒の数（関数が書く）。
 - データベースはアメリカにある（us-central1）。会話の記録もそこに置かれる。実在のお客さんの名前は入れないよう、画面にも書く。
+
+## 声（2026-12-26）
+
+流れ：マイクを押して話す → `myboo/voice.js` が端末の中で WAV（16kHz・1ch）に直す → `hear`（Google の文字起こし）→ `talk`（Claude）→ `speak`（Google の読み上げ。文ごとに分けて同時に作り、順に流す）
+
+- `functions/boo-voice.js` が耳と口（NAVIGATOR を知らない）。鍵は要らない（関数のサービスアカウントで呼ぶ）
+- **声の会社は差し替えられる**：声の id は「会社:声の名前」。足す時は `index.js` の `engines` に1つ、`boo-voice.js` の `VOICES` と `myboo.js` の `VOICES` に声を足す
+- 声はキャラごとに選べる（`booChars.voice`。空なら役ごとに決まった声）。運ぶ人は「試し聞き」ができる
+- 録音も声も保存しない。声にできるのは、そのキャラの最後の返事だけ
+- 上限：聞く・話すが1人1日 80 回ずつ、録音は55秒、声にするのは1回600字まで。使った量は `booUse/{uid}_{日付}_v`
+- 文字起こしは `global` の `long`（日本語のモデルが東京の拠点に無いため）。音声は国外で処理されることがある
+- 運ぶ人の画面には、返事ごとに「聞き取り・考える・声」の秒数が出る（速さを比べるため）
+
+初めての時だけ、Cloud Shell で Google の API を使えるようにする：
+
+```bash
+gcloud services enable speech.googleapis.com texttospeech.googleapis.com --project hotlist-21865
+```
+
+```bash
+gcloud projects add-iam-policy-binding hotlist-21865 --member=serviceAccount:565556414915-compute@developer.gserviceaccount.com --role=roles/speech.client --condition=None
+```
+
+**関数を先にデプロイしてから、画面をマージする**（逆だと、マイクを押した時に「わからない操作です」になる）。
 
 ## 呼び方（画面 myboo.js から）
 
@@ -110,6 +135,7 @@ await booTalk({ op: 'review', cid: 'c1' });                      // → { summar
 ```bash
 node tools/test/tests/boo1_test.js     # 入口（boo.js）の中身（にせのデータベース・にせの Claude。お金はかからない）
 node tools/test/tests/boo2_test.js     # 頭（boo-core.js）だけ。資料・道具の入口
+node tools/test/tests/boo3_test.js     # 声（boo-voice.js）と、覚え書きの後回し
 node tools/test/myboo/shot.js          # 画面（にせの Firebase・架空データ）。動きを確かめ、写真を tools/test/out/boo_*.png に出す
 # ルール（エミュレータ。手順は verify-groove-map）
 NODE_PATH=<firebase の道具を入れた場所>/node_modules node tools/test/rules/boo1_rules.js

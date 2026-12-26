@@ -70,6 +70,14 @@ main{flex:1;padding:12px 20px 24px;display:flex;flex-direction:column;gap:16px}
 .send svg{width:22px;height:22px}
 .err{color:var(--danger);font-size:13px}
 .err:empty{display:none}
+[hidden]{display:none!important}
+.dots.u{align-self:flex-end;background:var(--accent-1)}
+.recd{flex:1;min-height:52px;display:flex;align-items:center;justify-content:center;gap:10px;border-radius:26px;background:var(--accent-1);color:var(--accent-9);font-weight:500;font-variant-numeric:tabular-nums}
+.recd i{width:10px;height:10px;border-radius:50%;background:var(--danger);animation:dt 1.2s infinite}
+@media (prefers-reduced-motion:reduce){.recd i{animation:none}}
+.again{display:flex;align-items:center;gap:6px;min-height:36px;margin:6px 0 -6px;padding:0;border:0;background:none;color:var(--accent);font-size:13px}
+.again svg{width:16px;height:16px}
+#vcBtn[aria-pressed="true"]{background:var(--accent-1);color:var(--accent-9)}
 /* 振り返り */
 .sec h2{margin:0 0 10px;display:flex;align-items:center;gap:8px;font-family:var(--hd);font-size:16px}
 .sec ol{margin:0;padding-left:20px;font-size:14px;line-height:1.8}
@@ -98,6 +106,7 @@ textarea.fld{line-height:1.8;resize:vertical}
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-functions-compat.js"></script>
-<script src="myboo.js?v=1"></script>
+<script src="voice.js?v=2"></script>
+<script src="myboo.js?v=2"></script>
 </body>
 </html>

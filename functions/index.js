@@ -309,11 +309,19 @@ function booClaude(params) {
   if (!booClient) { const m = require('@anthropic-ai/sdk'); const Anthropic = m.default || m; booClient = new Anthropic({ apiKey: ANTHROPIC_API_KEY.value() }); }
   return booClient.beta.messages.create(Object.assign({ betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }, params));
 }
+// 声（boo-voice.js）。Google の文字起こしと読み上げを、関数のサービスアカウントで呼ぶ（新しい鍵は要らない）
+const booVoice = require('./boo-voice');
+let booTok = null;
+async function booToken() {
+  if (!booTok || booTok.until < Date.now()) { const t = await admin.credential.applicationDefault().getAccessToken(); booTok = { v: t.access_token, until: Date.now() + Math.max(0, (t.expires_in || 0) - 120) * 1000 }; }
+  return booTok.v;
+}
+const booGoogle = booVoice.google({ project: process.env.GCLOUD_PROJECT || process.env.GOOGLE_CLOUD_PROJECT, token: booToken });
 exports.booTalk = onCall({ region: 'asia-northeast1', memory: '256MiB', secrets: [ANTHROPIC_API_KEY], invoker: 'public', maxInstances: 3, timeoutSeconds: 120 }, async (req) => {
   const prov = req.auth && req.auth.token && req.auth.token.firebase ? req.auth.token.firebase.sign_in_provider : '';
   if (!req.auth || prov === 'anonymous') throw new HttpsError('unauthenticated', 'ログインしてください');
   try {
-    return await boo.handle(admin.firestore(), req.auth.uid, req.data, { claude: booClaude, now: Date.now() });
+    return await boo.handle(admin.firestore(), req.auth.uid, req.data, { claude: booClaude, now: Date.now(), voice: { hear: booGoogle.hear, engines: { google: booGoogle.say } } });
   } catch (e) {
     if (e && e.boo) throw new HttpsError(e.code, e.message);
     console.log('booTalk error ' + e);

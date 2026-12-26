@@ -2187,11 +2187,12 @@ service cloud.firestore {
     match /booChars/{cid} {
       allow read: if booOk() && (resource.data.get('pub', false) == true || booMgr());
       allow create, update: if booMgr()
-        && request.resource.data.keys().hasOnly(['name', 'role', 'intro', 'prompt', 'rubric', 'order', 'pub', 'by', 'at'])
+        && request.resource.data.keys().hasOnly(['name', 'role', 'intro', 'prompt', 'rubric', 'voice', 'order', 'pub', 'by', 'at'])
         && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40
         && request.resource.data.role in ['partner', 'coach', 'guide']
         && request.resource.data.prompt is string && request.resource.data.prompt.size() <= 8000
         && request.resource.data.get('rubric', '') is string && request.resource.data.get('rubric', '').size() <= 2000
+        && request.resource.data.get('voice', '') is string && request.resource.data.get('voice', '').size() <= 40
         && request.resource.data.get('pub', false) is bool
         && request.resource.data.at == request.time;
       allow delete: if booMgr();

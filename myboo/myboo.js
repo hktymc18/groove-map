@@ -7,10 +7,12 @@
  * ・画面：#/（キャラを選ぶ）・#/talk/{cid}（会話）・#/review/{cid}（振り返り）・#/memo（覚えていること）・#/admin（キャラを作る。運ぶ人だけ）
  */
 'use strict';
-const APP_VER = 'myboo v1';
+const APP_VER = 'myboo v2';
 const OWNERS = ['j2DPDAccCygHmR9i5K3bTvHnH0V2', 'E4WT7EHai5c6WANUgASz42Euu1y1']; // firestore.rules の isOwnerUid と同じ
 const ROLES = { partner: '相手役', coach: '指導役', guide: '案内役' };
 const TEXT_MAX = 1000;     // functions/boo.js と同じ
+// 声（functions/boo-voice.js の VOICES と同じ id）。'' はおまかせ（役ごとに決まった声）
+const VOICES = [['', 'おまかせ'], ['google:Aoede', '女性 A'], ['google:Kore', '女性 B'], ['google:Leda', '女性 C'], ['google:Sulafat', '女性 D'], ['google:Charon', '男性 A'], ['google:Puck', '男性 B'], ['google:Orus', '男性 C'], ['google:Algieba', '男性 D']];
 const REVIEW_MIN = 2;      // 振り返りに要る、本人の発言の数（functions/boo.js と同じ）
 
 // 手元の確かめ（localhost で ?emu=1）の時だけエミュレータにつなぐ
@@ -47,6 +49,10 @@ const IC = {
   chart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V9"/><path d="M10 19V5"/><path d="M16 19v-7"/><path d="M22 19H2"/></svg>',
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>',
   pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
+  mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>',
+  spk: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 9a4 4 0 0 1 0 6"/><path d="M19 6.5a8 8 0 0 1 0 11"/></svg>',
+  mute: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9.5l5 5"/><path d="M22 9.5l-5 5"/></svg>',
+  x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12"/><path d="M18 6L6 18"/></svg>',
   next: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>',
   trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/></svg>'
 };
@@ -116,7 +122,7 @@ function render() {
   if (h === '#/admin' && st.mgr) return viewAdmin();
   return viewHome();
 }
-window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
+window.addEventListener('hashchange', () => { quiet(); render(); window.scrollTo(0, 0); });
 
 function viewHome() {
   const pub = st.chars.filter((c) => c.pub || st.mgr);
@@ -134,7 +140,7 @@ function viewHome() {
     + '<main>' + a2hs() + '<div><h2 class="ttl">だれと話す？</h2><p class="muted s" style="margin:4px 0 0">練習の相手を選んでください</p></div>'
     + (cards || '<div class="card center muted">まだ練習の相手がいません。' + (st.mgr ? '<br>右下の「キャラを作る」から足してください。' : '') + '</div>')
     + (st.mgr ? '<a class="btn3" href="#/admin" style="align-self:flex-end;display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--ink)">' + IC.gear.replace('<svg', '<svg style="width:16px;height:16px"') + 'キャラを作る</a>' : '')
-    + '<div class="sp"></div><div class="note">練習は作った人物で行います。本物のお客さんの名前や連絡先は入れないでください。会話は練習のために保存されます。</div>'
+    + '<div class="sp"></div><div class="note">練習は作った人物で行います。本物のお客さんの名前や連絡先は入れないでください。会話は練習のために保存されます。声は文字にするために使い、録音は残しません。</div>'
     + '<p class="center xs muted" style="margin:0">' + esc(st.user.email || '') + ' ・ <button class="btn3" data-act="logout" style="height:32px;font-size:12px">ログアウト</button></p></main>');
 }
 
@@ -165,47 +171,137 @@ function viewTalk(cid) {
   view('<header class="hd bar"><a class="ib" href="#/" aria-label="キャラを選ぶに戻る">' + IC.back + '</a>'
     + '<span class="av sm r-' + esc(c.role) + '" aria-hidden="true">' + initial(c) + '</span>'
     + '<span style="flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.3"><span class="nm" style="font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(c.name) + '</span><span class="xs muted">' + esc(ROLES[c.role] || '') + '</span></span>'
+    + '<button class="ib" data-act="voice" id="vcBtn"></button>'
     + '<a class="ib" href="#/memo" aria-label="覚えていること">' + IC.book + '</a></header>'
     + '<div class="log" id="log" aria-live="polite">' + memoChip + hello + bubbles(msgs) + '</div>'
     + '<div class="ft"><div class="row"><button class="btn2" data-act="review" data-cid="' + esc(cid) + '" id="rvBtn"' + (mineCount(cid) < REVIEW_MIN ? ' disabled' : '') + '>' + IC.chart + '振り返りをもらう</button>'
     + '<span class="sp"></span><span class="xs muted" id="left">' + (st.left != null ? '今日あと ' + st.left + ' 回' : '') + '</span></div>'
     + '<p class="err" id="talkErr"></p>'
-    + '<div class="row"><label for="say" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">話しかける</label>'
+    + '<div class="row" id="recBar" hidden><button class="ib" data-act="recCancel" aria-label="録音をやめる">' + IC.x + '</button>'
+    + '<span class="recd" role="status"><i></i><span id="recTxt">録音中</span></span>'
+    + '<button class="send" data-act="recSend" data-cid="' + esc(cid) + '" id="recSend" aria-label="話し終わって送る">' + IC.send + '</button></div>'
+    + '<div class="row" id="sayRow"><label for="say" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">話しかける</label>'
     + '<textarea class="say" id="say" rows="1" maxlength="' + TEXT_MAX + '" placeholder="話しかける…"></textarea>'
-    + '<button class="send" data-act="send" data-cid="' + esc(cid) + '" id="sendBtn" aria-label="送る">' + IC.send + '</button></div></div>');
+    + '<button class="send" data-act="send" data-cid="' + esc(cid) + '" id="sendBtn" aria-label="送る">' + IC.send + '</button>'
+    + '<button class="send" data-act="mic" data-cid="' + esc(cid) + '" id="micBtn" aria-label="声で話す" hidden>' + IC.mic + '</button></div></div>');
+  voiceBtn(); sayBtns();
   scrollEnd();
 }
 function scrollEnd() { requestAnimationFrame(() => window.scrollTo(0, document.body.scrollHeight)); }
 
-async function send(cid) {
+// ---------- 声（録音と再生は voice.js。文字にする・声にするのは booTalk） ----------
+function voiceOn() { try { return localStorage.getItem('boo_voice') === '1'; } catch (e) { return !!st.voice; } }
+function setVoice(on) { st.voice = on; try { localStorage.setItem('boo_voice', on ? '1' : '0'); } catch (e) {} if (!on) BooVoice.stopPlay(); voiceBtn(); }
+function voiceBtn() {
+  const b = $('vcBtn'); if (!b) return; const on = voiceOn();
+  b.innerHTML = on ? IC.spk : IC.mute; b.setAttribute('aria-label', '返事を声で聞く'); b.setAttribute('aria-pressed', String(on));
+}
+// 入力欄が空ならマイク、文字があれば送るボタン（黄色のボタンはいつも1つ）
+function sayBtns() {
+  const el = $('say'); if (!el) return;
+  const mic = BooVoice.supported() && !el.value.trim();
+  $('micBtn').hidden = !mic; $('sendBtn').hidden = mic; $('micBtn').disabled = $('sendBtn').disabled = st.busy;
+}
+function recUi(on, txt) { const b = $('recBar'); if (!b) return; b.hidden = !on; $('sayRow').hidden = on; $('recSend').disabled = false; if (txt) $('recTxt').textContent = txt; }
+function quiet() { clearInterval(st.recT); st.rec = false; BooVoice.cancel(); BooVoice.stopPlay(); }   // 画面を離れる時：マイクも声も止める
+document.addEventListener('visibilitychange', () => { if (document.hidden && st.rec) { quiet(); recUi(false); } });
+
+async function micStart(cid) {
+  if (st.busy || st.rec) return;
+  st.rec = true; $('talkErr').textContent = ''; recUi(true, 'マイクを準備しています…'); $('recSend').disabled = true;
+  try {
+    const ok = await BooVoice.start(() => micSend(cid));
+    if (!ok || !st.rec) return;
+    if (!voiceOn()) setVoice(true);          // 声で話したら、返事も声で
+    $('recSend').disabled = false;
+    const t0 = Date.now();
+    const tick = () => { const e = $('recTxt'), n = Math.floor((Date.now() - t0) / 1000); if (e) e.textContent = '録音中 ' + Math.floor(n / 60) + ':' + ('0' + n % 60).slice(-2); };
+    tick(); st.recT = setInterval(tick, 500);
+  } catch (e) {
+    st.rec = false; recUi(false);
+    const el = $('talkErr'); if (el) el.textContent = e && e.name === 'NotAllowedError' ? 'マイクが使えません。端末やブラウザの設定で、マイクを許可してください' : 'マイクを使えませんでした。文字では話せます';
+  }
+}
+function micCancel() { quiet(); recUi(false); }
+async function micSend(cid) {
+  if (!st.rec) return;
+  st.rec = false; clearInterval(st.recT);
+  st.busy = true; const log = $('log'); let text = '';
+  const t0 = Date.now();
+  recUi(false); sayBtns();
+  log.insertAdjacentHTML('beforeend', '<div class="dots u" id="hearing" aria-label="聞き取っています"><i></i><i></i><i></i></div>'); scrollEnd();
+  try {
+    const w = await BooVoice.stop();
+    if (!w || w.sec < 0.4) throw new Error('短すぎて聞き取れませんでした。話し終わってからボタンを押してください');
+    text = ((await booTalk({ op: 'hear', cid, audio: w.b64 })).data || {}).text || '';
+  } catch (e) { if (log.isConnected) $('talkErr').textContent = errText(e); }
+  const d = log.querySelector('#hearing'); if (d) d.remove();
+  st.busy = false; sayBtns();
+  if (text && log.isConnected) await sendText(cid, text, Date.now() - t0);
+}
+
+function send(cid) {
   const el = $('say'); if (!el || st.busy) return;
   const text = el.value.trim();
   if (!text) return;
   if (text.length > TEXT_MAX) { $('talkErr').textContent = '長すぎます（' + TEXT_MAX + '字まで）'; return; }
-  st.busy = true; $('talkErr').textContent = ''; $('sendBtn').disabled = true; el.value = '';
-  const log = $('log');
+  if (voiceOn()) BooVoice.unlock();          // 押した時に鳴らす準備（iPhone は後からだと鳴らせない）
+  el.value = ''; el.style.height = 'auto';
+  return sendText(cid, text, 0);
+}
+async function sendText(cid, text, hearMs) {
+  const log = $('log'), here = () => log.isConnected;   // 返事を待つ間に別の画面へ移ったら、画面には触らない
+  st.busy = true; $('talkErr').textContent = ''; sayBtns(); BooVoice.stopPlay();
   log.insertAdjacentHTML('beforeend', '<div class="b u">' + esc(text) + '</div><div class="dots" id="dots" aria-label="返事を考えています"><i></i><i></i><i></i></div>');
   scrollEnd();
+  let r = null; const t0 = Date.now();
   try {
-    const r = (await booTalk({ op: 'talk', cid, text })).data || {};
+    r = (await booTalk({ op: 'talk', cid, text, later: true })).data || {};
     const now = Date.now();
-    const t = st.threads[cid] || { uid: st.user.uid, cid, msgs: [] };
+    const t = st.threads[cid] || { id: st.user.uid + '_' + cid, uid: st.user.uid, cid, msgs: [] };
     t.msgs = (t.msgs || []).concat([{ r: 'u', t: text, at: now }, { r: 'a', t: r.reply, at: now }]).slice(-40);
     st.threads[cid] = t;
     if (r.memo) st.memo = { text: r.memo };
     st.left = r.left;
-    $('dots').remove();
-    log.insertAdjacentHTML('beforeend', '<div class="b a">' + esc(r.reply) + '</div>');
-    $('left').textContent = '今日あと ' + r.left + ' 回';
-    $('rvBtn').disabled = mineCount(cid) < REVIEW_MIN;
   } catch (e) {
-    const d = $('dots'); if (d) d.remove();
-    $('talkErr').textContent = errText(e);
-    el.value = text;
-  } finally {
-    st.busy = false; const b = $('sendBtn'); if (b) b.disabled = false;
-    scrollEnd();
+    if (here()) { $('talkErr').textContent = errText(e); $('say').value = text; }
   }
+  st.busy = false;
+  const d = log.querySelector('#dots'); if (d) d.remove();
+  if (r && r.memoDue) booTalk({ op: 'memo', cid }).then((m) => { if (m.data && m.data.memo) st.memo = { text: m.data.memo }; }).catch(() => {});
+  sayBtns();
+  if (!r || !here()) return;
+  log.insertAdjacentHTML('beforeend', '<div class="b a">' + esc(r.reply) + '</div>');
+  $('left').textContent = '今日あと ' + r.left + ' 回';
+  $('rvBtn').disabled = mineCount(cid) < REVIEW_MIN;
+  scrollEnd();
+  if (voiceOn()) await speakLast(cid, log, hearMs, Date.now() - t0);
+}
+// 最後の返事を声で流す。運ぶ人には、かかった時間も出す（速さを比べるため）
+async function speakLast(cid, log, hearMs, thinkMs) {
+  const b = log.querySelector('.b.a:last-of-type'), turn = st.turn = (st.turn || 0) + 1, t0 = Date.now();
+  const ok = () => log.isConnected && st.turn === turn && !st.rec && !st.busy && voiceOn();
+  try {
+    const r = (await booTalk({ op: 'speak', cid })).data || {};
+    if (!ok() || !(r.audio || []).length) return;
+    if (st.mgr) log.insertAdjacentHTML('beforeend', '<div class="xs muted">' + (hearMs ? '聞き取り ' + (hearMs / 1000).toFixed(1) + '秒 ・ ' : '') + '考える ' + (thinkMs / 1000).toFixed(1) + '秒 ・ 声 ' + ((Date.now() - t0) / 1000).toFixed(1) + '秒</div>');
+    scrollEnd();
+    const again = document.createElement('button'); again.className = 'again'; again.type = 'button';
+    const lab = (on) => { again.innerHTML = (on ? IC.x : IC.spk) + (on ? '止める' : 'もう一度聞く'); };
+    const run = async () => { lab(true); try { await BooVoice.play(r.audio); } catch (e) { console.warn('play', e); } lab(false); };
+    again.addEventListener('click', () => { if (BooVoice.isPlaying()) BooVoice.stopPlay(); else { BooVoice.unlock(); run(); } });
+    log.querySelectorAll('.again').forEach((x) => x.remove());
+    if (b) b.appendChild(again);
+    run();
+  } catch (e) { if (ok()) $('talkErr').textContent = '声を出せませんでした（' + errText(e) + '）'; }
+}
+async function sampleVoice(btn) {
+  BooVoice.unlock(); btn.disabled = true; $('a-err').textContent = '';
+  try {
+    const r = (await booTalk({ op: 'sample', voice: $('a-voice').value, role: st.edit.role })).data || {};
+    if (btn.isConnected) BooVoice.play(r.audio).catch(() => {});
+  } catch (e) { if (btn.isConnected) $('a-err').textContent = errText(e); }
+  btn.disabled = false;
 }
 
 function viewReview(cid) {
@@ -226,7 +322,7 @@ function viewReview(cid) {
     + '<div class="sp"></div><a class="btn" href="#/talk/' + encodeURIComponent(cid) + '">もう一度練習する</a></main>');
 }
 async function review(cid) {
-  if (st.busy) return;
+  if (st.busy || st.rec) return;
   st.busy = true; delete st.review[cid];
   go('#/review/' + encodeURIComponent(cid));
   try {
@@ -289,6 +385,8 @@ function viewAdmEdit(cid) {
     + '<div><label class="l" for="a-prompt">設定文（どんな人として話すか）</label><textarea class="fld" id="a-prompt" rows="7" maxlength="8000">' + esc(c.prompt || '') + '</textarea>'
     + '<p class="xs muted" style="margin:6px 0 0">8000字まで ・ アプリの中にだけ保存し、コードには入りません</p></div>'
     + '<div><label class="l" for="a-rubric">振り返りで見る所</label><textarea class="fld" id="a-rubric" rows="3" maxlength="2000">' + esc(c.rubric || '') + '</textarea></div>'
+    + '<div><label class="l" for="a-voice">声</label><div class="row"><select class="fld" id="a-voice" style="flex:1;min-width:0">' + VOICES.map((v) => '<option value="' + v[0] + '"' + ((c.voice || '') === v[0] ? ' selected' : '') + '>' + v[1] + '</option>').join('') + '</select>'
+    + '<button class="btn2" data-act="sample" type="button" style="flex:none">' + IC.spk + '試し聞き</button></div></div>'
     + '<div><label class="l" for="a-order">並び順（小さいほど上）</label><input class="fld" id="a-order" type="number" inputmode="numeric" value="' + esc(c.order == null ? '' : c.order) + '"></div>'
     + '<label class="tgl"><span style="display:flex;flex-direction:column;line-height:1.5"><span style="font-weight:500">みんなに見せる</span><span class="xs muted">オフの間は運ぶ人だけが試せます</span></span><input type="checkbox" id="a-pub"' + (c.pub ? ' checked' : '') + '></label>'
     + '<p class="err" id="a-err"></p>'
@@ -305,6 +403,7 @@ async function saveChar() {
     name, role: st.edit.role, intro: $('a-intro').value.trim(), prompt, rubric: $('a-rubric').value.trim(),
     pub: $('a-pub').checked, by: st.user.uid, at: firebase.firestore.FieldValue.serverTimestamp()
   };
+  if ($('a-voice').value) d.voice = $('a-voice').value;
   if (orderRaw !== '' && !isNaN(Number(orderRaw))) d.order = Number(orderRaw);
   try {
     const ref = st.edit.id ? db.collection('booChars').doc(st.edit.id) : db.collection('booChars').doc();
@@ -331,6 +430,11 @@ document.addEventListener('click', async (ev) => {
   } else if (act === 'logout') { await auth.signOut(); }
   else if (act === 'a2hsOff') { try { localStorage.setItem('boo_a2hs', '1'); } catch (e) {} const el = $('a2hs'); if (el) el.remove(); }
   else if (act === 'send') send(cid);
+  else if (act === 'mic') micStart(cid);
+  else if (act === 'recSend') micSend(cid);
+  else if (act === 'recCancel') micCancel();
+  else if (act === 'voice') { BooVoice.unlock(); setVoice(!voiceOn()); toast(voiceOn() ? '返事を声で流します' : '声を止めました'); }
+  else if (act === 'sample') sampleVoice(b);
   else if (act === 'review') review(cid);
   else if (act === 'delThread') delThread(cid);
   else if (act === 'delAll') delAll();
@@ -343,5 +447,5 @@ document.addEventListener('keydown', (ev) => {
   if (ev.target && ev.target.id === 'say' && ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); const b = $('sendBtn'); if (b) send(b.getAttribute('data-cid')); }
 });
 document.addEventListener('input', (ev) => {
-  if (ev.target && ev.target.id === 'say') { const t = ev.target; t.style.height = 'auto'; t.style.height = Math.min(140, t.scrollHeight) + 'px'; }
+  if (ev.target && ev.target.id === 'say') { const t = ev.target; t.style.height = 'auto'; t.style.height = Math.min(140, t.scrollHeight) + 'px'; sayBtns(); }
 });
