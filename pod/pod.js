@@ -7,15 +7,29 @@
  *   問題のある回は、聞き終わると確認テスト（5問・3択。毎回シャッフル）を受けられる。5問全部正解で合格（podProg.passedAt）
  *   アプリは正解を知らない。点数は「ルールが正解と照らして合っている時だけ書ける」ので、5点から順に書いてみて通った点が点数
  * ・データの形と権限は firestore.rules の「NAVIGATOR pod」と storage.rules
+ * ・タイトルで解禁（2026/12）：シリーズに段階（lv 0=BM・1=BR・2=ルビー）。本人の段階は、受付の名簿のタイトル
+ *   （users.ckNo → checkinMembers の cardTitle／グレード）で決まる。テスター（podAccess.all）・運ぶ人・オーナーは全部。
+ *   開いていない回は題名と🔒だけ。音声の場所は podSrc/{eid}（段階が足りる人だけ読める＝ルール）に分けて置く
  * ・運ぶ人（オーナー・podAccess.mgr）は ⚙ から：音声を入れる（ファイル名からシリーズ・回・タイトル）・シリーズと回の編集と並べ替え・
  *   回ごとの問題づくり・問題CSV（任意）・公開・聞ける人・記録
  */
 'use strict';
-const APP_VER = 'pod v9';
+const APP_VER = 'pod v11';
 const OWNERS = ['j2DPDAccCygHmR9i5K3bTvHnH0V2', 'E4WT7EHai5c6WANUgASz42Euu1y1'];
 const HEARD_RATIO = 0.9;      // 9割聞いたら聞き終わり
 const SAVE_EVERY = 60000;     // 再生中、記録を書く間隔（ミリ秒）
 const RATES = [1, 1.25, 1.5, 1.75, 2];
+// 段階（シリーズの lv）。受付の名簿のタイトルで決まる（firestore.rules の podRank と同じ）
+const LV_NAME = ['BM', 'BR', 'ルビー'];
+const T_RUBY = ['RUBY', 'EMERALD', 'DIAMOND', 'BLUE DIAMOND', 'TEAM ELITE'], T_BR = ['BR', 'GOLD', 'LAPIS'];
+const G_BR = ['BR', 'JETCLUB', 'ゴールド', 'プラチナ', 'ブラック'];   // タイトルが空でも、グレードが BR・JETCLUB（旧名も）なら BR
+function rankOf(m) {
+  if (!m) return 0;
+  const t = m.cardTitle || m.badge || '';
+  if (T_RUBY.indexOf(t) >= 0) return 2;
+  return (T_BR.indexOf(t) >= 0 || G_BR.indexOf(m.grade || '') >= 0) ? 1 : 0;
+}
+function titleOf(m) { const t = m && (m.cardTitle || m.badge || ''); return T_RUBY.concat(T_BR).indexOf(t) >= 0 ? t : (m && G_BR.indexOf(m.grade || '') >= 0 ? 'BR（グレード）' : ''); }
 
 // 手元の確かめ（localhost で ?emu=1）の時だけ、本物ではなくエミュレータにつなぐ（tools/test/pod/pod_e2e.js）
 const EMU = /^(127\.0\.0\.1|localhost)$/.test(location.hostname) && /[?&]emu=1/.test(location.search);
@@ -33,7 +47,7 @@ if (EMU) {
   auth.useEmulator('http://127.0.0.1:9099'); db.useEmulator('127.0.0.1', 8080); storage.useEmulator('127.0.0.1', 9199);
 }
 
-const st = { user: null, prof: null, mgr: false, owner: false, series: [], eps: [], prog: {}, loaded: false, test: null, adm: {} };
+const st = { user: null, prof: null, mgr: false, owner: false, lv: 0, all: false, title: '', series: [], eps: [], src: {}, prog: {}, loaded: false, test: null, adm: {} };
 const $ = (id) => document.getElementById(id);
 const au = $('au');
 
@@ -59,12 +73,17 @@ const epsOf = (sid) => st.eps.filter((e) => e.sid === sid).sort((a, b) => a.no -
 const P = (eid) => st.prog[eid] || {};
 const isHeard = (eid) => !!P(eid).heardAt;
 const isPassed = (eid) => !!P(eid).passedAt;
-const hasAudio = (ep) => !!ep.path;
+const hasAudio = (ep) => !!(ep.au || ep.path);   // 音声の場所は podSrc（前は podEps.path）
+// 回の段階（シリーズの段階）と、本人に開いているか
+const serLv = (s) => (s && s.lv) || 0;
+const epLv = (ep) => serLv(serById(ep.sid));
+const isLocked = (ep) => epLv(ep) > st.lv;
+const lockTxt = (lv) => LV_NAME[lv] + 'になったら聞ける';
 const hasTest = (ep) => !!ep && (ep.qn === 5 || (ep.qn == null && Array.isArray(ep.qs) && ep.qs.length === 5));
 // その回を終えた＝問題があれば合格、無ければ聞き終わり
 const isDone = (ep) => !!ep && (hasTest(ep) ? isPassed(ep.id) : isHeard(ep.id));
 // 開いている＝第1回／前の回を終えた／もう聞き始めた（firestore.rules の podOpen と同じ）
-function epLabel(ep) { const s = serById(ep.sid); return (s ? s.title + ' ' : '') + '第' + ep.no + '回'; }
+function epLabel(ep) { const s = serById(ep.sid); if (s && s.nonum) return s.title; return (s ? s.title + ' ' : '') + '第' + ep.no + '回'; }
 function localPos(eid) { return Number(recall('pod-pos-' + eid) || 0); }
 function resumePos(ep) {
   const p = P(ep.id), lp = localPos(ep.id), far = Math.max(p.far || 0, Number(recall('pod-far-' + ep.id) || 0));
@@ -86,7 +105,35 @@ async function loadAll() {
   st.eps = es.docs.map((d) => Object.assign({ id: d.id }, d.data()));
   st.prog = {};
   ps.docs.forEach((d) => { const x = d.data(); st.prog[x.eid] = x; });
+  st.src = {};
+  if (st.mgr) {
+    (await db.collection('podSrc').get()).docs.forEach((d) => { st.src[d.id] = d.data(); });
+    await migrateSrc().catch((e) => console.warn('migrate', e));
+  }
   st.loaded = true;
+}
+// 前の形（音声の場所が podEps.path＝聞ける人みんなが読める）を、podSrc に移す（運ぶ人が開いた時に1回）
+async function migrateSrc() {
+  const L = st.eps.filter((e) => e.path);
+  for (let i = 0; i < L.length; i += 200) {
+    const b = db.batch();
+    L.slice(i, i + 200).forEach((e) => {
+      const lv = epLv(e);
+      b.set(db.collection('podSrc').doc(e.id), { path: e.path, lv, at: FV.serverTimestamp() });
+      b.set(db.collection('podEps').doc(e.id), { path: FV.delete(), au: true, lv }, { merge: true });
+    });
+    await b.commit();
+    L.slice(i, i + 200).forEach((e) => { st.src[e.id] = { path: e.path, lv: epLv(e) }; delete e.path; e.au = true; e.lv = epLv(e); });
+  }
+}
+// 音声の場所：運ぶ人は読み込み済み。会員は1回ずつ podSrc を読む（段階が足りない回は、ルールで読めない）
+async function srcPath(ep) {
+  if (st.src[ep.id]) return st.src[ep.id].path;
+  if (ep.path) return ep.path;
+  const d = await db.collection('podSrc').doc(ep.id).get();
+  if (!d.exists) throw { code: 'no-audio' };
+  st.src[ep.id] = d.data();
+  return st.src[ep.id].path;
 }
 
 // 記録を書く（位置・一番先まで聞いた所・長さ ＋ extra）。書けたら手元の記録も直す
@@ -136,6 +183,12 @@ auth.onAuthStateChanged(async (u) => {
     if (!st.owner && (!st.prof || st.prof.status === 'disabled' || st.prof.status === 'pending')) { viewGate('off'); return; }
     if (!st.owner && !ac.exists) { viewGate('wait'); return; }
     st.mgr = st.owner || !!(ac.exists && ac.data().mgr);
+    st.all = st.owner || !!(ac.exists && ac.data().all);
+    // 本人の段階：受付の名簿のタイトル（アカウントと名簿の紐付け users.ckNo）。テスター・オーナーは全部
+    let mem = null;
+    if (st.prof && st.prof.ckNo) { try { const m = await db.collection('checkinMembers').doc(String(st.prof.ckNo)).get(); mem = m.exists ? m.data() : null; } catch (e) { console.warn('title', e); } }
+    st.title = titleOf(mem); st.linked = !!(st.prof && st.prof.ckNo);
+    st.lv = (st.all || st.mgr) ? 9 : rankOf(mem);   // 運ぶ人は、音声を確かめるので全部
     await loadAll();
     render();
   } catch (e) {
@@ -159,6 +212,7 @@ function render() {
 window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
 
 function epState(ep) {
+  if (isLocked(ep)) return { tag: '<span class="tag lock">🔒 ' + LV_NAME[epLv(ep)] + '</span>', txt: lockTxt(epLv(ep)) };
   if (!hasAudio(ep)) return { tag: '<span class="tag">準備中</span>', txt: '音声の準備中です' };
   if (isPassed(ep.id)) return { tag: '<span class="tag pass">合格</span>', txt: '聞き終わり・テスト合格' };
   if (isHeard(ep.id) && !hasTest(ep)) return { tag: '<span class="tag done">聞いた</span>', txt: '聞き終わり' };
@@ -170,8 +224,8 @@ function epState(ep) {
 // 次に聞く回：最後に聞いた回が途中ならそれ。でなければ、シリーズ順で最初の「まだ終わっていない」回
 function nextEp() {
   const last = epById(recall('pod-last') || '');
-  if (last && hasAudio(last) && !isHeard(last.id) && resumePos(last) > 0) return { ep: last, resume: true };
-  for (const s of st.series) for (const e of epsOf(s.id)) if (hasAudio(e) && !isDone(e)) return { ep: e, resume: resumePos(e) > 0 };
+  if (last && hasAudio(last) && !isLocked(last) && !isHeard(last.id) && resumePos(last) > 0) return { ep: last, resume: true };
+  for (const s of st.series) for (const e of epsOf(s.id)) if (hasAudio(e) && !isLocked(e) && !isDone(e)) return { ep: e, resume: resumePos(e) > 0 };
   return null;
 }
 function viewHome() {
@@ -187,24 +241,38 @@ function viewHome() {
   const shown = st.series.filter((s) => epsOf(s.id).length);
   if (!shown.length) html += '<div class="card center muted">まだ音声がありません。<br>準備ができたら、ここに並びます。</div>';
   shown.forEach((s) => {
-    const L = epsOf(s.id), done = L.filter((e) => isDone(e)).length;
-    html += '<div class="ser"><h2>' + esc(s.title) + '<span class="cnt">' + done + ' / ' + L.length + ' 回</span></h2>'
+    const L = epsOf(s.id), done = L.filter((e) => isDone(e)).length, lk = serLv(s) > st.lv;
+    html += '<div class="ser' + (lk ? ' locked' : '') + '"><h2>' + esc(s.title) + '<span class="cnt">' + (lk ? '🔒 ' + esc(lockTxt(serLv(s))) : done + ' / ' + L.length + ' 回') + '</span></h2>'
       + '<div class="bar"><i style="width:' + (L.length ? done / L.length * 100 : 0) + '%"></i></div>';
     L.forEach((e) => {
       const x = epState(e);
       html += '<button class="ep' + (cur && cur.eid === e.id ? ' now' : '') + '" data-act="go" data-h="#/ep/' + encodeURIComponent(e.id) + '">'
-        + '<span class="no">' + e.no + '</span><span class="t"><b>' + esc(e.title) + '</b><span class="st">' + esc(x.txt) + '</span>'
+        + '<span class="no">' + (s.nonum ? '・' : e.no) + '</span><span class="t"><b>' + esc(e.title) + '</b><span class="st">' + esc(x.txt) + '</span>'
         + (x.pct ? '<span class="prog" style="display:block"><i style="width:' + x.pct + '%"></i></span>' : '') + '</span>' + x.tag + '</button>';
     });
     html += '</div>';
   });
+  if (st.series.some((s) => serLv(s) > 0)) html += '<p class="muted" style="text-align:center;font-size:12px">' + esc(meLvTxt()) + '</p>';
   html += '<p class="muted" style="text-align:center;font-size:11px">' + esc(APP_VER) + '</p>';
   view(html);
+}
+function meLvTxt() {
+  if (st.owner) return 'オーナー：すべての回を聞けます';
+  if (st.all) return 'テスター：すべての回を聞けます';
+  if (st.mgr) return '運ぶ人：すべての回を聞けます';
+  return 'あなたのタイトル：' + (st.title || (st.linked ? 'なし' : 'なし（受付の名簿と紐付いていません）')) + '（受付の名簿のタイトルで開く回が決まります）';
 }
 function viewEp(eid) {
   const ep = epById(eid);
   if (!ep) { go('#/'); return; }
   const x = epState(ep), p = P(eid), heard = isHeard(eid);
+  if (isLocked(ep)) {
+    view('<button class="back" data-act="go" data-h="#/">‹ 一覧</button><div class="card"><div class="muted">' + esc(epLabel(ep)) + '</div><h2 class="ttl-l">' + esc(ep.title) + '</h2>'
+      + '<div class="row2">' + x.tag + '<span class="muted">' + esc(x.txt) + '</span></div>'
+      + '<p class="muted" style="margin-bottom:0">この回は、受付の名簿のタイトルが ' + esc(LV_NAME[epLv(ep)]) + ' 以上の人が聞けます。<br>' + esc(meLvTxt()) + '</p></div>'
+      + (st.mgr ? '<p style="text-align:center"><button class="btn sub sm" data-act="go" data-h="#/admin/ep/' + encodeURIComponent(eid) + '">⚙ この回を編集</button></p>' : ''));
+    return;
+  }
   let html = '<button class="back" data-act="go" data-h="#/">‹ 一覧</button>'
     + '<div class="card"><div class="muted">' + esc(epLabel(ep)) + (ep.dur ? ' ・ ' + fmt(ep.dur) : '') + '</div>'
     + '<h2 class="ttl-l">' + esc(ep.title) + '</h2>'
@@ -292,10 +360,45 @@ async function submitTest() {
 
 // ---------- 再生 ----------
 let cur = null;        // { eid, far, heard, wall, savedAt }
-const urlCache = {};
+// 音声の渡し方（2026/12「流出は絶対にさせたくない」）：Firebase のダウンロード URL（だれでも開ける・人に渡せる）は使わず、
+//   毎回ログインの証明書を付けて Storage から取り、端末の中だけの blob: の URL で流す（ルールで聞ける人・退会を確かめる）。
+//   バケットの CORS（tools/deploy/setup_pod_cors.sh・オーナーが1回）が入るまでは取りに行けないので、その間だけ前の形（ダウンロード URL）
+const urlCache = {};   // 音声の場所 → blob: の URL（今の回と次の回くらいだけ持つ）
+let blobOff = false;   // CORS がまだで取りに行けない時は、この端末では前の形にする
+const BUCKET = firebase.app().options.storageBucket;
+async function audioUrl(pth) {
+  if (urlCache[pth]) return urlCache[pth];
+  if (!blobOff) {
+    let r;
+    try {
+      const tok = await auth.currentUser.getIdToken();
+      const base = EMU ? 'http://127.0.0.1:9199' : 'https://firebasestorage.googleapis.com';
+      r = await fetch(base + '/v0/b/' + BUCKET + '/o/' + encodeURIComponent(pth) + '?alt=media', { headers: { Authorization: 'Firebase ' + tok }, cache: 'no-store' });
+    } catch (e) { console.warn('audio fetch（CORS がまだ？）→ 前の形で流す', e); blobOff = true; }
+    if (r) {
+      if (!r.ok) throw { code: r.status === 403 ? 'storage/unauthorized' : r.status === 404 ? 'storage/object-not-found' : 'http-' + r.status };
+      const u = URL.createObjectURL(await r.blob());
+      urlCache[pth] = u; trimCache(pth);
+      return u;
+    }
+  }
+  return storage.ref(pth).getDownloadURL();   // 前の形（CORS が入るまで）。覚えない
+}
+// 持っておく音声は、今流している物と、最近の2つだけ（1本 6MB ほど）
+const cacheOrder = [];
+function trimCache(pth) {
+  cacheOrder.push(pth);
+  while (cacheOrder.length > 3) {
+    const i = cacheOrder.findIndex((x) => urlCache[x] !== au.src);   // 流している物は消さない
+    if (i < 0) break;
+    const old = cacheOrder.splice(i, 1)[0];
+    URL.revokeObjectURL(urlCache[old]); delete urlCache[old];
+  }
+}
 async function playEp(eid, from) {
   const ep = epById(eid);
   if (!ep || !hasAudio(ep)) return;
+  if (isLocked(ep)) { toast(lockTxt(epLv(ep))); return; }
   if (cur && cur.eid === eid && from == null) { if (au.paused) au.play().catch(() => {}); else au.pause(); return; }
   if (cur && cur.eid !== eid) flush();
   const p = P(eid);
@@ -304,8 +407,9 @@ async function playEp(eid, from) {
   $('pl-ttl').textContent = epLabel(ep) + ' ・ ' + ep.title;
   $('player').hidden = false;
   try {
-    const url = urlCache[ep.path] || await storage.ref(ep.path).getDownloadURL();
-    urlCache[ep.path] = url;
+    const pth = await srcPath(ep);
+    if (!urlCache[pth] && !blobOff) toast('読み込み中…');
+    const url = await audioUrl(pth);
     if (!cur || cur.eid !== eid) return;
     au.src = url;
     au.playbackRate = cur.heard ? (Number(recall('pod-rate')) || 1) : 1;
@@ -326,14 +430,14 @@ async function playEp(eid, from) {
 const autoOn = () => recall('pod-auto') !== '0';
 function nextInList(ep) {
   const L = [];
-  st.series.forEach((s) => epsOf(s.id).forEach((e) => { if (hasAudio(e) && e.pub !== false) L.push(e); }));
+  st.series.forEach((s) => epsOf(s.id).forEach((e) => { if (hasAudio(e) && e.pub !== false && !isLocked(e)) L.push(e); }));
   const i = L.findIndex((e) => e.id === ep.id);
   return i >= 0 ? L[i + 1] || null : null;
 }
-// 画面を消している間に次へ移れるよう、次の回の音声の URL を先に取っておく（取りに行く間に止められないように）
+// 画面を消している間に次へ移れるよう、次の回の音声を先に取っておく（取りに行く間に止められないように）
 function prefetchNext(ep) {
   const nx = autoOn() && nextInList(ep);
-  if (nx && !urlCache[nx.path]) storage.ref(nx.path).getDownloadURL().then((u) => { urlCache[nx.path] = u; }).catch(() => {});
+  if (nx && !blobOff) srcPath(nx).then((pth) => audioUrl(pth)).catch(() => {});
 }
 function playNextAuto() {
   if (!cur || !autoOn()) return false;
@@ -525,7 +629,10 @@ function admEps() {
       + '<button class="btn sub sm" data-act="sup" data-id="' + esc(s.id) + '" ' + (si ? '' : 'disabled') + ' aria-label="シリーズを上へ">↑</button>'
       + '<button class="btn sub sm" data-act="sdown" data-id="' + esc(s.id) + '" ' + (si < st.series.length - 1 ? '' : 'disabled') + ' aria-label="シリーズを下へ">↓</button>'
       + '<button class="btn sub sm" data-act="sren" data-id="' + esc(s.id) + '">名前</button>'
-      + (L.length ? '<button class="btn sub sm" data-act="reord" data-id="' + esc(s.id) + '">並べ替え</button>' : '<button class="btn ng sm" data-act="sdel" data-id="' + esc(s.id) + '">削除</button>') + '</div>';
+      + (L.length ? '<button class="btn sub sm" data-act="reord" data-id="' + esc(s.id) + '">並べ替え</button>' : '<button class="btn ng sm" data-act="sdel" data-id="' + esc(s.id) + '">削除</button>') + '</div>'
+      + '<div class="row2" style="gap:8px;margin-top:8px"><span class="muted">聞ける人</span><select class="fld" style="margin:0;padding:6px;width:auto" data-act="slv" data-id="' + esc(s.id) + '">'
+      + LV_NAME.map((n, k) => '<option value="' + k + '"' + (serLv(s) === k ? ' selected' : '') + '>' + (k ? n + ' 以上' : 'BM（だれでも）') + '</option>').join('') + '</select>'
+      + '<span style="flex:1"></span><span class="muted">番号を出す</span><button class="sw' + (s.nonum ? '' : ' on') + '" data-act="snum" data-id="' + esc(s.id) + '" aria-label="番号を出す"></button></div>';
     if (R) {
       html += '<p class="muted" style="margin:8px 0">↑↓で回の順番を変えて「保存」。番号は1から振り直します。</p><table class="t">'
         + R.ids.map((id, i) => { const e = epById(id); return '<tr><td style="width:40px">' + (i + 1) + '</td><td>' + esc(e.title) + (e.pub ? ' <span class="tag ok">公開</span>' : '') + '</td>'
@@ -534,8 +641,8 @@ function admEps() {
     } else if (L.length) {
       html += '<table class="t" style="margin-top:6px"><tr><th>回</th><th>タイトル</th><th>音声</th><th>公開</th></tr>'
         + L.map((e) => '<tr><td>' + e.no + '</td><td><button style="text-align:left;color:var(--acc);font-weight:700" data-act="go" data-h="#/admin/ep/' + encodeURIComponent(e.id) + '">' + esc(e.title) + '</button><br><span class="muted">' + (hasTest(e) ? '問題あり（5問）' : '問題なし') + '</span></td>'
-          + '<td>' + (e.path ? '✓ ' + fmt(e.dur) : '<span class="muted">なし</span>') + '</td>'
-          + '<td><button class="sw' + (e.pub ? ' on' : '') + '" data-act="pub" data-id="' + esc(e.id) + '" aria-label="公開" ' + (e.path ? '' : 'disabled') + '></button></td></tr>').join('')
+          + '<td>' + (hasAudio(e) ? '✓ ' + fmt(e.dur) : '<span class="muted">なし</span>') + '</td>'
+          + '<td><button class="sw' + (e.pub ? ' on' : '') + '" data-act="pub" data-id="' + esc(e.id) + '" aria-label="公開" ' + (hasAudio(e) ? '' : 'disabled') + '></button></td></tr>').join('')
         + '</table>';
     }
     html += '</div>';
@@ -576,8 +683,8 @@ async function upGo() {
       const s = await ensureSeries(r.ser), title = tx(r.title);
       let ep = epAt(s.id, r.no);
       if (!ep) {
-        ep = { id: newId('e'), sid: s.id, no: r.no, title, prev: '', path: '', dur: 0, pub: false, qs: [], qn: 0 };
-        await db.collection('podEps').doc(ep.id).set({ sid: ep.sid, no: ep.no, title, prev: '', path: '', dur: 0, pub: false, qs: [], qn: 0, at: FV.serverTimestamp() });
+        ep = { id: newId('e'), sid: s.id, no: r.no, title, prev: '', au: false, lv: serLv(s), dur: 0, pub: false, qs: [], qn: 0 };
+        await db.collection('podEps').doc(ep.id).set({ sid: ep.sid, no: ep.no, title, prev: '', au: false, lv: ep.lv, dur: 0, pub: false, qs: [], qn: 0, at: FV.serverTimestamp() });
         st.eps.push(ep);
       } else if (ep.title !== title) {
         await db.collection('podEps').doc(ep.id).set({ title }, { merge: true }); ep.title = title;
@@ -618,15 +725,21 @@ async function uploadAudio(eid, file, onSt, pub) {
     const task = storage.ref(path).put(file, { contentType: type, cacheControl: 'private, max-age=31536000' });
     task.on('state_changed', (s) => onSt && onSt(Math.round(s.bytesTransferred / s.totalBytes * 100) + '%'), rej, res);
   });
-  const old = ep.path, data = { path, dur, file: file.name.slice(0, 120), at: FV.serverTimestamp() };
+  const old = (st.src[eid] && st.src[eid].path) || ep.path, lv = epLv(ep);
+  const data = { au: true, lv, path: FV.delete(), dur, file: file.name.slice(0, 120), at: FV.serverTimestamp() };
   if (pub !== undefined) data.pub = !!pub;
-  await db.collection('podEps').doc(eid).set(data, { merge: true });
-  Object.assign(ep, { path, dur }, pub !== undefined ? { pub: !!pub } : {});
+  // 音声の場所は podSrc（段階が足りる人だけ読める）。回（podEps）には「音声あり」だけ
+  const b = db.batch();
+  b.set(db.collection('podSrc').doc(eid), { path, lv, at: FV.serverTimestamp() });
+  b.set(db.collection('podEps').doc(eid), data, { merge: true });
+  await b.commit();
+  st.src[eid] = { path, lv }; delete ep.path;
+  Object.assign(ep, { au: true, lv, dur }, pub !== undefined ? { pub: !!pub } : {});
   if (old && old !== path) storage.ref(old).delete().catch(() => {});
 }
 async function togglePub(eid) {
   const ep = epById(eid);
-  if (!ep || !ep.path) return;
+  if (!ep || !hasAudio(ep)) return;
   const v = !ep.pub;
   try { await db.collection('podEps').doc(eid).set({ pub: v }, { merge: true }); ep.pub = v; rerenderAdm(); }
   catch (e) { toast('変えられませんでした（' + (e.code || e.message) + '）'); }
@@ -659,6 +772,28 @@ async function deleteSeries(sid) {
   try { await db.collection('podSeries').doc(sid).delete(); st.series = st.series.filter((x) => x.id !== sid); admEps(); }
   catch (e) { toast('削除できませんでした（' + (e.code || e.message) + '）'); }
 }
+// シリーズの段階（だれが聞けるか）。回（podEps.lv）と音声の場所（podSrc.lv）もそろえる
+async function setSeriesLv(sid, lv) {
+  const s = serById(sid);
+  if (!s || serLv(s) === lv) return;
+  if (!confirm('「' + s.title + '」を ' + (lv ? LV_NAME[lv] + ' 以上の人だけ' : 'だれでも（BM）') + '聞けるようにしますか？')) { admEps(); return; }
+  try {
+    const b = db.batch();
+    b.set(db.collection('podSeries').doc(sid), { lv }, { merge: true });
+    epsOf(sid).forEach((e) => {
+      b.set(db.collection('podEps').doc(e.id), { lv }, { merge: true });
+      if (st.src[e.id]) b.set(db.collection('podSrc').doc(e.id), { lv }, { merge: true });
+    });
+    await b.commit();
+    s.lv = lv; epsOf(sid).forEach((e) => { e.lv = lv; if (st.src[e.id]) st.src[e.id].lv = lv; });
+    toast('「' + s.title + '」：' + (lv ? LV_NAME[lv] + ' 以上' : 'だれでも') + '聞けます'); admEps();
+  } catch (e) { toast('変えられませんでした（' + (e.code || e.message) + '）'); await loadAll(); admEps(); }
+}
+async function toggleSeriesNum(sid) {
+  const s = serById(sid), v = !s.nonum;
+  try { await db.collection('podSeries').doc(sid).set({ nonum: v }, { merge: true }); s.nonum = v; admEps(); }
+  catch (e) { toast('変えられませんでした（' + (e.code || e.message) + '）'); }
+}
 async function saveReorder() {
   const R = st.adm.reord;
   if (!R) return;
@@ -683,9 +818,9 @@ function viewAdmEp(eid) {
     + '<label class="l">シリーズ</label><select class="fld" id="ed-ser">' + st.series.map((s) => '<option value="' + esc(s.id) + '"' + (s.id === ep.sid ? ' selected' : '') + '>' + esc(s.title) + '</option>').join('') + '</select>'
     + '<p class="muted" style="margin:0 0 10px">今は第' + ep.no + '回。順番は、管理の一覧でシリーズの「並べ替え」から変えます。シリーズを移すと、そのシリーズの最後に入ります。</p>'
     + '<button class="btn" data-act="edsave" data-id="' + esc(eid) + '">保存</button></div>';
-  html += '<div class="card"><b>音声</b><p style="margin:6px 0">' + (ep.path ? '✓ ' + fmt(ep.dur) + ' <span class="muted">' + esc(ep.file || '') + '</span>' : '<span class="muted">まだありません</span>') + '</p>'
-    + '<div class="row2"><label class="btn sub sm">' + (ep.path ? '差し替え' : '入れる') + '<input type="file" accept="audio/*,.m4a,.mp3" data-act="au1" data-id="' + esc(eid) + '" hidden></label>'
-    + '<span style="flex:1"></span><span class="muted">公開</span><button class="sw' + (ep.pub ? ' on' : '') + '" data-act="pub" data-id="' + esc(eid) + '" aria-label="公開" ' + (ep.path ? '' : 'disabled') + '></button></div></div>';
+  html += '<div class="card"><b>音声</b><p style="margin:6px 0">' + (hasAudio(ep) ? '✓ ' + fmt(ep.dur) + ' <span class="muted">' + esc(ep.file || '') + '</span>' : '<span class="muted">まだありません</span>') + '</p>'
+    + '<div class="row2"><label class="btn sub sm">' + (hasAudio(ep) ? '差し替え' : '入れる') + '<input type="file" accept="audio/*,.m4a,.mp3" data-act="au1" data-id="' + esc(eid) + '" hidden></label>'
+    + '<span style="flex:1"></span><span class="muted">公開</span><button class="sw' + (ep.pub ? ' on' : '') + '" data-act="pub" data-id="' + esc(eid) + '" aria-label="公開" ' + (hasAudio(ep) ? '' : 'disabled') + '></button></div></div>';
   html += '<div class="card"><b>確認テスト</b>';
   if (!editing) {
     if (!hasTest(ep)) html += '<p class="muted" style="margin:6px 0 10px">この回には問題がありません。問題を作ると、聞き終わった人が確認テストを受けられます。</p><button class="btn" data-act="qnew" data-id="' + esc(eid) + '">問題を作る（5問・3択）</button>';
@@ -715,11 +850,15 @@ async function saveEpMeta(eid) {
   const data = { title };
   const moving = sid !== ep.sid, old = ep.sid;
   if (moving) {
-    data.sid = sid; data.no = epsOf(sid).reduce((m, e) => Math.max(m, e.no), 0) + 1;
+    data.sid = sid; data.no = epsOf(sid).reduce((m, e) => Math.max(m, e.no), 0) + 1; data.lv = serLv(serById(sid));
   }
   try {
-    await db.collection('podEps').doc(eid).set(data, { merge: true });
+    const b0 = db.batch();
+    b0.set(db.collection('podEps').doc(eid), data, { merge: true });
+    if (moving && st.src[eid]) b0.set(db.collection('podSrc').doc(eid), { lv: data.lv }, { merge: true });
+    await b0.commit();
     Object.assign(ep, data);
+    if (moving && st.src[eid]) st.src[eid].lv = data.lv;
     if (moving) {
       // 元のシリーズの番号を詰める
       const b = db.batch();
@@ -769,9 +908,11 @@ async function deleteEp(eid) {
   if (!confirm('本当に削除しますか？（元に戻せません）')) return;
   try {
     const b = db.batch();
-    b.delete(db.collection('podEps').doc(eid)); b.delete(db.collection('podKeys').doc(eid));
+    b.delete(db.collection('podEps').doc(eid)); b.delete(db.collection('podKeys').doc(eid)); b.delete(db.collection('podSrc').doc(eid));
     await b.commit();
-    if (ep.path) storage.ref(ep.path).delete().catch(() => {});
+    const pth = (st.src[eid] && st.src[eid].path) || ep.path;
+    if (pth) storage.ref(pth).delete().catch(() => {});
+    delete st.src[eid];
     st.eps = st.eps.filter((e) => e.id !== eid);
     const b2 = db.batch();
     epsOf(ep.sid).forEach((e, i) => { if (e.no !== i + 1) { e.no = i + 1; b2.set(db.collection('podEps').doc(e.id), { no: i + 1 }, { merge: true }); } });
@@ -856,12 +997,37 @@ async function admPeople() {
     A.acc = {}; a.docs.forEach((d) => { A.acc[d.id] = d.data(); });
   } catch (e) { $('adm').innerHTML = '<div class="card">読み込めませんでした（' + esc(e.code || e.message) + '）</div>'; return; }
   drawPeople();
+  loadTitles();
+}
+// 聞ける人のタイトル（受付の名簿）。読むのは聞ける人の分だけ（読み取りの数を増やしすぎない）。名簿を読めない時は「？」
+async function loadTitles() {
+  const A = st.adm; A.ti = A.ti || {};
+  const ids = Object.keys(A.acc).filter((uid) => !(uid in A.ti));
+  await Promise.all(ids.map(async (uid) => {
+    const u = A.users.find((x) => x.id === uid);
+    if (!u || !u.ckNo) { A.ti[uid] = { link: false }; return; }
+    try { const m = await db.collection('checkinMembers').doc(String(u.ckNo)).get(); A.ti[uid] = { link: true, m: m.exists ? m.data() : null }; }
+    catch (e) { A.ti[uid] = { link: true, err: true }; }
+  }));
+  if ($('plist')) drawPeople();
+}
+function judgeTxt(uid) {
+  const A = st.adm, ac = A.acc[uid], t = A.ti && A.ti[uid];
+  if (OWNERS.indexOf(uid) >= 0 || (ac && ac.all)) return 'すべて';
+  if (ac && ac.mgr) return 'すべて（運ぶ人）';
+  if (!ac) return '';
+  if (!t) return '…';
+  if (!t.link) return 'BM（名簿と紐付けなし）';
+  if (t.err) return '？（名簿を読めません）';
+  const r = rankOf(t.m);
+  return LV_NAME[r] + 'まで' + (titleOf(t.m) ? '（' + titleOf(t.m) + '）' : '');
 }
 // 聞ける人：探す欄は描き直さない（描き直すと、日本語の変換が途中で消える）。下の一覧と人数だけを描き直す
 function drawPeople() {
   const A = st.adm;
   if (!$('pq')) {
     $('adm').innerHTML = '<div class="card"><p class="muted" style="margin-top:0">聞ける人：<b style="color:var(--text)" id="pcount"></b>（オーナーはいつでも聞けます）。退会（無効）にした人は、ここに残っていても聞けません。'
+      + '<br>開く回は、受付の名簿のタイトルで決まります（BR・GOLD・LAPIS＝BR の回まで、RUBY 以上＝すべて）。NAVIGATOR のアカウントが名簿と紐付いていない人は BM の回だけです。「テスター」を入れた人は、タイトルに関係なくすべて聞けます。'
       + (st.owner ? '<br>「運ぶ人」は、音声・問題を入れたり、聞ける人を選んだりできる人です（付け外しはオーナーだけ）。' : '') + '</p>'
       + '<input class="fld" id="pq" placeholder="名前・ユニオン・メールで探す" value="' + esc(A.q || '') + '"><div id="plist"></div></div>';
     const q = $('pq');
@@ -873,22 +1039,27 @@ function drawPeople() {
   const L = A.users.filter((u) => !qy || norm((u.name || '') + (u.union || '') + (u.email || '')).indexOf(qy) >= 0)
     .sort((x, y) => (A.acc[y.id] ? 1 : 0) - (A.acc[x.id] ? 1 : 0) || String(x.name || '').localeCompare(String(y.name || ''), 'ja'));
   $('pcount').textContent = Object.keys(A.acc).length + '人';
-  $('plist').innerHTML = '<table class="t"><tr><th>名前</th><th>聞ける</th>' + (st.owner ? '<th>運ぶ人</th>' : '') + '</tr>'
+  $('plist').innerHTML = '<table class="t"><tr><th>名前</th><th>聞ける</th><th>テスター</th>' + (st.owner ? '<th>運ぶ人</th>' : '') + '</tr>'
     + L.slice(0, 300).map((u) => {
       const ac = A.acc[u.id], off = u.status === 'disabled', own = OWNERS.indexOf(u.id) >= 0;
-      return '<tr><td>' + esc(u.name || '（名前なし）') + (off ? ' <span class="tag">退会</span>' : '') + (own ? ' <span class="tag ok">オーナー</span>' : '') + '<br><span class="muted">' + esc(u.union || '') + '</span></td>'
+      const jt = judgeTxt(u.id);
+      return '<tr><td>' + esc(u.name || '（名前なし）') + (off ? ' <span class="tag">退会</span>' : '') + (own ? ' <span class="tag ok">オーナー</span>' : '') + '<br><span class="muted">' + esc(u.union || '') + '</span>'
+        + (jt ? '<br><span class="muted" data-judge="' + esc(u.id) + '">開く回：' + esc(jt) + '</span>' : '') + '</td>'
         + '<td><button class="sw' + (ac || own ? ' on' : '') + '" data-act="acc" data-id="' + esc(u.id) + '" ' + (own || (ac && ac.mgr && !st.owner) ? 'disabled' : '') + ' aria-label="聞ける"></button></td>'
+        + '<td><button class="sw' + ((ac && ac.all) || own ? ' on' : '') + '" data-act="tester" data-id="' + esc(u.id) + '" ' + (own || !ac ? 'disabled' : '') + ' aria-label="テスター"></button></td>'
         + (st.owner ? '<td><button class="sw mgr' + (ac && ac.mgr ? ' on' : '') + '" data-act="mgr" data-id="' + esc(u.id) + '" ' + (own ? 'disabled' : '') + ' aria-label="運ぶ人"></button></td>' : '') + '</tr>';
     }).join('') + '</table>'
     + (!L.length ? '<p class="muted">見つかりません。NAVIGATOR のアカウントがある人だけが出ます（名前の書き方・メールでも探せます）。</p>' : '')
     + (L.length > 300 ? '<p class="muted">ほか ' + (L.length - 300) + ' 人（探す欄で絞ってください）</p>' : '');
 }
-async function setAccess(uid, on, mgr) {
-  const A = st.adm, u = A.users.find((x) => x.id === uid), ref = db.collection('podAccess').doc(uid);
+async function setAccess(uid, on, mgr, all) {
+  const A = st.adm, u = A.users.find((x) => x.id === uid), ref = db.collection('podAccess').doc(uid), was = A.acc[uid] || {};
   try {
-    if (on) { const d = { name: (u && u.name) || '', mgr: !!mgr, by: st.user.uid, at: FV.serverTimestamp() }; await ref.set(d); A.acc[uid] = d; }
-    else { await ref.delete(); delete A.acc[uid]; }
-    drawPeople();
+    if (on) {
+      const d = { name: (u && u.name) || '', mgr: !!mgr, all: all == null ? !!was.all : !!all, by: st.user.uid, at: FV.serverTimestamp() };
+      await ref.set(d); A.acc[uid] = d;
+    } else { await ref.delete(); delete A.acc[uid]; }
+    drawPeople(); loadTitles();
   } catch (e) { toast('変えられませんでした（' + (e.code || e.message) + '）'); }
 }
 // 記録（リーダー用の画面の下書き）：人ごとに、聞き終わり・合格の数と、シリーズごとにどこまで合格したか
@@ -954,6 +1125,7 @@ document.addEventListener('click', async (ev) => {
   if (act === 'sup' || act === 'sdown') { moveSeries(id, act === 'sup' ? -1 : 1); return; }
   if (act === 'sren') { renameSeries(id); return; }
   if (act === 'sdel') { deleteSeries(id); return; }
+  if (act === 'snum') { toggleSeriesNum(id); return; }
   if (act === 'reord') { A.reord = { sid: id, ids: epsOf(id).map((e) => e.id) }; admEps(); return; }
   if (act === 'rup' || act === 'rdown') { const R = A.reord, i = Number(b.dataset.i), j = i + (act === 'rup' ? -1 : 1); [R.ids[i], R.ids[j]] = [R.ids[j], R.ids[i]]; admEps(); return; }
   if (act === 'rsave') { saveReorder(); return; }
@@ -967,6 +1139,7 @@ document.addEventListener('click', async (ev) => {
   if (act === 'csvgo') { b.disabled = true; csvGo(); return; }
   if (act === 'acc') { setAccess(id, !A.acc[id], false); return; }
   if (act === 'mgr') { const ac = A.acc[id]; setAccess(id, true, !(ac && ac.mgr)); return; }
+  if (act === 'tester') { const ac = A.acc[id]; if (ac) setAccess(id, true, !!ac.mgr, !ac.all); return; }
 });
 // 入力：音声の下見の表・問題の入力欄（打つたびに描き直さない）
 document.addEventListener('input', (ev) => {
@@ -979,6 +1152,7 @@ document.addEventListener('change', async (ev) => {
   if (t.id === 'csv' && t.files[0]) { onCsv(t.files[0]); return; }
   if (t.id === 'aufiles' && t.files.length) { onAuFiles(t.files); return; }
   if (t.id === 'up-pub' && st.adm.up) { st.adm.up.pub = t.checked; return; }
+  if (d.act === 'slv') { setSeriesLv(d.id, Number(t.value)); return; }
   if (d.up && st.adm.up) { admEps(); return; }   // 欄を離れたら、新しい回／差し替えの表示を直す
   if (d.qf === 'a' && st.adm.qed) { st.adm.qed.qs[Number(d.i)].a = Number(t.value); return; }
   if (d.act === 'au1' && t.files[0]) {

@@ -121,8 +121,8 @@ self.addEventListener('notificationclick', function (e) {
   );
 });
 
-var CACHE = 'groove-map-v957';
-var APP_JS = './app.js?v=v956'; // v512: アプリ本体（index.htmlの<script src>と同じURL）
+var CACHE = 'groove-map-v958';
+var APP_JS = './app.js?v=v958'; // v512: アプリ本体（index.htmlの<script src>と同じURL）
 var ASSETS = [
   './',
   './index.html',
@@ -193,7 +193,7 @@ self.addEventListener('fetch', function (e) {
   if (url.origin !== self.location.origin) return;
   // v950: 🎧 NAVIGATOR pod（/pod/配下）は別のアプリ。ここでは何もせずネットワークへ（下のアプリシェルを返すと pod の代わりに MAP が出る）
   if (/\/pod(\/|$)/.test(url.pathname)) return;
-  // v957: 💬 マイブー（/myboo/配下）も別のアプリ。同じく何もせずネットワークへ（消すとマイブーの代わりに MAP が出る）
+  // v958: 💬 マイブー（/myboo/配下）も別のアプリ。同じく何もせずネットワークへ（消すとマイブーの代わりに MAP が出る）
   if (/\/myboo(\/|$)/.test(url.pathname)) return;
 
   var accept = req.headers.get('accept') || '';

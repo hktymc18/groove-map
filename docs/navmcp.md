@@ -6,7 +6,7 @@ Claude（claude.ai のカスタム接続・Claude Duet など）から、使っ�
 - テスト：`node tools/test/tests/navmcp_test.js`（にせのデータベース・架空データ）
 - 使える人：オーナーの2人（`functions/navmcp.js` の `ALLOWED`）はいつでも。ほかの人は **アカウント管理 › 設定 › 新機能のテスト「Claude との接続」** で決める（`appConfig/features.flags.mcp`。デプロイはいらない）。
   停止・承認待ち・受付の名簿で無効・公開範囲の外の人は使えない（使うたびに確かめる。「使える」の答えだけ最大1分覚える）
-- 道具：予定は `list_events`・`find_free_time`（空いている時間）・`create_event`・`update_event`、ToDo は `list_todos`・`create_todo`・`update_todo`（`done: true` で完了）
+- 道具：予定は `list_events`・`find_free_time`（空いている時間）・`create_event`・`update_event`、ToDo は `list_todos`・`create_todo`・`update_todo`（`done: true` で完了）、日程表は `send_schedule`
 - できないこと：消す・ユニオン予定・メンバーだけに出す予定や ToDo・ごみ箱や先送り／削除にした ToDo・ほかの人のデータ
 
 ## しくみ
@@ -22,6 +22,9 @@ Claude（claude.ai のカスタム接続・Claude Duet など）から、使っ�
 - 接続の記録は `mcpClients`・`mcpAuth`（合い言葉そのものではなく SHA-256 のハッシュ）。
   ルールに書いていないので、アプリ（ブラウザ）からは読み書きできない（関数だけ）。
 - 一度に見られる期間は31日まで（読み過ぎ防止）。
+- 日程表（COM のハウディの日程表）：使う人がスクショを Claude に送って「この日程表を NAVIGATOR に送って」と頼むと、`send_schedule` が
+  `maps/{uid}/meta/hwDraft` に下書きを置く（**カレンダーには入れない**）。アプリが見つけて確かめの画面を出し、本人が「入れる」を押すとユニオン予定に入る（app.js の v957）。
+  使えるのは、新機能のテスト「日程表からまとめて入れる」（`flags.hwimp`）の人のうち、ユニオン予定を入れられる人（管理者・兼務の管理者・予定係）だけ。
 - 空いている時間（`find_free_time`）は、時刻のある自分の予定を引いて出す。終日・2日以上の予定は引かずに横に書く。**ユニオン予定は入っていない**（返事にもそう書く）。
 - ログインの試し過ぎ：15分で、同じメール8回・同じ IP 60回まで（`mcpLimit`。メールと IP はハッシュ）。
 - 期限が切れた記録（`mcpAuth`・`mcpLimit`・30日ログインしなかった `mcpClients`）は、合い言葉を出すついでに10件ずつ消す。

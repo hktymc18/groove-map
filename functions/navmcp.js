@@ -16,6 +16,7 @@
  *   データ
  *     予定        maps/{uid}/events/{id}（アプリと同じ形。updatedBy:'claude' を付ける）
  *     通知の予約  notifQueue/{uid}_{id}（アプリの _notifSync と同じ形。sendReminders が送る）
+ *     日程表の下書き  maps/{uid}/meta/hwDraft（send_schedule。アプリが見つけて「確かめて入れる」画面を出す。予定には直接入れない）
  *     接続の記録  mcpClients/{client_id}・mcpAuth/{合い言葉のハッシュ}（ルールに無いので、アプリからは読めない）
  *     ログインの回数  mcpLimit/{メール・IP のハッシュ}（試し過ぎを止める。15分で切れる）
  *   合い言葉そのものは保存しない（SHA-256 のハッシュだけ）。期限が切れた記録は、合い言葉を出すついでに少しずつ消す（sweep）。
@@ -356,8 +357,45 @@ const TOOLS = [
       id: { type: 'string', description: 'ToDo の id（list_todos の [id: …]）' }, title: { type: 'string' }, done: { type: 'boolean', description: 'true＝完了・false＝未完了に戻す' },
       due_date: { type: 'string', description: 'YYYY-MM-DD、"" で期限なし' }, due_time: { type: 'string', description: 'HH:MM、"" で時刻なし' }, memo: { type: 'string' },
       reminder_minutes: { type: ['integer', 'null'], description: '何分前に通知するか（null＝通知なし）' } } },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
+  { name: 'send_schedule', title: '日程表を送る', description: 'ハウディの日程表（COM・improveonline.jp。日付・内容・時間・SP・MC/AC・会場・オンラインの表）の画像や文字を読み取って、NAVIGATOR の「確かめて入れる」画面に送る。使う人が日程表のスクショを送って「日程表を NAVIGATOR に送って」と言った時に使う（create_event で1件ずつ足さない）。カレンダーにはまだ入らず、本人が NAVIGATOR で確かめて入れる。使えるのはユニオンの管理者・予定係だけ。'
+    + ' 読み方：①画像が何枚もある時は、全部を読んでから1回で送る（もう一度送ると置きかわる）。②内容のある日は全部入れる。時間が空の日・（ ）で囲んだ仮の予定も入れ、（ ）はそのまま書く。③content は表に書いてあるまま、項目ごとに改行。欄の幅で折り返しているだけの所はつなげる（「【EARLY」「LANDING】」→「【EARLY LANDING】」）。点線は「-----」の1行にする。①②などの番号も省かない。④読めない字は推測で埋めず、送った後に、どの日のどこが読めなかったかを本人に伝える。⑤年が画像に無い時は、日付の色（土＝水色・日＝赤）と今日の日付から、いちばん近い年にする。⑥first_date・last_date は、画像に写っている最初と最後の日（空の日も数える）。写っていない日の予定を「無くなった」とまちがえないために使う。',
+    inputSchema: { type: 'object', required: ['month', 'rows', 'first_date', 'last_date'], additionalProperties: false, properties: {
+      month: { type: 'string', description: '日程表の月 YYYY-MM' }, first_date: { type: 'string', description: '画像に写っている最初の日 YYYY-MM-DD' }, last_date: { type: 'string', description: '画像に写っている最後の日 YYYY-MM-DD' },
+      rows: { type: 'array', maxItems: 80, description: '内容のある日（1行に1つ）', items: { type: 'object', required: ['date', 'content'], additionalProperties: false, properties: {
+        date: { type: 'string', description: 'YYYY-MM-DD' }, content: { type: 'string', description: '内容の欄（項目ごとに改行）' }, time: { type: 'string', description: '時間の欄を書いてあるまま（例 20:00-）。空なら省く' },
+        sp: { type: 'string', description: 'SP の欄' }, mc: { type: 'string', description: 'MC/AC の欄' }, place: { type: 'string', description: '会場の欄' }, online: { type: 'boolean', description: 'オンラインの欄に「利用する」があれば true' } } } } } },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } }
 ];
+// ── 日程表の下書き ──
+//  ユニオン予定を入れられる人か（ルールの unions/{un}/events の create と同じ：オーナー・所属の管理者・兼務の管理者・予定係）
+async function canUnion(db, uid) {
+  const get = async (r) => { const s = await r.get(); return s.exists ? (s.data() || {}) : {}; };
+  const u = await get(db.collection('users').doc(uid)), un = typeof u.union === 'string' ? u.union : '';
+  if (!un || un.indexOf('/') >= 0) return false;
+  if (ALLOWED.indexOf(uid) >= 0 || u.role === 'admin') return true;
+  const has = (x) => Array.isArray(x) && x.indexOf(uid) >= 0;
+  if (has((await get(db.collection('checkinUnions').doc(un))).coreAdmins)) return true;
+  return has((await get(db.collection('unions').doc(un).collection('meta').doc('evEditors'))).uids);
+}
+// 入った値を確かめて、アプリの _hwItems が読む形（{ d, c, t, sp, mc, pl, on }）にする。だめなら文字（エラー）
+function scheduleDraft(a) {
+  const ym = str(a.month, 10);
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ym)) return 'month は YYYY-MM で入れてください';
+  const from = a.first_date, to = a.last_date;
+  if (!okDate(from) || !okDate(to) || from.slice(0, 7) !== ym || to.slice(0, 7) !== ym || to < from) return 'first_date・last_date は、month の中の日付（YYYY-MM-DD）で入れてください';
+  if (!Array.isArray(a.rows) || !a.rows.length) return 'rows（内容のある日）を1つ以上入れてください';
+  if (a.rows.length > 80) return 'rows は80までです';
+  const rows = [];
+  for (const r of a.rows) {
+    const o = r && typeof r === 'object' ? r : {};
+    if (!okDate(o.date) || o.date < from || o.date > to) return 'rows の date は first_date〜last_date の中の日付（YYYY-MM-DD）で入れてください：' + str(o.date, 20);
+    const c = str(o.content, 400); if (!c) return o.date + ' の content（内容）が空です。内容の無い日は入れないでください';
+    rows.push({ d: +o.date.slice(5, 7) + '.' + +o.date.slice(8), c, t: str(o.time, 60), sp: str(o.sp, 100), mc: str(o.mc, 100), pl: str(o.place, 100), on: o.online === true ? '利用する' : '' });
+  }
+  rows.sort((x, y) => +x.d.split('.')[1] - +y.d.split('.')[1]);
+  return { v: 1, ym, src: 'claude', from, to, rows };
+}
 // ── ToDo ──
 function tdOut(e, today) {
   const d = e.date || '', st = !d ? 'undated' : (d < today ? 'overdue' : (d === today ? 'today' : (d === addDays(today, 1) ? 'tomorrow' : 'later')));
@@ -446,6 +484,16 @@ async function callTool(db, uid, name, a, now) {
     const head = dayLb(from) + '〜' + dayLb(to) + ' の予定：' + L.length + '件';
     return toolText(L.length ? head + '\n' + L.map(evLine).join('\n') : head, { from, to, events: L });
   }
+  if (name === 'send_schedule') {
+    const f = ((((await db.collection('appConfig').doc('features').get()).data() || {}).flags) || {}).hwimp || {};
+    if (f.on !== true && !(Array.isArray(f.testers) && f.testers.indexOf(uid) >= 0)) return toolText('日程表を送る機能は、いまは一部の人だけのテスト中です', null, true);
+    if (!(await canUnion(db, uid))) return toolText('日程表を送れるのは、ユニオンの管理者と予定係だけです', null, true);
+    const d = scheduleDraft(a); if (typeof d === 'string') return toolText(d, null, true);
+    d.at = new Date(now).toISOString();
+    await db.collection('maps').doc(uid).collection('meta').doc('hwDraft').set(d);
+    return toolText(+d.ym.slice(5) + '月の日程表 ' + d.rows.length + '件を NAVIGATOR に送りました。まだカレンダーには入っていません。NAVIGATOR を開くと「日程表が届いています」と出るので、確かめて「入れる」を押すように、使う人に伝えてください。\n'
+      + d.rows.map((r) => '- ' + r.d + ' ' + (r.t ? r.t.replace(/\s+/g, ' ') + ' ' : '') + r.c.replace(/\s*\n\s*/g, '・') + (r.pl ? '（' + r.pl + '）' : '')).join('\n'), { month: d.ym, count: d.rows.length, sent_at: d.at });
+  }
   if (name === 'create_event') {
     const id = 'ev_' + now + '_' + crypto.randomInt(100000), iso = new Date(now).toISOString();
     const e = { id, type: 'event', done: false, title: '', date: '', time: '', endTime: '', endDate: '', allDay: false, remindBefore: '', memberIds: [], memberId: '', categoryId: '', color: '',
@@ -527,7 +575,7 @@ async function rpc(db, uid, m, now) {
   switch (m.method) {
     case 'initialize': return ok({ protocolVersion: PROTOCOLS.indexOf(p.protocolVersion) >= 0 ? p.protocolVersion : PROTOCOLS[0], capabilities: { tools: { listChanged: false } },
       serverInfo: { name: 'navigator-calendar', title: 'NAVIGATOR カレンダー', version: '1.0.0' },
-      instructions: 'NAVIGATOR（GROOVE MAP）の、ログインした人の予定と ToDo を見る・足す・変える接続です（ToDo は完了にもできる）。日付は YYYY-MM-DD（日本時間）、時刻は HH:MM。深夜は 25:00〜29:59 と書くと、その日の予定のまま入ります。消すことはできません。朝・夜のまとめには list_events と list_todos、日程調整の候補には find_free_time を使ってください。' });
+      instructions: 'NAVIGATOR（GROOVE MAP）の、ログインした人の予定と ToDo を見る・足す・変える接続です（ToDo は完了にもできる）。日付は YYYY-MM-DD（日本時間）、時刻は HH:MM。深夜は 25:00〜29:59 と書くと、その日の予定のまま入ります。消すことはできません。朝・夜のまとめには list_events と list_todos、日程調整の候補には find_free_time、日程表（COM）の画像には send_schedule を使ってください。' });
     case 'ping': return ok({});
     case 'tools/list': return ok({ tools: TOOLS });
     case 'tools/call': {
@@ -572,4 +620,4 @@ async function handle(db, req, o) {
   return json(404, { error: 'not_found' });
 }
 
-module.exports = { handle, firebaseSignIn, ALLOWED, TOOLS, _t: { whyNot, freeSlots, sweep, normTime, okDate, jstAt, jstToday, addDays, redirectOk, applyFields, notifSync, sha } };
+module.exports = { handle, firebaseSignIn, ALLOWED, TOOLS, _t: { canUnion, scheduleDraft, whyNot, freeSlots, sweep, normTime, okDate, jstAt, jstToday, addDays, redirectOk, applyFields, notifSync, sha } };

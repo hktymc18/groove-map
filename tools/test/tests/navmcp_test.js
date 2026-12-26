@@ -92,7 +92,7 @@ const verifier = crypto.randomBytes(40).toString('base64url'), challenge = crypt
   const nt = await R(db, 'POST', '/mcp', { headers: auth, body: { jsonrpc: '2.0', method: 'notifications/initialized' } });
   c('知らせ（id なし）は 202', nt.status === 202);
   const tl = await call('tools/list', {});
-  c('道具は予定と ToDo の「見る・足す・変える」だけ（消すは無い）', tl.body.result.tools.map((t) => t.name).join() === 'list_events,find_free_time,create_event,update_event,list_todos,create_todo,update_todo' && !tl.body.result.tools.some((t) => /delete|remove/.test(t.name)));
+  c('道具は予定と ToDo の「見る・足す・変える」だけ（消すは無い）', tl.body.result.tools.map((t) => t.name).join() === 'list_events,find_free_time,create_event,update_event,list_todos,create_todo,update_todo,send_schedule' && !tl.body.result.tools.some((t) => /delete|remove/.test(t.name)));
   const ls = await call('tools/call', { name: 'list_events', arguments: { from: '2026-12-18', to: '2026-12-18' } });
   const ev = ls.body.result.structuredContent.events, ids = ev.map((e) => e.id).join();
   c('見る：その日の自分の予定（時刻順・2日以上の予定も）', ids === 'ev5,ev1,ev2', ids);
@@ -247,6 +247,22 @@ const verifier = crypto.randomBytes(40).toString('base64url'), challenge = crypt
   c('空き時間：今日は、過ぎた時間を出さない（12:01→12:15から）', fs(f4.structuredContent.days[0]) === '12:15-22:00', fs(f4.structuredContent.days[0]));
   const fb = [await ff({ day_start: '22:00', day_end: '09:00' }), await ff({ min_minutes: 5 }), await ff({ buffer_minutes: 1.5 }), await ff({ from: '2026-12-01', to: '2027-02-01' })];
   c('空き時間：おかしい入れ方は断る', fb.every((r) => r.isError === true));
+  // ── 日程表を送る（T-10）：下書きに置くだけ・カレンダーには入れない・使えるのはユニオン予定を入れられる人だけ ──
+  const HW = { month: '2027-01', first_date: '2027-01-01', last_date: '2027-01-31', rows: [
+    { date: '2027-01-21', content: '見本 TRIP' }, { date: '2027-01-05', content: '【見本 LANDING】\n日程の使い方①', time: '20:00-', sp: '見本 花子BD', mc: '見本', place: '見本スペース', online: true }, { date: '2027-01-04', content: '(見本-T)' }] };
+  const send = async (a) => (await ocall(NOW + 63000, 'send_schedule', a || HW)).body.result, DK = 'maps/' + OTHER + '/meta/hwDraft';
+  c('日程表：テストの人でなければ断る', (await send()).isError === true && !store[DK]);
+  store['appConfig/features'].flags.hwimp = { on: false, testers: [OTHER] };
+  c('日程表：ふつうの会員は断る（全員のカレンダーに関わるため）', /管理者と予定係だけ/.test((await send()).content[0].text) && !store[DK]);
+  store['unions/見本ユニオン/meta/evEditors'] = { uids: [OTHER] };
+  const nEv = Object.keys(store).filter((k) => /\/events\//.test(k)).length, sd = await send(), dr = store[DK];
+  c('日程表：予定係は送れる・日付の順・アプリが読む形', !sd.isError && dr && dr.ym === '2027-01' && dr.rows.map((r) => r.d).join() === '1.4,1.5,1.21' && dr.rows[1].c === '【見本 LANDING】\n日程の使い方①' && dr.rows[1].on === '利用する' && dr.from === '2027-01-01' && dr.to === '2027-01-31', JSON.stringify(dr));
+  c('日程表：予定にはまだ入れない・まだ入っていないと伝える', Object.keys(store).filter((k) => /\/events\//.test(k)).length === nEv && /まだカレンダーには入っていません/.test(sd.content[0].text));
+  const hwBad = [{ month: '2027-1' }, { last_date: '2027-02-01' }, { rows: [] }, { rows: [{ date: '2027-02-01', content: 'x' }] }, { rows: [{ date: '2027-01-02', content: ' ' }] }].map((x) => Object.assign({}, HW, x));
+  c('日程表：おかしい入れ方は断る（前に送った物は残る）', (await Promise.all(hwBad.map(send))).every((r) => r.isError === true) && store[DK].rows.length === 3);
+  const cu = N._t.canUnion; delete store['unions/見本ユニオン/meta/evEditors'];
+  store[U].role = 'admin'; const cu1 = await cu(db, OTHER); store[U].role = 'member'; const cu2 = await cu(db, OTHER); store['checkinUnions/見本ユニオン'] = { coreAdmins: [OTHER] }; const cu3 = await cu(db, OTHER);
+  c('日程表：管理者・兼務の管理者も送れる', cu1 === true && cu2 === false && cu3 === true);
   // 設定の画面から：つながっているか・切る
   const app = (p, tok) => R(db, 'POST', p, { headers: tok ? { authorization: 'Bearer ' + tok } : {} });
   const pad = (u) => ('idtok-' + u).padEnd(24, '_');

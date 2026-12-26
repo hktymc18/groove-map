@@ -86,7 +86,7 @@ const OWNER = 'j2DPDAccCygHmR9i5K3bTvHnH0V2';
   c('ほかの人の振り返りは消せない', !(await ok(deleteDoc(doc(ME, 'booReviews/you_1')))));
   c('本人は自分の振り返りを消せる', await ok(deleteDoc(doc(ME, 'booReviews/me_1'))));
 
-  // 画面（myboo/myboo.js）が開いた時に読む一覧（v957）
+  // 画面（myboo/myboo.js）が開いた時に読む一覧（v958）
   c('会員は公開のキャラだけの一覧を読める（pub で絞る）', await ok(getDocs(query(collection(ME, 'booChars'), where('pub', '==', true)))));
   c('会員は絞らずにキャラの一覧を読めない（準備中が混ざるため）', !(await ok(getDocs(collection(ME, 'booChars')))));
   c('運ぶ人はキャラの一覧を全部読める', await ok(getDocs(collection(MGR, 'booChars'))));
