@@ -27,7 +27,7 @@ const c = (n, ok) => { console.log((ok ? 'PASS' : 'FAIL') + ': ' + n); if (!ok) 
     await pg.route(/gstatic\.com\/firebasejs\//, (rt) => rt.fulfill({ contentType: 'text/javascript', body: '' }));
     await pg.route(/gstatic\.com\/firebasejs\/.*app-compat\.js/, (rt) => rt.fulfill({ contentType: 'text/javascript', body: STUB }));
     await pg.route(/fonts\.(googleapis|gstatic)\.com/, (rt) => rt.fulfill({ contentType: 'text/css', body: '' }));
-    await pg.addInitScript((f) => { window.__FAKE = f; window.confirm = () => true; }, fake);
+    await pg.addInitScript((f) => { window.__CTX = 0; const A = window.AudioContext; window.AudioContext = class extends A { constructor() { super(); window.__CTX++; } }; window.__FAKE = f; window.confirm = () => true; }, fake);
     return pg;
   };
   const shot = async (pg, name, full) => { await pg.waitForTimeout(150); await pg.screenshot({ path: path.join(OUT, 'boo_' + name + '.png'), fullPage: !!full }); };
@@ -117,6 +117,25 @@ const c = (n, ok) => { console.log((ok ? 'PASS' : 'FAIL') + ': ' + n); if (!ok) 
   await pg.click('[data-act=sgSkip]'); await pg.click('[data-act=sgSkip]');
   c('最後まで飛ばすと、しめのカンペ', (await pg.textContent('#sgNo')) === 'おしまい' && (await pg.textContent('#sgMe')) === '架空のしめ');
   await pg.keyboard.press('PageUp'); c('リモコン（PageUp）で戻る', (await pg.textContent('#sgNo')) === '次 3 / 3');
+  // 音が出ない時（iPhone で、出口が止まったまま「動いている」と言う時のまね）
+  await pg.click('[data-act=sgTop]');
+  await pg.evaluate(() => { window.__P = HTMLMediaElement.prototype.play; window.__N = 0; HTMLMediaElement.prototype.play = function () { window.__N++; return Promise.resolve(); }; });
+  await pg.click('#sgGo'); await pg.waitForFunction(() => document.getElementById('sgNo').textContent === '次 2 / 3', null, { timeout: 8000 });
+  c('鳴り始めない時は、別の流し方で自動で流し直す', await pg.evaluate(() => window.__N === 1 && document.getElementById('sgErr').textContent === ''));
+  await pg.evaluate(() => { window.__S = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function () { throw new Error('test'); }; });
+  await pg.click('#sgGo'); await pg.waitForFunction(() => /音が出ませんでした/.test(document.getElementById('sgErr').textContent), null, { timeout: 8000 });
+  c('どうしても鳴らない時は、知らせて、セリフを進めない', (await pg.textContent('#sgNo')) === '次 2 / 3' && !(await pg.isDisabled('#sgGo')));
+  await pg.evaluate(() => { HTMLMediaElement.prototype.play = window.__P; AudioBufferSourceNode.prototype.start = window.__S; });
+  await pg.click('#sgGo'); await pg.waitForFunction(() => document.getElementById('sgNo').textContent === '次 3 / 3', null, { timeout: 8000 });
+  c('もう一度押すと、同じセリフから流れる', (await pg.textContent('#sgErr')) === '');
+  c('止まった音の出口は、押した時に作り直す', await pg.evaluate(async () => {
+    const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    const a = window.BooVoice.unlock(); await wait(1200); const same = window.BooVoice.unlock() === a;
+    await a.suspend(); const b = window.BooVoice.unlock(); await wait(300);
+    return same && b !== a && a.state === 'closed' && b.state === 'running';
+  }));
+  const pre = await page(await pg.evaluate(() => window.__FAKE)); await pre.addInitScript((t) => { window.__TONE = t; }, await pg.evaluate(() => window.__TONE)); await pre.goto(base + '#/stage/c2'); await pre.waitForSelector('#sgGo:not([disabled])');
+  c('押す前には、音の出口を作らない', (await pre.evaluate(() => window.__CTX)) === 0); await pre.close();
   // 台本を直す
   await pg.click('a[href="#/script/c2"]'); await pg.waitForSelector('#bo3');
   await pg.fill('#me2', '足したカンペ'); await pg.click('[data-act=sdSave]'); await pg.waitForSelector('#sgGo:not([disabled])');
