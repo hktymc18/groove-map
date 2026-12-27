@@ -7,7 +7,7 @@
  * ・画面：#/（キャラを選ぶ）・#/talk/{cid}（会話）・#/review/{cid}（振り返り）・#/memo（覚えていること）・#/admin（キャラを作る。運ぶ人だけ）
  */
 'use strict';
-const APP_VER = 'myboo v4';
+const APP_VER = 'myboo v5';
 const OWNERS = ['j2DPDAccCygHmR9i5K3bTvHnH0V2', 'E4WT7EHai5c6WANUgASz42Euu1y1']; // firestore.rules の isOwnerUid と同じ
 const ROLES = { partner: '相手役', coach: '指導役', guide: '案内役' };
 const TEXT_MAX = 1000;     // functions/boo.js と同じ
@@ -317,7 +317,7 @@ function voiceKeep(k, o) {
   const v = JSON.stringify(o);
   try { localStorage.setItem(k, v); } catch (e) { voiceDrop(k); try { localStorage.setItem(k, v); } catch (e2) { console.warn('script cache', e2); } }   // いっぱいなら、ほかの台本の声を捨てる
 }
-function stageOff() { const s = st.stage; st.stage = null; if (s && s.lock) { try { s.lock.release().catch(() => {}); } catch (e) {} } }
+function stageOff() { const s = st.stage; st.stage = null; if (s) BooVoice.free(s.clips); if (s && s.lock) { try { s.lock.release().catch(() => {}); } catch (e) {} } }
 async function stageAwake(s) { try { const l = await navigator.wakeLock.request('screen'); if (st.stage === s) s.lock = l; else l.release(); } catch (e) {} }   // 本番中に画面が消えないように
 document.addEventListener('visibilitychange', () => { if (!document.hidden && st.stage) stageAwake(st.stage); });
 
@@ -325,7 +325,7 @@ function viewStage(cid) {
   const c = charById(cid);
   if (!c || !hasScript(c)) { go('#/'); return; }
   const id = encodeURIComponent(cid), rows = BooScript.parse(c.prompt).rows;
-  const s = st.stage = { cid, i: 0, rows, n: rows.filter((r) => r.boo).length, bufs: [], until: 0 };
+  const s = st.stage = { cid, i: 0, rows, n: rows.filter((r) => r.boo).length, clips: [], on: false };
   view(head('台本モード', '#/talk/' + id, '<a class="btn3 lnk" href="#/script/' + id + '">台本を直す</a>') + '<main class="stage"><div class="card cue">'
     + '<div class="xs muted" id="sgNo"></div><p class="pv" id="sgPv"></p>'
     + '<div class="who">自分</div><p class="me" id="sgMe"></p><div class="who">マイブー</div><p class="nx" id="sgTx"></p></div>'
@@ -343,33 +343,36 @@ async function stageLoad(s, c) {
       if (lines.length !== s.n) throw new Error('台本と声の数が合いません。「台本を直す」で保存し直してください');
       voiceKeep(slot, { key, lines });
     }
-    const bufs = await BooVoice.prep(lines.map((l) => l.audio));
-    if (st.stage !== s) return;
-    s.bufs = bufs; stageShow(s);
+    const clips = await BooVoice.load(lines.map((l) => l.audio));
+    if (st.stage !== s) { BooVoice.free(clips); return; }
+    s.clips = clips; stageShow(s); BooVoice.cue(clips[s.i]);
   } catch (e) { if (st.stage === s) $('sgErr').textContent = '声を用意できませんでした（' + errText(e) + '）'; }
 }
 // 上から「いま流れた言葉・自分のカンペ・マイブーの次の言葉」。話し始めたら、すぐ次のカンペを出す
 function stageShow(s) {
-  const n = s.n, end = s.i >= n, on = Date.now() < s.until, r = s.rows[s.i] || { me: '', boo: '' };
+  const n = s.n, end = s.i >= n, on = s.on, r = s.rows[s.i] || { me: '', boo: '' };
   $('sgNo').textContent = on ? 'いま ' + s.i + ' / ' + n : (end ? 'おしまい' : '次 ' + (s.i + 1) + ' / ' + n);
   $('sgPv').textContent = s.i ? s.rows[s.i - 1].boo : ''; $('sgPv').classList.toggle('on', on);
   $('sgMe').textContent = r.me || (end ? 'おつかれさまでした' : '（カンペなし）'); $('sgMe').classList.toggle('muted', !r.me);
   $('sgTx').textContent = r.boo || '（ここで終わり）';
-  const b = $('sgGo'); b.disabled = !s.bufs.length || (end && !on); b.classList.toggle('on', on);
-  b.textContent = !s.bufs.length ? '声を準備中' : on ? '話しています' : (end ? 'おしまい' : '次のセリフ');
+  const b = $('sgGo'); b.disabled = !s.clips.length || (end && !on); b.classList.toggle('on', on);
+  b.textContent = !s.clips.length ? '声を準備中' : on ? '話しています' : (end ? 'おしまい' : '次のセリフ');
 }
 // i 番目を流す。話している間に続けて押しても進まない（2度押しでセリフが飛ばないように）
+// 鳴らなかった時は進めない：画面に出し、もう一度押せば同じセリフから
 function stagePlay(i, force) {
-  const s = st.stage; if (!s || !s.bufs[i] || (!force && Date.now() < s.until)) return;
-  const ms = s.bufs[i].duration * 1000;
-  BooVoice.playNow(s.bufs[i]);
-  s.i = i + 1; s.until = Date.now() + Math.max(400, ms - 150);
-  clearTimeout(s.t); s.t = setTimeout(() => { if (st.stage === s) stageShow(s); }, s.until - Date.now() + 10);
+  const s = st.stage; if (!s || !s.clips[i] || (!force && s.on && BooVoice.left() > 0.15)) return;
+  s.i = i + 1; s.on = true; $('sgErr').textContent = '';
+  BooVoice.fire(s.clips[i], {
+    end: () => { if (st.stage === s) { s.on = false; stageShow(s); } },
+    fail: () => { if (st.stage === s) { s.on = false; s.i = i; stageShow(s); $('sgErr').textContent = '音が出ませんでした。もう一度押してください'; } }
+  });
+  BooVoice.cue(s.clips[i + 1]);
   stageShow(s);
 }
 // 声を出さずに動く（戻る・読まずに次へ・最初から）。流れている声は止める
-function stageMove(i) { const s = st.stage; if (!s) return; BooVoice.stopPlay(); BooVoice.unlock(); clearTimeout(s.t); s.until = 0; s.i = Math.min(s.n, Math.max(0, i)); stageShow(s); }
-function stageSkip() { const s = st.stage; if (s) stageMove(Date.now() < s.until ? s.i : s.i + 1); }   // 話している間に押したら、その声を止めて次へ
+function stageMove(i) { const s = st.stage; if (!s) return; BooVoice.stopPlay(); s.on = false; s.i = Math.min(s.n, Math.max(0, i)); BooVoice.cue(s.clips[s.i]); stageShow(s); }
+function stageSkip() { const s = st.stage; if (s) stageMove(s.on ? s.i : s.i + 1); }   // 話している間に押したら、その声を止めて次へ
 
 // ---------- 台本を作る・直す（運ぶ人だけ） ----------
 const NEW_BASE = 'あなたは「マイブー」です。相方と、台本のあるかけ合いをしています。\n\n【決まり】\n・下の番号つきのセリフを、1番から順番に、1回の返事で1つだけ、そのまま言う。\n・「相方：」の行は相手が言う言葉なので、言わない。\n・番号、説明、記号、絵文字は付けない。';
