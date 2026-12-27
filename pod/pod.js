@@ -14,7 +14,7 @@
  *   回ごとの問題づくり・問題CSV（任意）・公開・聞ける人・記録
  */
 'use strict';
-const APP_VER = 'pod v12';
+const APP_VER = 'pod v13';
 const OWNERS = ['j2DPDAccCygHmR9i5K3bTvHnH0V2', 'E4WT7EHai5c6WANUgASz42Euu1y1'];
 const HEARD_RATIO = 0.9;      // 9割聞いたら聞き終わり
 const SAVE_EVERY = 60000;     // 再生中、記録を書く間隔（ミリ秒）
@@ -191,6 +191,7 @@ auth.onAuthStateChanged(async (u) => {
     st.lv = (st.all || st.mgr) ? 9 : rankOf(mem);   // 運ぶ人は、音声を確かめるので全部
     await loadAll();
     render();
+    warmLater();
   } catch (e) {
     console.warn('load', e);
     if (e && e.code === 'permission-denied') viewGate('off');
@@ -366,8 +367,13 @@ let cur = null;        // { eid, far, heard, wall, savedAt }
 const urlCache = {};   // 音声の場所 → blob: の URL（今の回と次の回くらいだけ持つ）
 let blobOff = false;   // CORS がまだで取りに行けない時は、この端末では前の形にする
 const BUCKET = firebase.app().options.storageBucket;
-async function audioUrl(pth) {
-  if (urlCache[pth]) return urlCache[pth];
+const inflight = {};   // 取りに行っている途中の音声（先読みの途中で再生を押しても、2回取りに行かない）
+function audioUrl(pth) {
+  if (urlCache[pth]) return Promise.resolve(urlCache[pth]);
+  if (!inflight[pth]) inflight[pth] = fetchAudio(pth).finally(() => { delete inflight[pth]; });
+  return inflight[pth];
+}
+async function fetchAudio(pth) {
   if (!blobOff) {
     let r;
     try {
@@ -383,6 +389,29 @@ async function audioUrl(pth) {
     }
   }
   return storage.ref(pth).getDownloadURL();   // 前の形（CORS が入るまで）。覚えない
+}
+// 開いた時の先読み（2026/12 コムギさん「常連さんが席に着く前に麺をゆで始める」）：アプリを開いたら、続きの回を1本だけ
+//   裏で読み込んでおき、最初の1本もすぐ始まるようにする。
+//   ・途中まで聞いた回があればその回、なければ一覧の順で、まだ聞き終わっていない最初の回（🔒・非公開の回は選ばない）
+//   ・1回開いて1本だけ（約6MB）。端末の「データ節約」がオンなら読み込まない。端末の中のメモリだけ（保存しない）
+//   ・CORS がまだで証明書付きで取れない時（前の形で流す時）は、すぐ始まるので読み込まない
+let warmed = false;
+function warmTarget() {
+  const ok = (e) => e && hasAudio(e) && !isLocked(e) && e.pub !== false;
+  const last = epById(recall('pod-last') || '');
+  if (ok(last) && !isHeard(last.id) && resumePos(last) > 0) return last;
+  for (const s of st.series) for (const e of epsOf(s.id)) if (ok(e) && !isHeard(e.id)) return e;
+  return null;
+}
+function warmLater() {
+  if (warmed) return;
+  warmed = true;
+  setTimeout(() => {
+    const c = navigator.connection;
+    if (blobOff || cur || (c && c.saveData)) return;
+    const ep = warmTarget();
+    if (ep) srcPath(ep).then((pth) => audioUrl(pth)).catch((e) => console.warn('warm', e));
+  }, 2000);
 }
 // 持っておく音声は、今流している物と、最近の2つだけ（1本 6MB ほど）
 const cacheOrder = [];
