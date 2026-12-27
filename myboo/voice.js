@@ -9,12 +9,32 @@ window.BooVoice = (function () {
   let ctx = null, rec = null, playing = null;
   const supported = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder && (window.AudioContext || window.webkitAudioContext));
   function session(type) { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch (e) {} } // iPhone：マナーモードでも鳴る・録音の後に小さい音にならないように
+  // 音の出口（AudioContext）。iPhone は、画面を離れた時などに出口を止め、「動いている」と言いながら鳴らないことがある（WebKit 263627）。
+  // だから：指で押す前には作らない／押すたびに生きているか確かめ、だめなら作り直す
+  let born = 0, stale = false, seenT = 0, seenAt = 0;
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { stale = true; ready = null; } });
+  window.addEventListener('pageshow', (e) => { if (e.persisted) stale = true; });
   function audio() {
-    if (!ctx || ctx.state === 'closed') ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (!ctx || ctx.state === 'closed') { ctx = new (window.AudioContext || window.webkitAudioContext)(); born = seenAt = Date.now(); seenT = 0; stale = false; }
     if (ctx.state !== 'running') { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); }
     return ctx;
   }
-  function decode(buf) { return new Promise((ok, ng) => { const p = audio().decodeAudioData(buf, ok, ng); if (p && p.catch) p.catch(ng); }); }
+  function dropCtx() { const c = ctx; ctx = null; if (c && c.state !== 'closed') { try { const p = c.close(); if (p && p.catch) p.catch(() => {}); } catch (e) {} } }
+  // 指で押した時に呼ぶ。死んだ出口は捨てて、この場で作り直す
+  function unlock(type) {
+    session(type || 'playback');
+    if (ctx) {
+      const now = Date.now(), t = ctx.currentTime;
+      const frozen = now - seenAt > 300 && t === seenT;                 // 時計が進んでいない＝鳴らない
+      if (stale || (now - born > 1000 && (ctx.state !== 'running' || frozen))) dropCtx(); else if (t !== seenT) { seenT = t; seenAt = now; }
+    }
+    return audio();
+  }
+  // 音を開くのは、出口とは別の入れ物で（開くだけで出口を作らないように）
+  function decode(buf) {
+    const o = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(1, 1, 44100);
+    return new Promise((ok, ng) => { const p = o.decodeAudioData(buf, ok, ng); if (p && p.catch) p.catch(ng); });
+  }
 
   function toB64(bytes) { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s); }
   function wav(f32) {
@@ -36,7 +56,7 @@ window.BooVoice = (function () {
 
   // 録音を始める。onMax：長さの上限に来た時に呼ぶ
   async function start(onMax) {
-    stopPlay(); audio(); session('play-and-record');
+    stopPlay(); unlock('play-and-record');
     const r = { chunks: [], dead: false }; rec = r;
     let stream;
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
@@ -78,11 +98,45 @@ window.BooVoice = (function () {
     run(p, bufs);
     return over;
   }
-  // 開いておいた声を、待たずにすぐ流す（押した時の処理の中で呼ぶ）
-  function playNow(buf) {
+
+  // ---------- 台本モードの声：押した瞬間に流し、本当に鳴り始めたかを確かめる ----------
+  // 流し方は2つ。ふつうの音楽プレーヤーの形（0）で流し、鳴り始めなければ Web Audio（1）で流し直す。鳴った方を次も使う
+  const START_MS = 700;
+  let way = 0, ready = null;
+  const load = (list) => Promise.all((list || []).map(async (b) => {
+    const bytes = Uint8Array.from(atob(b), (x) => x.charCodeAt(0));
+    return { url: URL.createObjectURL(new Blob([bytes], { type: 'audio/mpeg' })), buf: await decode(bytes.buffer) };
+  }));
+  function free(clips) { ready = null; (clips || []).forEach((c) => URL.revokeObjectURL(c.url)); }
+  function el(clip) { const a = new Audio(); a.preload = 'auto'; a.src = clip.url; return a; }
+  function cue(clip) { ready = clip ? { clip, a: el(clip) } : null; if (ready) ready.a.load(); }   // 次の声を先に読んでおく
+  // on = { end: 鳴り終わった, fail: どちらの流し方でも鳴らなかった }。押した時の処理の中で呼ぶ
+  function fire(clip, on, again) {
     stopPlay(); session('playback');
-    const p = { src: [], end: () => {} }; playing = p; run(p, [buf]);
+    const p = { src: [], end: () => clearTimeout(p.t) }; playing = p;
+    const mine = way; let moved;
+    const done = () => { if (playing === p) { stopPlay(); on.end(); } };
+    const bad = () => {
+      if (playing !== p) return;
+      stopPlay(); ready = null; dropCtx(); way = 1 - mine;
+      if (again) on.fail(); else fire(clip, on, true);
+    };
+    try {
+      if (mine === 0) {
+        const a = ready && ready.clip === clip ? ready.a : el(clip); ready = null;
+        a.onended = done; a.onerror = bad;
+        p.src.push({ stop: () => { a.onended = a.onerror = null; a.pause(); } });
+        p.left = () => a.duration - a.currentTime; moved = () => a.currentTime > 0;
+        const r = a.play(); if (r && r.catch) r.catch(bad);
+      } else {
+        const c = unlock(), s = c.createBufferSource(), t0 = c.currentTime;
+        s.buffer = clip.buf; s.connect(c.destination); s.onended = done; s.start(); p.src.push(s);
+        p.left = () => clip.buf.duration - (c.currentTime - t0); moved = () => c.state === 'running' && c.currentTime > t0;
+      }
+      p.t = setTimeout(() => { if (!moved()) bad(); }, START_MS);
+    } catch (e) { console.warn('fire', e); bad(); }
   }
+  const left = () => (playing && playing.left ? playing.left() : 0);   // いま流れている声の残り（秒）
   function run(p, bufs) {
     if (!bufs.length) { stopPlay(); return; }
     const c = audio(); let at = c.currentTime + 0.02;
@@ -91,5 +145,5 @@ window.BooVoice = (function () {
       if (i === bufs.length - 1) s.onended = () => { if (playing === p) stopPlay(); };
     });
   }
-  return { prep, playNow, supported, unlock: audio, start, stop, cancel, play, stopPlay, MAX_SEC, isPlaying: () => !!playing };
+  return { load, free, cue, fire, left, supported, unlock: () => unlock(), start, stop, cancel, play, stopPlay, MAX_SEC, isPlaying: () => !!playing };
 })();
