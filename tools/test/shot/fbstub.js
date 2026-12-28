@@ -23,7 +23,7 @@
   function docRef(path) {
     return { path: path, id: path.split('/').pop(),
       // テスト用: window.__FBGETFAIL（{ 正規表現: 回数 } ではなく { re, n }）に合う読み込みを、n 回だけ失敗させる（通信がまだつながっていない時の再現）
-      get: function () { var f = window.__FBGETFAIL; if (f && f.n > 0 && f.re.test(path)) { f.n--; return Promise.reject(new Error('offline')); } return Promise.resolve(snap(path)); },
+      get: function () { var f = window.__FBGETFAIL; if (f && f.n > 0 && f.re.test(path)) { f.n--; return Promise.reject(new Error('offline')); } var w = window.__FBGETDELAY; if (w && w.re.test(path)) return new Promise(function (r) { setTimeout(function () { r(snap(path)); }, w.ms); }); return Promise.resolve(snap(path)); },   // __FBGETDELAY = { re, ms }：合う読み込みを遅らせる
       set: function (d, o) {
         // テスト用: window.__FBLOG に書いた順を残す・window.__FBHOLD（正規表現）に合う書き込みは終わらない（通信が止まった時の再現）
         var hold = window.__FBHOLD && window.__FBHOLD.test(path), log = window.__FBLOG;

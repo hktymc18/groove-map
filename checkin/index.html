@@ -1155,7 +1155,7 @@ html.mlock body{position:fixed;left:0;right:0;width:100%;overflow:hidden;}   /* 
 .ap-row{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px;}
 .ap-row span{color:var(--sub);}
 .uiwrap,.fiwrap,.bdwrap,.lgwrap{margin-top:24px;text-align:left;}
-.lg-list{display:grid;gap:8px;margin-top:4px;}
+.lg-list{display:grid;gap:8px;margin-top:14px;}
 .lg-post{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card);}
 .lg-who{grid-column:1;font-size:11.5px;font-weight:700;color:var(--sub);}
 .lg-post .lg-t{grid-column:1;font-size:14px;line-height:1.6;overflow-wrap:anywhere;}
@@ -2784,6 +2784,9 @@ function toast(msg){
 }
 function pad(n){ return (n < 10 ? '0' : '') + n; }
 function nowHM(){ var d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+// 💜 v212: Beauty の「1日の区切り」は夜2時（26時）。0時すぎのケアも、その日の分になる（T-016）。来場日・DAY の日付は todayStr（0時）のまま
+var CK_CARE_H = 2;
+function ckCareDay(){ var d = new Date(Date.now() - CK_CARE_H * 3600000); return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()); }
 function todayStr(){ var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()); }
 function monthKey(y, m){ return y + '-' + pad(m); }
 function monthLabel(y, m){ return y + '年' + m + '月'; }
@@ -3520,10 +3523,11 @@ if(gByMode) setTimeout(function(){ ckEiOn(); }, 0);   // 💜 v211: Beauty ス�
    checkin/index.html を変更したら APP_VER を上げ、CHANGELOG の先頭に
    ユーザー向けの変更点を追記する（CLAUDE.md の規約参照）。
    未読の更新があると📣の横に赤丸が付き、開くと既読になる */
-var APP_VER = 'v211';
+var APP_VER = 'v212';
 // 🙈 お知らせ（更新履歴）の表示を一時停止中（ネタバレ防止・オーナーの指示）。再開するときは false に
 var CHANGELOG_OFF = true;
 var CHANGELOG = [
+  { v: 'v212', d: '2026/12/28', items: ['💜 お客さんのカード：「相談」のタブが、開いた時にしばらく出ないことがあったのを直しました。', '💜 お客さんのカード：1日の区切りを夜2時にしました。0時すぎにしたケアも、その日の分になります（来場日・DAYの日付は今までどおり）。', '💜 お客さんのカード：ラウンジの投稿欄を、いちばん上にしました。'] },
   { v: 'v211', d: '2026/12/25', items: ['💜 Beauty（お客さんのカード・Beauty スタッフ）：絵文字を、紫の線のアイコンにしました。どのスマホでも同じ見た目になります。'] },
   { v: 'v210', d: '2026/12/25', items: ['💜 お客さんのカード：「相談」のタブが、開いた時にたまに出ないことがあったのを直しました。', '💜 お客さんのカード：ホーム画面のアイコンの数字が何の数か、「今日」の画面に出すようにしました（今日のこりのクエストの数）。'] },
   { v: 'v209', d: '2026/12/24', items: ['🔧 新規登録とプロフィールで、所属ユニオンを選んでも「一覧から選んでください」と出て進めなかった問題を直しました。', '🏷 オーナーが「ユニオンを追加」で足したユニオンは、NAVIGATOR の登録の選択肢にも入るようにしました。'] },
@@ -5130,7 +5134,7 @@ function renderMyPlan(c, token){
   }).catch(function(){ mpDraw(); });
 }
 function mpDraw(){
-  var el = $('mpArea'), c = gMp.c, plan = gMp.plan, today = todayStr();
+  var el = $('mpArea'), c = gMp.c, plan = gMp.plan, today = ckCareDay();
   var co = plan && mpCourse(plan.course);
   if(!co){
     el.innerHTML = '<div class="mpwrap"><div class="next-head">MY PLAN</div>'
@@ -5162,7 +5166,7 @@ function mpDraw(){
   ckUaHome();   // 💜 v135: ホームの今日のクエスト
 }
 function mpBadgeHtml(c, plan){
-  var bs = mpBadges(c, plan, mpStats(plan, todayStr())), n = bs.filter(function(b){ return b[3]; }).length;
+  var bs = mpBadges(c, plan, mpStats(plan, ckCareDay())), n = bs.filter(function(b){ return b[3]; }).length;
   return '<div class="mp-h">バッジ <small>' + n + '/' + bs.length + '</small></div><div class="mp-bd">'
     + bs.map(function(b){ return '<span class="' + (b[3] ? 'on' : '') + '" title="' + esc(b[2]) + '"><i>' + (b[3] ? b[1] : '🔒') + '</i>' + esc(b[2]) + '</span>'; }).join('') + '</div>';
 }
@@ -5175,7 +5179,7 @@ function mpSave(plan){
     .catch(function(){ toast('保存できませんでした。電波の良いところでもう一度お試しください'); });
 }
 function mpToggle(qk){
-  var plan = JSON.parse(JSON.stringify(gMp.plan)), today = todayStr(), days = plan.days || {}, L = (days[today] || []).slice();
+  var plan = JSON.parse(JSON.stringify(gMp.plan)), today = ckCareDay(), days = plan.days || {}, L = (days[today] || []).slice();
   var i = L.indexOf(qk);
   if(i >= 0) L.splice(i, 1); else L.push(qk);
   if(L.length) days[today] = L; else delete days[today];
@@ -5193,7 +5197,7 @@ function mpToggle(qk){
 function mpSetup(courseK){
   var cur = gMp.plan || {}, sel = courseK || cur.course || 'diet';
   // 💜 v207: 「いつまでに」と、クエストをやる時間も、あとから変えられる（Slack T-010）
-  var wh = JSON.parse(JSON.stringify(cur.when || {})), by = cur.by || '', today = todayStr(), nxd = gUa && gUa.next && gUa.next.date > today ? gUa.next.date : '';
+  var wh = JSON.parse(JSON.stringify(cur.when || {})), by = cur.by || '', today = ckCareDay(), nxd = gUa && gUa.next && gUa.next.date > today ? gUa.next.date : '';
   var draw = function(){
     var co = mpCourse(sel), qs = (cur.course === sel && cur.qs && cur.qs.length) ? cur.qs : co.q.slice(0, 3).map(function(q){ return q[0]; });
     var h = ckPrysmHist(gMp.c), nx = h.length ? ckPrysmNext(h[h.length - 1].v) : null;
@@ -5233,7 +5237,7 @@ function mpSetup(courseK){
       var pick = [].map.call(document.querySelectorAll('#mypQs input:checked'), function(x){ return x.value; });
       if(!pick.length){ toast('クエストを1つ以上選んでください'); return; }
       if(pick.length > 5){ toast('クエストは5つまでです'); return; }
-      var plan = { course: sel, goal: $('mypGoal').value.trim().slice(0, 40), qs: pick, start: (gMp.plan && gMp.plan.start) || todayStr(), days: (gMp.plan && gMp.plan.days) || {} };
+      var plan = { course: sel, goal: $('mypGoal').value.trim().slice(0, 40), qs: pick, start: (gMp.plan && gMp.plan.start) || ckCareDay(), days: (gMp.plan && gMp.plan.days) || {} };
       ['why', 'by', 'when', 'lvl', 'ob', 'wk'].forEach(function(k){ if(gMp.plan && gMp.plan[k] != null) plan[k] = gMp.plan[k]; });
       if(cur.wk) plan.wk = +cur.wk;   // 💜 v173: 週の目標   // 💜 v172: 準備で決めたことは残す
       var w2 = {}; pick.forEach(function(k){ w2[k] = wh[k] || MP_SLOT_DEF[k] || 'pm'; }); plan.when = w2;   // 💜 v207: やる時間
@@ -5302,13 +5306,13 @@ function mpQs(plan){
    v172: バディはチェックした日が3日・ラウンジは7日で開いていた → 💜 v200: ロックはやめて、最初から全部使える（オーナーの判断）。
    ロックを戻す時は MP_UNLOCK に { buddy: 3, lounge: 7 } のように日数を入れる */
 var MP_UNLOCK = {};
-function mpDayN(plan){ return plan && plan.ob && plan.start ? ckYmdDays(plan.start, todayStr()) + 1 : 0; }
+function mpDayN(plan){ return plan && plan.ob && plan.start ? ckYmdDays(plan.start, ckCareDay()) + 1 : 0; }
 function mpLockLeft(plan, seg){
   if(!plan || !plan.ob || !MP_UNLOCK[seg]) return 0;
-  return Math.max(0, MP_UNLOCK[seg] - mpStats(plan, todayStr()).daysDone);
+  return Math.max(0, MP_UNLOCK[seg] - mpStats(plan, ckCareDay()).daysDone);
 }
 function mp7Event(plan){
-  var n = mpDayN(plan), st = mpStats(plan, todayStr());
+  var n = mpDayN(plan), st = mpStats(plan, ckCareDay());
   if(n < 1 || n > 7) return null;
   var ev = [
     { t: 'はじめの一歩', d: '今日の1つめにチェックしたら、1日目クリア！' },
@@ -5320,7 +5324,7 @@ function mp7Event(plan){
     { t: 'ラウンジをのぞこう', d: mpLockLeft(plan, 'lounge') ? 'チェックした日が7日になると「ラウンジ」が開くよ（あと' + mpLockLeft(plan, 'lounge') + '日）' : '「ラウンジ」で、みんなのひとことを見てみよう', go: mpLockLeft(plan, 'lounge') ? '' : 'lounge' }
   ][n - 1];
   var dots = [];
-  for(var i = 0; i < 7; i++){ var d = mpAddDays(plan.start, i); dots.push(((plan.days || {})[d] || []).length ? 'on' : d === todayStr() ? 'td' : d < todayStr() ? 'miss' : ''); }
+  for(var i = 0; i < 7; i++){ var d = mpAddDays(plan.start, i); dots.push(((plan.days || {})[d] || []).length ? 'on' : d === ckCareDay() ? 'td' : d < ckCareDay() ? 'miss' : ''); }
   ev.n = n; ev.dots = dots; ev.done = st.daysDone;
   return ev;
 }
@@ -5336,7 +5340,7 @@ function ckUaToday(){
   var el = $('uaToday');
   if(!el || !gUa) return;
   if(!gMp || gMp.token !== gUa.token){ el.innerHTML = '<p class="ua-p">読み込み中…</p>'; return; }
-  var plan = gMp.plan, co = plan && mpCourse(plan.course), today = todayStr();
+  var plan = gMp.plan, co = plan && mpCourse(plan.course), today = ckCareDay();
   if(!co){
     el.innerHTML = '<div class="td-hero">' + ckPalImg('big') + '<div class="td-bub">' + esc(ckPalSay('hello')) + '</div></div>'
       + '<button type="button" class="primary ua-btn td-go" id="tdStart">はじめる（2分）</button>'
@@ -5407,7 +5411,7 @@ function ckUaToday(){
     + (e7.push && ckPushState(gUa.c) === 'off' ? '<button type="button" class="ua-btn" id="td7Push">通知を受け取る</button>' : '') + '</div>';
   // 次のDAY・目標の日まで
   var nx = gUa.next, cd = [];
-  if(nx && nx.date >= today) cd.push('<div><small>次のDAYまで</small><b class="mono">' + (nx.date === today ? '今日' : 'あと' + ckYmdDays(today, nx.date) + '日') + '</b></div>');
+  if(nx && nx.date >= todayStr()) cd.push('<div><small>次のDAYまで</small><b class="mono">' + (nx.date === todayStr() ? '今日' : 'あと' + ckYmdDays(todayStr(), nx.date) + '日') + '</b></div>');
   if(plan.by && plan.by >= today) cd.push('<div><small>' + esc(plan.why || '目標') + '</small><b class="mono">あと' + ckYmdDays(today, plan.by) + '日</b></div>');
   cd.push('<div><small>つづいている日</small><b class="mono">' + st.streak + '日</b></div>');
   h += '<div class="td-cd">' + cd.join('') + '</div>';
@@ -5518,7 +5522,7 @@ function ckObOpen(){
 function ckObFirst(){
   var plan = gMp.plan, qs = mpQs(plan);
   var draw = function(){
-    var done = ((plan.days || {})[todayStr()] || []);
+    var done = ((plan.days || {})[ckCareDay()] || []);
     modal('<div class="ob-wrap"><h2>はじめの準備</h2><div class="td-hero' + (done.length ? ' pop' : '') + '">' + ckPalImg() + '<div class="td-bub">' + esc(done.length ? ckPalSay('firstDone') : ckPalSay('first')) + '</div></div>'
       + qs.map(function(q){ var on = done.indexOf(q[0]) >= 0; return '<button type="button" class="ua-q td-qb' + (on ? ' on' : '') + '" data-ob1="' + q[0] + '"><i>' + (on ? '✓' : '') + '</i><span>' + esc(q[1]) + '</span></button>'; }).join('')
       + (done.length ? '<div class="ob-next"><p>毎日すぐ開けるように、ここまでやっておこう</p>'
@@ -5580,9 +5584,9 @@ function ckLesGet(un){
   }).catch(function(){ return []; });
 }
 function ckLesAll(){ return (gMpLes || []).map(function(x){ return [x.t, x.b, 1]; }).concat(CK_LESSONS); }
-function ckLesOf(plan){ var A = ckLesAll(), n = plan && plan.start ? Math.max(0, ckYmdDays(plan.start, todayStr())) : 0, L = A[n % A.length]; return { i: n % A.length, t: L[0], b: L[1], u: !!L[2] }; }
+function ckLesOf(plan){ var A = ckLesAll(), n = plan && plan.start ? Math.max(0, ckYmdDays(plan.start, ckCareDay())) : 0, L = A[n % A.length]; return { i: n % A.length, t: L[0], b: L[1], u: !!L[2] }; }
 function ckLesOpen(){
-  var plan = gMp && gMp.plan, L = ckLesOf(plan), d = todayStr();
+  var plan = gMp && gMp.plan, L = ckLesOf(plan), d = ckCareDay();
   modal('<div class="ob-wrap"><h2>今日の1分</h2><div class="td-hero">' + ckPalImg() + '<div class="td-bub">' + (L.u ? '<small class="les-u">スタッフから</small>' : '') + '<b>' + esc(L.t) + '</b><br>' + esc(L.b) + '</div></div>'
     + '<div class="btns"><button class="primary" id="lesOk">' + (ckLesRead(d) ? '閉じる' : '読んだ（+10ポイント）') + '</button></div></div>');
   $('lesOk').onclick = function(){
@@ -5633,7 +5637,7 @@ function ckJoinFriendKey(c, token){
 // ── シェア画像（ストーリー用 1080×1920）。名前は入れない。色のタイプ・連続日数・招待のQR
 function ckShareImage(c, token){
   var h = ckPrysmHist(c); if(!h.length){ toast('PRYSMiO を測ると作れます'); return; }
-  var ty = ckTypeOf(h[h.length - 1].v), st = gMp && gMp.plan ? mpStats(gMp.plan, todayStr()) : { streak: 0, best: 0 };
+  var ty = ckTypeOf(h[h.length - 1].v), st = gMp && gMp.plan ? mpStats(gMp.plan, ckCareDay()) : { streak: 0, best: 0 };
   toast('画像を作っています…');
   ckJoinFriendKey(c, token).catch(function(){ return ''; }).then(function(k){
     var cv = ckShareBase(), x = cv.getContext('2d');
@@ -5673,7 +5677,7 @@ function ckShareFin(cv, k){
 /* 💜 v175: 週のまとめ（月〜日）。日曜は今週の、月〜水は先週のまとめを「今日」に出す（開いたら出なくなる）。「今週の目標」からはいつでも開ける */
 var MP_WDN = ['月', '火', '水', '木', '金', '土', '日'];
 function mpWeekSum(plan, w0){
-  var days = (plan && plan.days) || {}, today = todayStr(), sum = 0, cnt = 0;
+  var days = (plan && plan.days) || {}, today = ckCareDay(), sum = 0, cnt = 0;
   var r = { w0: w0, w1: mpAddDays(w0, 6), n: 0, chk: 0, les: 0, avg: 0, best: '', bestSc: 0, dots: [], goal: +(plan && plan.wk) || 4, prev: 0, hasPrev: false };
   for(var i = 0; i < 7; i++){
     var d = mpAddDays(w0, i), k = (days[d] || []).length;
@@ -5704,7 +5708,7 @@ function ckWsOpen(w0){
   var plan = gMp && gMp.plan; if(!plan || !w0) return;
   try{ localStorage.setItem(ckWsKey(), w0); }catch(e){}
   ckUaToday();
-  var r = mpWeekSum(plan, w0), now = w0 === mpWeekKey(todayStr()), df = r.n - r.prev;
+  var r = mpWeekSum(plan, w0), now = w0 === mpWeekKey(ckCareDay()), df = r.n - r.prev;
   var line = r.n >= r.goal ? ckPalSay('wsGood', { n: r.n }) : r.n ? ckPalSay('wsSome', { n: r.n }) : ckPalSay('wsZero');
   modal('<div class="ob-wrap ws-wrap"><h2>' + (now ? '今週' : '先週') + 'のまとめ</h2><p class="ws-dt">' + esc(ckMd(r.w0) + '〜' + ckMd(r.w1)) + '</p>'
     + '<div class="td-hero">' + ckPalImg() + '<div class="td-bub">' + esc(line) + '</div></div>'
@@ -6634,7 +6638,8 @@ function showCardView(token){
           $('pzArea').insertAdjacentHTML('afterbegin', '<div class="utnote">🎓 研修生になりました。これからは<b>研修生のカード（VISITOR PASS）</b>で受付します。'
             + '<a class="primary" href="' + esc(cardUrl(c.toCard)) + '">研修生のカードを開く</a></div>');
         }
-        var cu = { kind: 'user', no: c.no, name: c.name, union: c.union, referrer: c.referrer || '', tm: !!c.toMember, visits: c.visits || 0, lastVisit: c.lastVisit || null };
+        var cu = { kind: 'user', no: c.no, name: c.name, union: c.union, referrer: c.referrer || '', referrerNo: c.referrerNo || '',   // 💜 v212: 相談を出すかに使う（覚えた形に無いと、開いた時に相談のタブが出なかった・T-017）
+           tm: !!c.toMember, visits: c.visits || 0, lastVisit: c.lastVisit || null };
         Object.keys(c).forEach(function(k){ if(k.indexOf('pz_') === 0 || k.indexOf('exp_') === 0) cu[k] = c[k]; });
         try{ localStorage.setItem('bci_card_' + token, JSON.stringify(cu)); }catch(e4){}
         return;
@@ -17269,7 +17274,12 @@ function ckUaQrSvg(){ return '<rect x="3" y="3" width="7" height="7"/><rect x="1
 function ckUaPages(){ return ['home', 'plan', 'today', 'qr', 'friends', 'me']; }
 function ckUaSvg(p){ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>'; }
 function ckUaMount(c, token){
-  if(gUa && gUa.token === token){ gUa.c = c; ckUaInfo(); ckUaHome(); return; }
+  if(gUa && gUa.token === token){
+    gUa.c = c; ckUaInfo(); ckUaHome();
+    // 💜 v212: 覚えた形で開いたあと、本物のカードが届いたら、相談を出すかを本物で決め直す（T-017）
+    if(ckCsOn(c.union) && gUa.bind !== 'mine' && gUa.bind !== 'wait') ckBindStart(c, token);
+    return;
+  }
   var vc = $('vCard'), wrap = vc ? vc.querySelector('.cardwrap') : null;
   if(!wrap || $('uaApp')) return;
   gUa = { c: c, token: token, tab: 'today', seg: 'lounge', picked: false };
@@ -17649,7 +17659,7 @@ function ckBuddySum(c, token){
   var plan = (gMp && gMp.token === token && gMp.plan) ? Promise.resolve(gMp.plan)
     : db.collection('cards').doc(token).collection('plan').doc('me').get().then(function(s){ return s.exists ? s.data() : null; }).catch(function(){ return null; });
   return plan.then(function(p){
-    var st = mpStats(p, todayStr()), days = (p && p.days) || {};
+    var st = mpStats(p, ckCareDay()), days = (p && p.days) || {};
     var td = Object.keys(days).filter(function(k){ return (days[k] || []).length > 0; }).sort().pop() || '';
     var bdg = mpBadges(c, p, st).filter(function(b){ return b[3]; }).length;
     return { uid: String(c.no), n: c.name || '', st: st.streak, bdg: bdg, td: td };
@@ -17715,7 +17725,7 @@ function renderBuddy(c, token){
   }).catch(function(){ bdDraw(); });
 }
 function bdDraw(){
-  var B = gBd, el = $('bdArea'), t = todayStr(), y = mpAddDays(t, -1);
+  var B = gBd, el = $('bdArea'), t = ckCareDay(), y = mpAddDays(t, -1);
   if(!el || !B) return;
   var list = (B.me && B.me.list) || [];
   el.innerHTML = '<div class="bdwrap"><div class="next-head">BUDDY</div>'
@@ -17902,7 +17912,15 @@ function lgDraw(){
   var L = gLg, el = $('lgArea');
   if(!el || !L) return;
   el.innerHTML = '<div class="lgwrap"><div class="next-head">LOUNGE</div>'
-    + '<p class="ui-s">同じユニオンの人のひとこと。投稿すると、すぐに出ます。</p>'
+    + '<p class="ui-s">同じユニオンの人のひとこと。投稿すると、すぐに出ます。</p>'   // 💜 v212: 投稿欄はいちばん上（投稿が増えても下がらない・T-018）
+    + '<label for="lgText" class="lg-lb">ひとこと投稿する</label>'
+    + '<textarea id="lgText" rows="2" maxlength="60" placeholder="例: 今週は毎日15分歩けました"></textarea>'
+    + '<button type="button" class="primary" id="lgGo" style="width:100%;margin-top:8px;">投稿する</button>'
+    + '<p class="pz-note">60文字まで。お名前と一緒に、同じユニオンの人にすぐ出ます。ふさわしくない投稿は、スタッフが取り下げることがあります。</p>'
+    + (L.mine.length ? '<div class="lg-mine">' + L.mine.map(function(m){
+        return '<div class="lg-mrow"><span class="lg-t">' + esc(m.t) + '</span><span class="lg-st' + (m.st === 'ng' ? ' ng' : '') + '">' + (m.st === 'ng' ? 'スタッフが取り下げました' : '確認待ち') + '</span>'
+          + '<button type="button" data-lgdel="' + esc(m.id) + '">' + (m.st === 'ng' ? '消す' : '取り消す') + '</button></div>';
+      }).join('') + '</div>' : '')
     + (L.list.length ? '<div class="lg-list">' + L.list.map(function(p){
         var mine = p.uid === String(L.c.no), on = !!L.claps[p.id];
         return '<div class="lg-post"><span class="lg-who">' + esc(p.n) + ' さん' + (p.co ? ' ・ ' + esc(p.co) : '') + '</span>'
@@ -17910,14 +17928,6 @@ function lgDraw(){
           + '<button type="button" class="lg-clap' + (on ? ' on' : '') + '" data-clap="' + esc(p.id) + '"' + (mine || on ? ' disabled' : '') + ' aria-label="拍手">👏 ' + (p.claps || 0) + '</button>'
           + (mine ? '<button type="button" class="lg-del" data-lgdel="' + esc(p.id) + '">消す</button>' : '') + '</div>';
       }).join('') + '</div>' : '<p class="pz-note">まだ投稿はありません。</p>')
-    + (L.mine.length ? '<div class="lg-mine">' + L.mine.map(function(m){
-        return '<div class="lg-mrow"><span class="lg-t">' + esc(m.t) + '</span><span class="lg-st' + (m.st === 'ng' ? ' ng' : '') + '">' + (m.st === 'ng' ? 'スタッフが取り下げました' : '確認待ち') + '</span>'
-          + '<button type="button" data-lgdel="' + esc(m.id) + '">' + (m.st === 'ng' ? '消す' : '取り消す') + '</button></div>';
-      }).join('') + '</div>' : '')
-    + '<label for="lgText" class="lg-lb">ひとこと投稿する</label>'
-    + '<textarea id="lgText" rows="2" maxlength="60" placeholder="例: 今週は毎日15分歩けました"></textarea>'
-    + '<button type="button" class="primary" id="lgGo" style="width:100%;margin-top:8px;">投稿する</button>'
-    + '<p class="pz-note">60文字まで。お名前と一緒に、同じユニオンの人にすぐ出ます。ふさわしくない投稿は、スタッフが取り下げることがあります。</p>'
     + '</div>';
   $('lgGo').onclick = ckLoungePost;
   Array.prototype.forEach.call(el.querySelectorAll('[data-clap]'), function(b){ b.onclick = function(){ ckLoungeClap(b.getAttribute('data-clap')); }; });
@@ -18485,13 +18495,16 @@ function ckBindEnsure(token){
   }).catch(function(){ return 'na'; });
 }
 var gBindAt = 0;
-function ckBindStart(c, token, again){
+function ckBindStart(c0, token, again){
   gBindAt = Date.now();
+  // 💜 v212: 判定は、その時のいちばん新しいカード（gUa.c）で行う（覚えた古い形のままだと、相談のタブが出なかった・T-017）
+  var cur = function(){ return gUa && gUa.token === token && gUa.c ? gUa.c : c0; }, c = cur();
   // 💜 v199: 相談を出す人だけ、端末をひもづける（出ない人は匿名ログインも読み込みもしない）
   // 💜 v207: 設定か端末の確認が失敗した時は、4秒あけて1回だけ読み直す（ホーム画面から開いた直後は、まだつながっていないことがある）
   ckCsCfgLoad(c).then(function(g){
     var n = +again || 0;
     if(g && g.fail && n < 2){ setTimeout(function(){ if(gUa && gUa.token === token) ckBindStart(c, token, n + 1); }, 4000); }
+    c = cur();
     if(!ckCsUi(c)) return 'na';
     // 💜 v210: 相談を出す人には、端末の確認を待たずにタブを先に出す（確認が終わらないと、タブが出ないままだった・T-008）
     if(gUa && gUa.token === token && gUa.bind !== 'mine'){ gUa.bind = 'wait'; ckCsMount(); }
@@ -18502,6 +18515,7 @@ function ckBindStart(c, token, again){
     });
   }).then(function(st){
     var n = +again || 0;
+    c = cur();
     if(st === 'na' && ckCsUi(c) && n < 2){ setTimeout(function(){ if(gUa && gUa.token === token) ckBindStart(c, token, n + 1); }, 4000); }
     if(!gUa || gUa.token !== token) return;
     gUa.bind = st;
