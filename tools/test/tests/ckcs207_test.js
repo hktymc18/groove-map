@@ -66,6 +66,18 @@ const fail = (n) => `window.__FBGETFAIL = { re: /checkinConfig\\/beauty/, n: ${n
   o = await P.open(b, { hash: '', data: {}, wait: 1500 });
   c('⑥ 受付の画面は今のまま（線のアイコンに切りかえない）', !(await o.ev(`document.documentElement.classList.contains('ei-on')`)));
   await o.ctx.close();
+  // ⑦ 💜 v212（T-017）：端末が覚えたカード（紹介者の番号なし）で先に開いても、本物のカードが届いたら「相談」が出る。覚える形にも紹介者の番号を入れる
+  const cached = JSON.stringify({ kind: 'user', no: UA, name: '見本 はなこ', union: 'MIHON', referrer: '', tm: false, visits: 1 });
+  o = await P.open(b, { hash: '#c=' + TA, data: data({ cs: 'test', nos: ['MIHON002'], csNos: [] }, { referrerNo: 'MIHON002' }),
+    init: `try{ localStorage.setItem('bci_card_${TA}', ${JSON.stringify(cached)}); }catch(e){} window.__FBANON = "dev-1"; window.__FBGETDELAY = { re: /^cards\\//, ms: 1500 };`, wait: 3800, evalHook: true });
+  c('⑦ 覚えたカード（紹介者の番号なし）で開いても「相談」が出る', await shown(o));
+  c('⑦ 覚える形に紹介者の番号が入る', (await o.ev(`JSON.parse(localStorage.getItem('bci_card_${TA}') || '{}').referrerNo`)) === 'MIHON002');
+  // ⑧ 💜 v212（T-018）：ラウンジの投稿欄が、みんなの投稿より上
+  c('⑧ ラウンジの投稿欄がいちばん上', await o.ev(`(function(){ var w = document.querySelector('.lgwrap'), t = document.getElementById('lgText'), l = w && (w.querySelector('.lg-list') || w.querySelector('.pz-note')); return !!(t && l && (t.compareDocumentPosition(l) & 4)); })()`));
+  // ⑨ 💜 v212（T-016）：1日の区切りは夜2時。来場の日付（todayStr）は0時のまま
+  const day = await o.ev(`(function(){ var N = Date.now, f = function(h, m){ var d = new Date(2026, 11, 28, h, m); Date.now = function(){ return d.getTime(); }; var r = window.__ckEval('ckCareDay()'); Date.now = N; return r; }; return [f(1, 30), f(2, 0), f(23, 59)]; })()`);
+  c('⑨ 1:30 は前の日・2:00 からその日・23:59 はその日', JSON.stringify(day) === JSON.stringify(['2026-12-27', '2026-12-28', '2026-12-28']), JSON.stringify(day));
+  await o.ctx.close();
   await b.close();
   console.log(fails ? 'FAIL ' + fails : 'ALL PASS'); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error('exception', e); process.exit(1); });

@@ -12,7 +12,7 @@ const plan = (x) => Object.assign({ course: 'yuragi', why: '夏までにきれ�
 const base = (x) => Object.assign({ ['cards/' + TA]: card(), ['cardClaims/' + UA]: { t: TA } }, x || {});
 // 先週（11/16〜11/22）に 4日・その前の週に 2日
 const DAYS = { '2026-11-16': ['am', 'pm'], '2026-11-17': ['am'], '2026-11-19': ['am', 'pm', 'moist'], '2026-11-21': ['am'], '2026-11-10': ['am'], '2026-11-12': ['am'] };
-const setDay = (o, d) => o.ev(`window.__ckEval("todayStr = function(){ return '${d}'; }; ckUaToday();")`);
+const setDay = (o, d) => o.ev(`window.__ckEval("todayStr = ckCareDay = function(){ return '${d}'; }; ckUaToday();")`);
 (async () => {
   const b = await P.browser();
   // ① 月曜：先週のまとめ
