@@ -77,6 +77,8 @@ async function signUp(email) {
     });
     pg.on('pageerror', (e) => console.log('  [pageerror]', e.message));
     pg.on('console', (m) => { if (m.type() === 'error') console.log('  [console]', m.type(), m.text().slice(0, 300)); });
+    pg._aud = [];   // 証明書付きで音声を取りに行った回数（開いた時の先読みの確かめ）
+    pg.on('request', (rq) => { if (/alt=media/.test(rq.url()) && /^Firebase /.test(rq.headers().authorization || '')) pg._aud.push(rq.url()); });
     pg.on('dialog', (d) => { pg._dialogs = (pg._dialogs || 0) + 1; d.type() === 'prompt' ? d.accept(dialogs.length ? dialogs.shift() : d.defaultValue()) : d.accept(); });
     await pg.goto('http://127.0.0.1:8766/pod/?emu=1');
     await pg.waitForSelector('#li-mail');
@@ -355,6 +357,7 @@ async function signUp(email) {
   pg = await open('me');
   home = await pg.textContent("#app");
   c('タイトルなし（名簿と紐付いていない）：BR の回は題名と🔒だけ', /BRの回/.test(home) && /BRになったら聞ける/.test(home) && (await pg.$$('.tag.lock')).length === 1);
+  c('開いた時の先読みは、🔒の回を選ばない', await pg.evaluate(() => { const e = warmTarget(); return !e || !isLocked(e); }));
   c('自分のタイトルが出る（紐付いていない）', /あなたのタイトル：なし（受付の名簿と紐付いていません）/.test(home));
   await shot(pg, '40_home_locked');
   await pg.click('.ep:has-text("BRの回")');
@@ -452,6 +455,32 @@ async function signUp(email) {
   await pg.waitForFunction(() => /1本 入れました/.test(document.getElementById('toast').textContent), null, { timeout: 30000 });
   c('形1：差し替えても回は増えない', (await eps()).length === EE.length);
   await pg.close();
+
+  // 開いた時の先読み：続きの回を1本だけ裏で読み込み、再生を押した時はもう取りに行かない
+  pg = await open('me');
+  await sleep(4000);
+  const wt = await pg.evaluate(() => { const e = warmTarget(); return e && { id: e.id, locked: isLocked(e), heard: isHeard(e.id) }; });
+  c('開いた時の先読み：音声を1本だけ取りに行く（2秒待ってから）', pg._aud.length === 1 && !!wt && !wt.locked);
+  await pg.evaluate((id) => playEp(id), wt.id);
+  await pg.waitForFunction(() => { const a = document.getElementById('au'); return a.src && a.currentTime > 0.3; }, null, { timeout: 15000 }).catch(() => {});
+  c('開いた時の先読み：その回の再生を押しても、もう取りに行かない（すぐ始まる）', pg._aud.length <= 2 && await pg.evaluate(() => /^blob:/.test(document.getElementById('au').src) && document.getElementById('au').currentTime > 0.3) && pg._aud.filter((u) => u === pg._aud[0]).length === 1);
+  await pg.close();
+  // データ節約がオンの端末では読み込まない
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await ctx.addInitScript(() => { Object.defineProperty(navigator, 'connection', { get: () => ({ saveData: true }) }); });
+    const p2 = await ctx.newPage();
+    await p2.route(/www\.gstatic\.com\/firebasejs\/[^/]+\/(.+\.js)$/, (rt) => { const f = path.join(path.dirname(require.resolve('firebase/package.json')), rt.request().url().split('/').pop()); rt.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(f) }); });
+    let n = 0; p2.on('request', (rq) => { if (/alt=media/.test(rq.url())) n++; });
+    await p2.goto('http://127.0.0.1:8766/pod/?emu=1');
+    await p2.waitForSelector('#li-mail');
+    await p2.fill('#li-mail', 'me@example.test'); await p2.fill('#li-pass', 'test-pass-1');
+    await p2.click('[data-act=login]');
+    await p2.waitForFunction(() => !document.getElementById('li-mail') && !/読み込み中/.test(document.getElementById('app').textContent), null, { timeout: 15000 });
+    await sleep(4000);
+    c('データ節約がオンの端末では、開いた時の先読みをしない', n === 0);
+    await ctx.close();
+  }
 
   await browser.close(); srv.close(); await env.cleanup();
   console.log(fails ? 'FAIL ' + fails : 'ALL PASS'); process.exit(fails ? 1 : 0);
