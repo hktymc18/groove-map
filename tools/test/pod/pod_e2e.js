@@ -229,9 +229,13 @@ async function signUp(email) {
   // ---- 会員 ----
   pg = await open('me');
   let home = await pg.textContent('#app');
-  c('会員：一覧に3回', (await pg.$$('.ep')).length === 3);
-  c('鍵なし：どの回にも鍵が付いていない', (await pg.$$('.ep.lock')).length === 0 && !/開きます|🔒/.test(home));
+  c('入口はシリーズの1行ずつの一覧（回は並べない）', (await pg.$$('.sr')).length === 1 && (await pg.$$('.ep')).length === 0 && /ナギ編（架空）/.test(home) && /0 \/ 3/.test(home));
+  c('入口の行に NEW の数が出る', /NEW 3/.test(await pg.textContent('.sr')));
   await shot(pg, '30_home');
+  await pg.click('.sr:has-text("ナギ編")'); await pg.waitForSelector('.sh');
+  c('シリーズのページ：そのシリーズの回が3つ・今のシリーズが切り替えの帯で黒', (await pg.$$('.ep')).length === 3 && (await pg.$$('.chip.on')).length === 1);
+  c('鍵なし：どの回にも鍵が付いていない', (await pg.$$('.ep.lock')).length === 0 && !/開きます|🔒/.test(await pg.textContent('#app')));
+  await shot(pg, '30b_series');
   // 第3回から聞き始められる（ルールも通る＝記録が残る）
   await pg.locator('.ep').nth(2).click();
   await pg.waitForSelector('button.back');
@@ -261,18 +265,26 @@ async function signUp(email) {
   await pg.waitForFunction(() => /^聞き終わりました$/.test(document.getElementById('toast').textContent.trim()), null, { timeout: 40000 });
   c('問題の無い回：9割聞くと「聞き終わりました」', true);
   await pg.click('.back');
-  await pg.waitForFunction(() => /架空の回2/.test((document.querySelector('.resume') || {}).textContent || ''), null, { timeout: 5000 }).catch(() => {});
-  c('次は第2回をすすめる', /架空の回2/.test(await pg.textContent('.resume')));
-  await shot(pg, '32_home_after1');
-  c('再生ボタンは橙（続きからの丸・再生の帯の大きいボタン）', await pg.evaluate(() => {
-    const bg = q => { const el = document.querySelector(q); return el ? getComputedStyle(el).backgroundColor : ''; };
-    return bg('.resume .pbtn') === 'rgb(252, 124, 1)' && bg('#pl-toggle') === 'rgb(252, 124, 1)';
-  }));
+  await pg.waitForSelector('.sh');
+  c('回の画面の「‹」はシリーズのページへ戻る', /ナギ編（架空）/.test(await pg.textContent('.sh')));
+  c('シリーズのページ：途中の回（第3回）があれば「このシリーズを続きから」はその回', await pg.evaluate(() => { const b = document.querySelector('.btn.play[data-act=play]'); return !!b && epById(b.dataset.id).title === '架空の回3' && /続きから/.test(b.textContent); }));
+  await pg.click('[data-act=unheard][data-v="1"]');
+  c('「まだ聞いていない回だけ」で、聞き終わった回を隠す（端末に覚える）', (await pg.$$('.ep')).length === 2 && await pg.evaluate(() => localStorage.getItem('pod-unheard') === '1'));
+  await pg.click('[data-act=unheard][data-v="0"]');
   c('タグの色：聞いた回は「聞いた」（ピンク）・途中の回は「途中」（オレンジ）・まだの回は NEW（青）', await pg.evaluate(() => {
     const t = [...document.querySelectorAll('.ep .tag')].map((x) => x.className + ':' + x.textContent);
     const bg = (sel) => { const e = document.querySelector(sel); return e ? getComputedStyle(e).backgroundColor : ''; };
     return t.some((x) => /done:聞いた/.test(x)) && t.some((x) => /mid:途中/.test(x)) && t.some((x) => /new:NEW/.test(x))
       && bg('.ep .tag.done') === 'rgb(241, 192, 192)' && bg('.ep .tag.mid') === 'rgb(252, 124, 1)' && bg('.ep .tag.new') === 'rgb(77, 181, 254)';
+  }));
+  await pg.click('.back');
+  await pg.waitForFunction(() => /架空の回2/.test((document.querySelector('.resume') || {}).textContent || ''), null, { timeout: 5000 }).catch(() => {});
+  c('次は第2回をすすめる', /架空の回2/.test(await pg.textContent('.resume')));
+  c('入口の行に「途中」と聞いた数が出る', /1 \/ 3/.test(await pg.textContent('.sr')) && /途中/.test(await pg.textContent('.sr')));
+  await shot(pg, '32_home_after1');
+  c('再生ボタンは橙（続きからの丸・再生の帯の大きいボタン）', await pg.evaluate(() => {
+    const bg = q => { const el = document.querySelector(q); return el ? getComputedStyle(el).backgroundColor : ''; };
+    return bg('.resume .pbtn') === 'rgb(252, 124, 1)' && bg('#pl-toggle') === 'rgb(252, 124, 1)';
   }));
 
   // 第2回（問題あり）：連続再生（既定は ON）で、第1回が終わると自動で始まる
@@ -287,6 +299,7 @@ async function signUp(email) {
   await pg.waitForFunction(() => document.getElementById('au').ended, null, { timeout: 15000 }).catch(() => {});
   await sleep(1500);
   c('連続再生 OFF：終わっても次の回へ進まない', await pg.evaluate(() => /架空の回2/.test(document.getElementById('pl-ttl').textContent) && document.getElementById('au').paused));
+  await pg.click('.sr:has-text("ナギ編")'); await pg.waitForSelector('.sh');
   await pg.click('.ep:has-text("架空の回2")');
   const answer = async (wrongQ) => {
     await pg.click('[data-act=test]');
@@ -356,10 +369,13 @@ async function signUp(email) {
 
   pg = await open('me');
   home = await pg.textContent("#app");
-  c('タイトルなし（名簿と紐付いていない）：BR の回は題名と🔒だけ', /BRの回/.test(home) && /BRになったら聞ける/.test(home) && (await pg.$$('.tag.lock')).length === 1);
+  c('入口：BR 以上のシリーズは「BR 以上」の見出しの下に🔒で出る', /BR 以上/.test(home) && /BR編/.test(home) && (await pg.$$('.sr.locked .tag.lock')).length === 1);
   c('開いた時の先読みは、🔒の回を選ばない', await pg.evaluate(() => { const e = warmTarget(); return !e || !isLocked(e); }));
   c('自分のタイトルが出る（紐付いていない）', /あなたのタイトル：なし（受付の名簿と紐付いていません）/.test(home));
   await shot(pg, '40_home_locked');
+  await pg.click('.sr:has-text("BR編")'); await pg.waitForSelector('.sh');
+  c('🔒のシリーズのページ：題名と🔒・タイトルの案内だけ（続きからのボタンは出ない）', /BRの回/.test(await pg.textContent('#app')) && /BRになったら聞ける/.test(await pg.textContent('#app')) && /BR 以上 の人が聞けます/.test(await pg.textContent('.rule')) && !(await pg.$('.btn.play')));
+  await shot(pg, '40b_series_locked');
   await pg.click('.ep:has-text("BRの回")');
   await pg.waitForSelector('.card');
   c('鍵の回を開いても、再生ボタンは出ない', !(await pg.$('[data-act=play]')) && /BR 以上の人が聞けます/.test(await pg.textContent('#app')));
@@ -376,6 +392,7 @@ async function signUp(email) {
   pg = await open('me');
   home = await pg.textContent('#app');
   c('受付の名簿で BR：BR の回が開く', !/BRになったら聞ける/.test(home) && (await pg.$$('.tag.lock')).length === 0 && /あなたのタイトル：BR/.test(home));
+  await pg.click('.sr:has-text("BR編")'); await pg.waitForSelector('.sh');
   c('番号を出さないシリーズは「・」', await pg.evaluate(() => [...document.querySelectorAll('.ep')].some((e) => /BRの回/.test(e.textContent) && e.querySelector('.no').textContent === '・')));
   await pg.click('.ep:has-text("BRの回")');
   await pg.click('[data-act=play]');
@@ -393,6 +410,8 @@ async function signUp(email) {
     await setDoc(doc(d, 'podSrc/' + br.id), { lv: 2 }, { merge: true });
   });
   pg = await open('me');
+  c('ルビー以上のシリーズは、BR の人には🔒（ルビー）', /ルビー以上/.test(await pg.textContent('#app')) && /🔒 ルビー/.test(await pg.textContent('.sr.locked')));
+  await pg.click('.sr:has-text("BR編")'); await pg.waitForSelector('.sh');
   c('ルビー以上の回は、BR の人には🔒（ルビーになったら聞ける）', /ルビーになったら聞ける/.test(await pg.textContent('#app')));
   await pg.close();
 
@@ -425,6 +444,7 @@ async function signUp(email) {
   // CORS がまだの時（本番で setup_pod_cors.sh の前）：取りに行けなくても、前の形（ダウンロード URL）で聞ける
   pg = await open('me');
   await pg.route(/alt=media/, (rt) => (/^Firebase /.test(rt.request().headers().authorization || '') ? rt.abort() : rt.continue()));
+  await pg.click('.sr:has-text("ナギ編")'); await pg.waitForSelector('.sh');
   await pg.click('.ep >> nth=0');
   await pg.click('[data-act=play]');
   await pg.waitForFunction(() => { const a = document.getElementById('au'); return a.src && a.currentTime > 0.5; }, null, { timeout: 15000 }).catch(() => {});

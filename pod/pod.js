@@ -14,7 +14,7 @@
  *   回ごとの問題づくり・問題CSV（任意）・公開・聞ける人・記録
  */
 'use strict';
-const APP_VER = 'pod v13';
+const APP_VER = 'pod v14';
 const OWNERS = ['j2DPDAccCygHmR9i5K3bTvHnH0V2', 'E4WT7EHai5c6WANUgASz42Euu1y1'];
 const HEARD_RATIO = 0.9;      // 9割聞いたら聞き終わり
 const SAVE_EVERY = 60000;     // 再生中、記録を書く間隔（ミリ秒）
@@ -204,6 +204,7 @@ function render() {
   if (!st.user || !st.loaded) return;
   const h = location.hash || '#/';
   let m;
+  if ((m = h.match(/^#\/s\/(.+)$/))) return viewSeries(decodeURIComponent(m[1]));
   if ((m = h.match(/^#\/ep\/(.+)$/))) return viewEp(decodeURIComponent(m[1]));
   if ((m = h.match(/^#\/test\/(.+)$/))) return viewTest(decodeURIComponent(m[1]));
   if ((m = h.match(/^#\/admin\/ep\/(.+)$/)) && st.mgr) return viewAdmEp(decodeURIComponent(m[1]));
@@ -239,23 +240,82 @@ function viewHome() {
     html += '<div class="resume"><button class="pbtn" data-act="play" data-id="' + esc(e.id) + '" aria-label="再生">' + ICON_PLAY + '</button>'
       + '<button class="t" style="text-align:left" data-act="go" data-h="#/ep/' + encodeURIComponent(e.id) + '"><span class="muted">' + (nx.resume ? '続きから' : (isHeard(e.id) ? 'テストを受ける' : '次はこれ')) + '</span><b>' + esc(e.title) + '</b><span class="muted">' + esc(epLabel(e)) + ' ・ ' + esc(s.txt) + '</span></button></div>';
   }
-  const shown = st.series.filter((s) => epsOf(s.id).length);
+  // シリーズは1行ずつ（2026/12：シリーズが増えても一覧しやすく）。押すとそのシリーズの回だけのページ（#/s/{sid}）
+  const shown = shownSeries();
   if (!shown.length) html += '<div class="card center muted">まだ音声がありません。<br>準備ができたら、ここに並びます。</div>';
+  const grouped = shown.some((s) => serLv(s) > 0);   // 聞ける人の段階のあるシリーズがある時だけ、だれでも／BR 以上／ルビー以上 に分ける
+  let g = -1;
   shown.forEach((s) => {
-    const L = epsOf(s.id), done = L.filter((e) => isDone(e)).length, lk = serLv(s) > st.lv;
-    html += '<div class="ser' + (lk ? ' locked' : '') + '"><h2>' + esc(s.title) + '<span class="cnt">' + (lk ? '🔒 ' + esc(lockTxt(serLv(s))) : done + ' / ' + L.length + ' 回') + '</span></h2>'
-      + '<div class="bar"><i style="width:' + (L.length ? done / L.length * 100 : 0) + '%"></i></div>';
-    L.forEach((e) => {
-      const x = epState(e);
-      html += '<button class="ep' + (cur && cur.eid === e.id ? ' now' : '') + '" data-act="go" data-h="#/ep/' + encodeURIComponent(e.id) + '">'
-        + '<span class="no">' + (s.nonum ? '・' : e.no) + '</span><span class="t"><b>' + esc(e.title) + '</b><span class="st">' + esc(x.txt) + '</span>'
-        + (x.pct ? '<span class="prog" style="display:block"><i style="width:' + x.pct + '%"></i></span>' : '') + '</span>' + x.tag + '</button>';
-    });
-    html += '</div>';
+    if (grouped && serLv(s) !== g) { g = serLv(s); html += '<p class="grp">' + esc(GRP_NAME[g]) + '</p>'; }
+    html += serRow(s);
   });
   if (st.series.some((s) => serLv(s) > 0)) html += '<p class="muted" style="text-align:center;font-size:12px">' + esc(meLvTxt()) + '</p>';
   html += '<p class="muted" style="text-align:center;font-size:11px">' + esc(APP_VER) + '</p>';
   view(html);
+}
+const GRP_NAME = ['だれでも', 'BR 以上', 'ルビー以上'];
+// 入口とシリーズの切り替えに出すシリーズ：回のある物だけ、段階（だれでも→BR→ルビー）ごと、その中はシリーズの順
+//   （連続再生の順番は今まで通り st.series の順）
+function shownSeries() {
+  return st.series.filter((s) => epsOf(s.id).length).map((s, i) => ({ s, i })).sort((x, y) => serLv(x.s) - serLv(y.s) || x.i - y.i).map((x) => x.s);
+}
+function serStat(s) {
+  const L = epsOf(s.id).filter((e) => hasAudio(e));
+  return {
+    n: epsOf(s.id).length,
+    done: L.filter((e) => isDone(e)).length,
+    fresh: L.filter((e) => !isHeard(e.id) && !(resumePos(e) > 0)).length,
+    mid: L.some((e) => !isHeard(e.id) && resumePos(e) > 0),
+  };
+}
+function serRow(s) {
+  const k = serStat(s), lk = serLv(s) > st.lv;
+  const tags = lk ? '<span class="tag lock">🔒 ' + esc(LV_NAME[serLv(s)]) + '</span>'
+    : (k.mid ? '<span class="tag mid">途中</span>' : '') + (k.fresh ? '<span class="tag new">NEW ' + k.fresh + '</span>' : '')
+      + (k.n && k.done === k.n ? '<span class="tag done">完了</span>' : '');
+  return '<button class="sr' + (lk ? ' locked' : '') + '" data-act="go" data-h="#/s/' + encodeURIComponent(s.id) + '">'
+    + '<span class="nm"><b>' + esc(s.title) + '</b></span>'
+    + '<span class="muted cnt">' + (lk ? k.n + '回' : k.done + ' / ' + k.n) + '</span>'
+    + '<span class="tg2">' + tags + '</span><span class="arw" aria-hidden="true">›</span></button>';
+}
+// このシリーズで次に聞く回：途中の回（最後に聞いた回を先に）→ まだ聞き終わっていない最初の回
+function serNext(sid) {
+  const L = epsOf(sid).filter((e) => hasAudio(e) && !isLocked(e));
+  const last = epById(recall('pod-last') || '');
+  if (last && last.sid === sid && L.indexOf(last) >= 0 && !isHeard(last.id) && resumePos(last) > 0) return { ep: last, resume: true };
+  const m = L.find((e) => !isHeard(e.id) && resumePos(e) > 0);
+  if (m) return { ep: m, resume: true };
+  const f = L.find((e) => !isDone(e));
+  return f ? { ep: f, resume: false } : null;
+}
+function epRow(e, s) {
+  const x = epState(e);
+  return '<button class="ep' + (cur && cur.eid === e.id ? ' now' : '') + '" data-act="go" data-h="#/ep/' + encodeURIComponent(e.id) + '">'
+    + '<span class="no">' + (s.nonum ? '・' : e.no) + '</span><span class="t"><b>' + esc(e.title) + '</b><span class="st">' + esc(x.txt) + '</span>'
+    + (x.pct ? '<span class="prog" style="display:block"><i style="width:' + x.pct + '%"></i></span>' : '') + '</span>' + x.tag + '</button>';
+}
+function viewSeries(sid) {
+  const s = serById(sid);
+  if (!s) { go('#/'); return; }
+  const L = epsOf(sid), k = serStat(s), lk = serLv(s) > st.lv, only = recall('pod-unheard') === '1';
+  let html = '<button class="back" data-act="go" data-h="#/">‹ 一覧</button>'
+    + '<div class="chips" id="chips">' + shownSeries().map((x) => '<button class="chip' + (x.id === sid ? ' on' : '') + (serLv(x) > st.lv ? ' lk' : '') + '" data-act="go" data-h="#/s/' + encodeURIComponent(x.id) + '">'
+      + (serLv(x) > st.lv ? '🔒 ' : '') + esc(x.title) + '</button>').join('') + '</div>'
+    + '<h2 class="sh' + (lk ? ' locked' : '') + '">' + esc(s.title) + '</h2>';
+  if (lk) {
+    html += '<p class="rule" style="margin:0 0 18px">🔒 このシリーズは、受付の名簿のタイトルが <b>' + esc(LV_NAME[serLv(s)]) + ' 以上</b> の人が聞けます。<br><span class="muted">' + esc(meLvTxt()) + '</span></p>';
+  } else {
+    html += '<p class="muted" style="margin:0 0 10px">' + k.done + ' / ' + k.n + ' 回 聞いた</p><div class="bar" style="margin-bottom:16px"><i style="width:' + (k.n ? k.done / k.n * 100 : 0) + '%"></i></div>';
+    const nx = serNext(sid);
+    if (nx) html += '<button class="btn play wide" style="margin-bottom:20px" data-act="play" data-id="' + esc(nx.ep.id) + '">' + ICON_PLAY + (nx.resume ? ' このシリーズを続きから' : ' このシリーズの次の回を聞く') + '</button>';
+    html += '<div class="flt"><span class="muted">' + L.length + '回</span><button class="tgb' + (only ? '' : ' on') + '" data-act="unheard" data-v="0">すべて</button><button class="tgb' + (only ? ' on' : '') + '" data-act="unheard" data-v="1">まだ聞いていない回だけ</button></div>';
+  }
+  const R = lk || !only ? L : L.filter((e) => !isDone(e));
+  html += R.map((e) => epRow(e, s)).join('');
+  if (!R.length) html += '<div class="card center muted" style="margin-top:12px">このシリーズは全部聞き終わりました🎉</div>';
+  view(html);
+  const ch = $('chips'), on = ch && ch.querySelector('.chip.on');
+  if (on) ch.scrollLeft = on.offsetLeft - (ch.clientWidth - on.offsetWidth) / 2;   // 今のシリーズを帯のまん中に
 }
 function meLvTxt() {
   if (st.owner) return 'オーナー：すべての回を聞けます';
@@ -268,13 +328,13 @@ function viewEp(eid) {
   if (!ep) { go('#/'); return; }
   const x = epState(ep), p = P(eid), heard = isHeard(eid);
   if (isLocked(ep)) {
-    view('<button class="back" data-act="go" data-h="#/">‹ 一覧</button><div class="card"><div class="muted">' + esc(epLabel(ep)) + '</div><h2 class="ttl-l">' + esc(ep.title) + '</h2>'
+    view('<button class="back" data-act="go" data-h="#/s/' + encodeURIComponent(ep.sid) + '">‹ ' + esc((serById(ep.sid) || {}).title || '一覧') + '</button><div class="card"><div class="muted">' + esc(epLabel(ep)) + '</div><h2 class="ttl-l">' + esc(ep.title) + '</h2>'
       + '<div class="row2">' + x.tag + '<span class="muted">' + esc(x.txt) + '</span></div>'
       + '<p class="muted" style="margin-bottom:0">この回は、受付の名簿のタイトルが ' + esc(LV_NAME[epLv(ep)]) + ' 以上の人が聞けます。<br>' + esc(meLvTxt()) + '</p></div>'
       + (st.mgr ? '<p style="text-align:center"><button class="btn sub sm" data-act="go" data-h="#/admin/ep/' + encodeURIComponent(eid) + '">⚙ この回を編集</button></p>' : ''));
     return;
   }
-  let html = '<button class="back" data-act="go" data-h="#/">‹ 一覧</button>'
+  let html = '<button class="back" data-act="go" data-h="#/s/' + encodeURIComponent(ep.sid) + '">‹ ' + esc((serById(ep.sid) || {}).title || '一覧') + '</button>'
     + '<div class="card"><div class="muted">' + esc(epLabel(ep)) + (ep.dur ? ' ・ ' + fmt(ep.dur) : '') + '</div>'
     + '<h2 class="ttl-l">' + esc(ep.title) + '</h2>'
     + '<div class="row2">' + x.tag + '<span class="muted">' + esc(x.txt) + '</span></div>';
@@ -1178,6 +1238,7 @@ document.addEventListener('click', async (ev) => {
   if (act === 'sren') { renameSeries(id); return; }
   if (act === 'sdel') { deleteSeries(id); return; }
   if (act === 'snum') { toggleSeriesNum(id); return; }
+  if (act === 'unheard') { remember('pod-unheard', b.dataset.v === '1' ? '1' : '0'); render(); return; }
   if (act === 'reord') { A.reord = { sid: id, ids: epsOf(id).map((e) => e.id) }; admEps(); return; }
   if (act === 'rup' || act === 'rdown') { const R = A.reord, i = Number(b.dataset.i), j = i + (act === 'rup' ? -1 : 1); [R.ids[i], R.ids[j]] = [R.ids[j], R.ids[i]]; admEps(); return; }
   if (act === 'rsave') { saveReorder(); return; }
