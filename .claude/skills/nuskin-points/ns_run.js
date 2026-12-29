@@ -165,7 +165,7 @@ async (page) => {
   const find = (re) => ctx.pages().find((p) => re.test(p.url()));
   let nav = find(/^https:\/\/hktymc18\.github\.io\/groove-map\//);
   if (!nav) { nav = await ctx.newPage(); await nav.goto(NAV); }
-  let ns = find(/^https:\/\/www\.nuskin\.com\//);
+  let ns = find(/^https:\/\/(www|id)\.nuskin\.com\//); // サインインの途中（id.nuskin.com）のタブも同じタブとして使う
   if (!ns) { ns = await ctx.newPage(); await ns.goto(NS + 'circleGroup'); }
 
   // ── NAVIGATOR の準備（ログイン・自分の MAP・テストの「先に見られる人」）──
@@ -189,7 +189,8 @@ async (page) => {
   const norm = (s) => { s = String(s || ''); try { s = s.normalize('NFKC'); } catch (e) {} return s.replace(/[\s　・･]/g, '').replace(/髙/g, '高').replace(/﨑/g, '崎').toLowerCase(); };
 
   // ── Nu Skin の道具 ──
-  const onLogin = async () => /\/content\/login\//.test(ns.url()) || await ns.evaluate(() => [].some.call(document.querySelectorAll('input[type=password]'), (e) => !!e.offsetParent)).catch(() => false);
+  // サインインの画面：前は www.nuskin.com/content/login/、2026/12 から id.nuskin.com（Okta）
+  const onLogin = async () => /\/content\/login\/|^https:\/\/id\.nuskin\.com\//.test(ns.url()) || await ns.evaluate(() => [].some.call(document.querySelectorAll('input[type=password]'), (e) => !!e.offsetParent)).catch(() => false);
   // いちばん上に見えている画面のプルダウン（後ろの画面の分は使わない）
   const setSelects = () => ns.evaluate(({ mVal }) => {
     const vis = [].filter.call(document.querySelectorAll('select'), (s) => s.offsetParent);
@@ -248,7 +249,7 @@ async (page) => {
     if (!at) return false;
     await ns.mouse.click(at.x, at.y); return true;
   };
-  const visSelects = () => ns.evaluate(() => [].filter.call(document.querySelectorAll('select'), (s) => s.offsetParent).length);
+  const visSelects = () => ns.evaluate(() => [].filter.call(document.querySelectorAll('select'), (s) => s.offsetParent).length).catch(() => 0); // サインインの画面へ移る途中でも止まらない
   // 重なった画面の閉じるボタン：本物は文字の無いアイコン（em.ns-icon-close）。いちばん上（y が小さい）の物を押す（検索の × ではない）
   const clickClose = async () => {
     const at = await ns.evaluate(() => {
@@ -274,7 +275,8 @@ async (page) => {
   };
   // 開き直す（# だけ変えても、前に開いた重なった画面が残るため）。残っていたら閉じる
   const go = async (route) => {
-    await ns.goto(NS + route); await ns.reload(); await ns.waitForLoadState('domcontentloaded').catch(() => {});
+    await ns.goto(NS + route).catch(() => {}); if (await onLogin()) return false; await ns.reload().catch(() => {}); await ns.waitForLoadState('domcontentloaded').catch(() => {});
+    if (await onLogin()) return false;
     for (let i = 0; i < 40 && !(await visSelects()); i++) await sleep(250);
     if ((await visSelects()) > 2) await closeOverlay(2);
     return (await visSelects()) === 2;
