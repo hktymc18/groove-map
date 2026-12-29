@@ -54,16 +54,19 @@ async function access(db, uid) {
   return { owner, mgr: owner || !!(acc && acc.mgr), name: String(prof.name || '') };
 }
 
+function checkCid(cid) { if (typeof cid !== 'string' || !/^[A-Za-z0-9_-]{1,40}$/.test(cid)) throw fail('invalid-argument', 'キャラの指定がおかしいです'); }
 async function character(db, cid, a) {
-  if (typeof cid !== 'string' || !/^[A-Za-z0-9_-]{1,40}$/.test(cid)) throw fail('invalid-argument', 'キャラの指定がおかしいです');
-  const ch = await read(db, 'booChars/' + cid);
+  checkCid(cid);
+  return checkChar(await read(db, 'booChars/' + cid), a);
+}
+function checkChar(ch, a) {
   if (!ch || (!ch.pub && !a.mgr)) throw fail('not-found', 'そのキャラは見つかりません');
   return ch;
 }
 
 // 使った量を数える。上限を超えていたら投げる（数えるのは返事が返ってから）
-async function usageLeft(db, uid, now) {
-  const u = await read(db, 'booUse/' + uid + '_' + jstDay(now));
+async function usageLeft(db, uid, now) { return checkUse(await read(db, 'booUse/' + uid + '_' + jstDay(now))); }
+function checkUse(u) {
   const n = u ? (u.n || 0) : 0;
   if (n >= DAILY_MAX) throw fail('resource-exhausted', '今日はここまでです（1日' + DAILY_MAX + '回まで）。また明日話しましょう');
   return { u, n };
@@ -193,6 +196,83 @@ async function script(db, uid, a, ch, deps) {
   return { lines: await voice.sayLines({ engines: deps.voice.engines, voice: voice.voiceFor(ch), lines }) };
 }
 
+// ---------- 1往復をまとめて（関数 booTurn） ----------
+// 聞く→考える→声 を1回で行い、できた分から emit で返す。くわしくは docs/myboo.md「速く返す」
+//   data = { cid, audio | text, voice: 声もほしい, nod: 画面が先に流した相づちの番号 }
+//   emit({k:'heard',text}) → {k:'t',d}（返事の文字）・{k:'a',i,a}（i番目の文の声。順番どおりとは限らない）→ {k:'done',…}
+// 読むのは同時に、書くのは返事と同時か後に。使える人か・上限は、お金のかかる前に確かめる
+const NODS = ['うーん。', 'なるほど。', 'そうですね。'];   // 相づち（画面が端末に覚えておき、待つ間に流す）
+const VOICE_OVER = '今日の声はここまでです（1日' + VOICE_MAX + '回まで）。文字では続けられます';
+async function turn(db, uid, data, deps, emit) {
+  data = data || {};
+  const clock = deps.clock || Date.now, t0 = clock(), ms = {}, mark = (k) => { if (ms[k] == null) ms[k] = clock() - t0; };
+  const cid = data.cid, day = jstDay(deps.now), tid = uid + '_' + cid;
+  checkCid(cid);
+  const audio = data.audio != null, sec = audio ? voice.wavSec(data.audio) : 0;
+  let text = !audio && typeof data.text === 'string' ? data.text.trim() : '';
+  if (audio && sec == null) throw fail('invalid-argument', '録音を読めませんでした（' + voice.REC_MAX_SEC + '秒まで）');
+  if (!audio && !text) throw fail('invalid-argument', '話しかける言葉を入れてください');
+  if (text.length > TEXT_MAX) throw fail('invalid-argument', '長すぎます（' + TEXT_MAX + '字まで）');
+
+  const vp = 'booUse/' + uid + '_' + day + '_v';
+  const [a, ch0, u, v0, th0, memo] = await Promise.all([access(db, uid), read(db, 'booChars/' + cid), read(db, 'booUse/' + uid + '_' + day), read(db, vp), read(db, 'booThreads/' + tid), read(db, 'booMemo/' + uid)]);
+  const ch = checkChar(ch0, a), use = checkUse(u), th = th0 || { msgs: [], n: 0 }, v = v0 || {};
+  if (audio && (v.hear || 0) >= VOICE_MAX) throw fail('resource-exhausted', VOICE_OVER);
+  const speakOver = data.voice === true && (v.speak || 0) >= VOICE_MAX, say = data.voice === true && !speakOver;
+  mark('read');
+  // 声の回数は先に数える（失敗しても費用がかかることがあるため）。書き終わるのは待たない
+  const vd = { uid, day, hear: (v.hear || 0) + (audio ? 1 : 0), speak: (v.speak || 0) + (say ? 1 : 0), sec: (v.sec || 0) + (audio ? Math.max(1, Math.ceil(sec)) : 0), chars: v.chars || 0, at: deps.now };
+  const counted = audio || say ? db.doc(vp).set(vd) : Promise.resolve();
+  counted.catch(() => {});
+
+  if (audio) {
+    text = String(await deps.voice.hear(data.audio) || '').trim().slice(0, TEXT_MAX);
+    if (!text) { await counted; throw fail('failed-precondition', '聞き取れませんでした。もう一度、少し近くで話してみてください'); }
+    emit({ k: 'heard', text });
+  }
+  mark('hear');
+
+  const jobs = []; let sayErr = 0;
+  const id = voice.voiceFor(ch), run = deps.voice && deps.voice.engines[id.slice(0, id.indexOf(':'))];
+  const feed = voice.feeder((t) => {
+    mark('first');
+    const i = jobs.length;
+    jobs.push(run({ voice: id.slice(id.indexOf(':') + 1), text: t }).then((x) => { mark('voice'); emit({ k: 'a', i, a: x }); }, (e) => { sayErr++; console.log('boo voice error ' + e); emit({ k: 'a', i, a: null }); }));
+  });
+  let seen = '';
+  const onText = (d) => { seen += d; emit({ k: 't', d }); if (say) feed.push(d); };
+  const ex = await extras(db, uid, a, ch, deps);
+  const nod = audio && NODS[data.nod];
+  const r = await core.reply({
+    claude: deps.claude, character: ch, memo: memo && memo.text, name: a.name, history: th.msgs, text, knowledge: ex.knowledge, tools: ex.tools, onText,
+    note: nod ? '（いま「' + nod + '」と相づちを打ったところ。同じ言葉から始めず、続きから話す）' : ''
+  });
+  mark('think');
+  if (!seen.trim() || r.reply === core.REFUSED) onText((seen.trim() ? '\n' : '') + r.reply);   // 断られた時・少しずつ届かなかった時
+  const said = say ? feed.end() : { parts: 0, chars: 0 };
+
+  const n = (th.n || 0) + 1, due = n % MEMO_EVERY === 0;
+  const msgs = (th.msgs || []).concat([{ r: 'u', t: text, at: deps.now }, { r: 'a', t: r.reply, at: deps.now }]).slice(-KEEP);
+  await Promise.all([
+    db.doc('booThreads/' + tid).set({ uid, cid, msgs, n, at: deps.now }),
+    countUse(db, uid, deps.now, use.u, r.usage),
+    counted.then(() => (said.chars ? db.doc(vp).set(Object.assign({}, vd, { chars: vd.chars + said.chars })) : null))
+  ].concat(jobs));
+  mark('all');
+  emit({ k: 'done', reply: r.reply, left: DAILY_MAX - use.n - 1, parts: said.parts, memoDue: due, voiceErr: speakOver ? VOICE_OVER : (sayErr && sayErr === said.parts ? '声を出せませんでした' : ''), ms });
+  return ms;
+}
+// 画面を開いた時・話し始めた時に、関数を起こしておく。相づちの声がまだ端末に無ければ作って返す
+async function warm(db, uid, data, deps) {
+  checkCid(data.cid);
+  const [a, ch0] = await Promise.all([access(db, uid), read(db, 'booChars/' + data.cid)]);
+  const ch = checkChar(ch0, a);
+  if (data.nods !== true) return { k: 'warm' };
+  const id = voice.voiceFor(ch);
+  await countVoice(db, uid, deps.now, 'speak', { chars: NODS.join('').length });
+  return { k: 'warm', nods: (await voice.sayLines({ engines: deps.voice.engines, voice: id, lines: NODS })).map((x) => x.audio) };
+}
+
 // 入口。data = { op: 'talk' | 'review' | 'memo' | 'hear' | 'speak' | 'sample' | 'script', cid, text, audio, voice }。deps = { claude: async (params) => 返事, now: ミリ秒, extras?: 試し用 }
 async function handle(db, uid, data, deps) {
   data = data || {};
@@ -210,4 +290,4 @@ async function handle(db, uid, data, deps) {
   throw fail('invalid-argument', 'わからない操作です');
 }
 
-module.exports = { handle, OWNERS, MODEL, DAILY_MAX, VOICE_MAX, TEXT_MAX, KEEP, SEND, MEMO_EVERY, MEMO_MAX, ROLES, BASE_RULES: core.BASE_RULES, jstDay };
+module.exports = { handle, turn, warm, NODS, OWNERS, MODEL, DAILY_MAX, VOICE_MAX, TEXT_MAX, KEEP, SEND, MEMO_EVERY, MEMO_MAX, ROLES, BASE_RULES: core.BASE_RULES, jstDay };

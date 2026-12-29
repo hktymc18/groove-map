@@ -7,7 +7,7 @@
   URL は `https://hktymc18.github.io/groove-map/myboo/`。NAVIGATOR のメニューには出さない（NAVIGATOR から開く入口は作らない）。
   iPhone の Safari で開くと、最初に「ホーム画面に追加」の案内が出る（閉じたら出ない）
 - 作りは pod と同じ：アカウントは NAVIGATOR と共通（Firebase プロジェクト hotlist-21865）・別のフォルダ（`/myboo/`）
-- 頭は Claude（Anthropic の API）。呼ぶのは Cloud Functions の `booTalk` だけ。**鍵はブラウザにもリポジトリにも置かない**
+- 頭は Claude（Anthropic の API）。呼ぶのは Cloud Functions の `booTurn`（会話）と `booTalk`（振り返り・覚え書きなど）だけ。**鍵はブラウザにもリポジトリにも置かない**
 - 中身：
   - `functions/boo-core.js`：**頭**（Claude と話す・覚える・振り返る）。NAVIGATOR を知らない。データを受け取って結果を返すだけなので、AX など別の入口からもこのファイルを写して使える
   - `functions/boo.js`：**NAVIGATOR の入口**（使える人・1日の上限・Firestore に読む/書く）。`functions/index.js` の `booTalk` から呼ぶ
@@ -69,7 +69,9 @@
 
 ## 声（2026-12-26）
 
-流れ：マイクを押して話す → `myboo/voice.js` が端末の中で WAV（16kHz・1ch）に直す → `hear`（Google の文字起こし）→ `talk`（Claude）→ `speak`（Google の読み上げ。文ごとに分けて同時に作り、順に流す）
+**ふだんの会話は、下の「速く返す」の形（関数 `booTurn`）**。ここの `hear`・`speak` は、`booTurn` にたどり着けない時と、台本・試し聞きに使う。
+
+流れ（前の形）：マイクを押して話す → `myboo/voice.js` が端末の中で WAV（16kHz・1ch）に直す → `hear`（Google の文字起こし）→ `talk`（Claude）→ `speak`（Google の読み上げ。文ごとに分けて同時に作り、順に流す）
 
 - `functions/boo-voice.js` が耳と口（NAVIGATOR を知らない）。鍵は要らない（関数のサービスアカウントで呼ぶ）
 - **声の会社は差し替えられる**：声の id は「会社:声の名前」。足す時は `index.js` の `engines` に1つ、`boo-voice.js` の `VOICES` と `myboo.js` の `VOICES` に声を足す
@@ -77,7 +79,7 @@
 - 録音も声も保存しない。声にできるのは、そのキャラの最後の返事だけ
 - 上限：聞く・話すが1人1日 80 回ずつ、録音は55秒、声にするのは1回600字まで。使った量は `booUse/{uid}_{日付}_v`
 - 文字起こしは `global` の `long`（日本語のモデルが東京の拠点に無いため）。音声は国外で処理されることがある
-- 運ぶ人の画面には、返事ごとに「聞き取り・考える・声」の秒数が出る（速さを比べるため）
+- 運ぶ人の画面には、返事ごとに、押してから声が出るまでの秒数と内訳が出る（速さを比べるため）
 
 初めての時だけ、Cloud Shell で Google の API を使えるようにする：
 
@@ -90,6 +92,20 @@ gcloud projects add-iam-policy-binding hotlist-21865 --member=serviceAccount:565
 ```
 
 **関数を先にデプロイしてから、画面をマージする**（逆だと、マイクを押した時に「わからない操作です」になる）。
+
+## 速く返す（関数 booTurn。2026-12-29）
+
+前は6〜8秒かかっていた。原因は、聞く・考える・声を1つずつ待っていたことと、東京の関数からアメリカのデータベースへ、1往復の会話で16回も順番に行き来していたこと。
+
+- **1回の呼び出しにまとめる**：`functions/boo.js` の `turn()`。録音か文字を受け取り、できた分から1行に1つの JSON で返す：
+  `open` → `heard`（聞き取った言葉）→ `t`（返事の文字）・`a`（文ごとの声 `{i, a}`。順番どおりとは限らない）→ `done`（残りの回数・かかった時間）。だめな時は `err`
+- **一文ずつ声にする**：`boo-voice.js` の `feeder()`。最初の文は短くてもすぐ出す
+- **読むのは同時に**（使える人・キャラ・回数・会話・覚え書き）。書くのは返事の後
+- **場所**：データベースも文字起こしの拠点もアメリカなので `us-central1`。東京（`asia-northeast1`）にも同じ関数を置いてあり、運ぶ人はホームの「返事を作る場所」で切り替えて比べられる。比べ終わったら、遅い方を `index.js` の `region` から外す
+- **起こしておく**：会話を開いた時と話し始めた時に `{ warm: true }` で呼ぶ（1分に1回まで。Claude は呼ばない）
+- **相づち**：押してすぐ「うーん。」などを流す。声は最初に1回だけ作り、端末に覚える（`boo_nods_…`）。どれを流したかは Claude にも伝える。ホームでオフにできる
+- 呼び出し型（onCall）でなくふつうの HTTP（onRequest）なのは、少しずつ返す機能が `firebase-functions` の新しい大きな版にしか無く、上げるとほかの関数も巻き込むため。ログインの合言葉は本文に入れて、関数が `verifyIdToken` で確かめる
+- `booTurn` にたどり着けない時は、画面が前の呼び方（`booTalk` の hear → talk → speak）に戻る
 
 ## 台本モード（漫才など。2026-12-26）
 
@@ -134,7 +150,7 @@ await booTalk({ op: 'review', cid: 'c1' });                      // → { summar
 3. 関数をデプロイ（Functions は自動デプロイされない）：
    ```bash
    git -C groove-map pull
-   cd groove-map && firebase deploy --only functions:booTalk
+   cd groove-map && firebase deploy --only functions:booTalk,functions:booTurn
    cd ~
    ```
 4. ルールは main に入ると Actions「Deploy Firestore rules」が自動でデプロイする。
@@ -149,6 +165,7 @@ node tools/test/tests/boo1_test.js     # 入口（boo.js）の中身（にせの
 node tools/test/tests/boo2_test.js     # 頭（boo-core.js）だけ。資料・道具の入口
 node tools/test/tests/boo3_test.js     # 声（boo-voice.js）と、覚え書きの後回し
 node tools/test/tests/boo4_test.js     # 台本の読み書き（script.js）
+node tools/test/tests/boo5_test.js     # 1往復をまとめる関数（turn・warm・一文ずつの切り出し）
 node tools/test/myboo/shot.js          # 画面（にせの Firebase・架空データ）。動きを確かめ、写真を tools/test/out/boo_*.png に出す
 # ルール（エミュレータ。手順は verify-groove-map）
 NODE_PATH=<firebase の道具を入れた場所>/node_modules node tools/test/rules/boo1_rules.js

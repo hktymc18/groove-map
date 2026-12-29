@@ -1,13 +1,13 @@
 /* 💬 マイブー — 話す練習の相手。NAVIGATOR とは別のアプリ（自分のアイコンでホーム画面に置く。くわしくは docs/myboo.md）
  * ・ログインのアカウントは NAVIGATOR と共通（Firebase プロジェクト hotlist-21865）。NAVIGATOR の画面からは開かない
  * ・使える人＝オーナー、または booAccess/{uid} がある人（ルールと関数の両方で守る）
- * ・Claude と話すのは関数 booTalk だけ（鍵はブラウザに置かない）。この画面は「呼ぶ・見せる・消す」だけ
+ * ・Claude と話すのは関数 booTurn（会話）と booTalk（振り返りなど）だけ（鍵はブラウザに置かない）。この画面は「呼ぶ・見せる・消す」だけ
  * ・読むのは開いた時に1回だけ（見張り続ける読み方はしない。読み取りの無料枠を守る）
  *   キャラ一覧 booChars・自分の会話 booThreads（uid で絞る）・覚え書き booMemo/{uid}
  * ・画面：#/（キャラを選ぶ）・#/talk/{cid}（会話）・#/review/{cid}（振り返り）・#/memo（覚えていること）・#/admin（キャラを作る。運ぶ人だけ）
  */
 'use strict';
-const APP_VER = 'myboo v5';
+const APP_VER = 'myboo v6';
 const OWNERS = ['j2DPDAccCygHmR9i5K3bTvHnH0V2', 'E4WT7EHai5c6WANUgASz42Euu1y1']; // firestore.rules の isOwnerUid と同じ
 const ROLES = { partner: '相手役', coach: '指導役', guide: '案内役' };
 const TEXT_MAX = 1000;     // functions/boo.js と同じ
@@ -143,6 +143,8 @@ function viewHome() {
     + (cards || '<div class="card center muted">まだ練習の相手がいません。' + (st.mgr ? '<br>右下の「キャラを作る」から足してください。' : '') + '</div>')
     + (st.mgr ? '<a class="btn3" href="#/admin" style="align-self:flex-end;display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--ink)">' + IC.gear.replace('<svg', '<svg style="width:16px;height:16px"') + 'キャラを作る</a>' : '')
     + '<div class="sp"></div><div class="note">練習は作った人物で行います。本物のお客さんの名前や連絡先は入れないでください。会話は練習のために保存されます。声は文字にするために使い、録音は残しません。</div>'
+    + '<div class="row" style="justify-content:center;flex-wrap:wrap"><button class="btn3" data-act="nod" aria-pressed="' + nodOn() + '">待つ間の相づち：' + (nodOn() ? 'オン' : 'オフ') + '</button>'
+    + (st.mgr ? '<button class="btn3" data-act="region">返事を作る場所：' + REGIONS[region()] + '</button>' : '') + '</div>'
     + '<p class="center xs muted" style="margin:0">' + esc(st.user.email || '') + ' ・ <button class="btn3" data-act="logout" style="height:32px;font-size:12px">ログアウト</button></p></main>');
 }
 
@@ -188,7 +190,7 @@ function viewTalk(cid) {
     + '<button class="send" data-act="send" data-cid="' + esc(cid) + '" id="sendBtn" aria-label="送る">' + IC.send + '</button>'
     + '<button class="send" data-act="mic" data-cid="' + esc(cid) + '" id="micBtn" aria-label="声で話す" hidden>' + IC.mic + '</button></div></div>');
   voiceBtn(); sayBtns();
-  scrollEnd();
+  scrollEnd(); warm(cid);
 }
 function scrollEnd() { requestAnimationFrame(() => window.scrollTo(0, document.body.scrollHeight)); }
 
@@ -216,8 +218,8 @@ async function micStart(cid) {
     const ok = await BooVoice.start(() => micSend(cid));
     if (!ok || !st.rec) return;
     if (!voiceOn()) setVoice(true);          // 声で話したら、返事も声で
-    $('recSend').disabled = false;
-    const t0 = Date.now();
+    $('recSend').disabled = false; warm(cid);
+    const t0 = st.recAt = Date.now();
     const tick = () => { const e = $('recTxt'), n = Math.floor((Date.now() - t0) / 1000); if (e) e.textContent = '録音中 ' + Math.floor(n / 60) + ':' + ('0' + n % 60).slice(-2); };
     tick(); st.recT = setInterval(tick, 500);
   } catch (e) {
@@ -229,18 +231,21 @@ function micCancel() { quiet(); recUi(false); }
 async function micSend(cid) {
   if (!st.rec) return;
   st.rec = false; clearInterval(st.recT);
-  st.busy = true; const log = $('log'); let text = '';
-  const t0 = Date.now();
-  recUi(false); sayBtns();
+  st.busy = true; const log = $('log'), t0 = Date.now(), long = t0 - (st.recAt || t0) >= 1000;
+  recUi(false); sayBtns(); $('talkErr').textContent = '';
   log.insertAdjacentHTML('beforeend', '<div class="dots u" id="hearing" aria-label="聞き取っています"><i></i><i></i><i></i></div>'); scrollEnd();
+  const o = { t0 };
   try {
-    const w = await BooVoice.stop();
+    const w = await BooVoice.stop(() => { if (log.isConnected && voiceOn()) { o.q = turnQueue(cid, log, o); if (long) nodPlay(cid, o); } });
     if (!w || w.sec < 0.4) throw new Error('短すぎて聞き取れませんでした。話し終わってからボタンを押してください');
-    text = ((await booTalk({ op: 'hear', cid, audio: w.b64 })).data || {}).text || '';
-  } catch (e) { if (log.isConnected) $('talkErr').textContent = errText(e); }
-  const d = log.querySelector('#hearing'); if (d) d.remove();
-  st.busy = false; sayBtns();
-  if (text && log.isConnected) await sendText(cid, text, Date.now() - t0);
+    o.audio = w.b64;
+  } catch (e) {
+    if (o.q) o.q.stop();
+    unDots(log); st.busy = false; sayBtns();
+    if (log.isConnected) $('talkErr').textContent = errText(e);
+    return;
+  }
+  await turn(cid, log, o);
 }
 
 function send(cid) {
@@ -250,53 +255,169 @@ function send(cid) {
   if (text.length > TEXT_MAX) { $('talkErr').textContent = '長すぎます（' + TEXT_MAX + '字まで）'; return; }
   if (voiceOn()) BooVoice.unlock();          // 押した時に鳴らす準備（iPhone は後からだと鳴らせない）
   el.value = ''; el.style.height = 'auto';
-  return sendText(cid, text, 0);
-}
-async function sendText(cid, text, hearMs) {
-  const log = $('log'), here = () => log.isConnected;   // 返事を待つ間に別の画面へ移ったら、画面には触らない
+  const log = $('log'), o = { t0: Date.now(), text };
   st.busy = true; $('talkErr').textContent = ''; sayBtns(); BooVoice.stopPlay();
+  if (voiceOn()) o.q = turnQueue(cid, log, o);
+  heardUi(log, text);
+  return turn(cid, log, o);
+}
+function unDots(log) { ['#hearing', '#dots'].forEach((q) => { const d = log.querySelector(q); if (d) d.remove(); }); }
+function heardUi(log, text) {
+  unDots(log);
   log.insertAdjacentHTML('beforeend', '<div class="b u">' + esc(text) + '</div><div class="dots" id="dots" aria-label="返事を考えています"><i></i><i></i><i></i></div>');
-  scrollEnd();
-  let r = null; const t0 = Date.now();
+  if (log.isConnected) scrollEnd();
+}
+
+// ---------- 1往復をまとめて（関数 booTurn。できた分から届く。docs/myboo.md「速く返す」） ----------
+const REGIONS = { 'us-central1': 'アメリカ', 'asia-northeast1': '東京' };
+function region() { let r = ''; try { r = localStorage.getItem('boo_region') || ''; } catch (e) {} return st.mgr && REGIONS[r] ? r : 'us-central1'; }
+function turnUrl() { return EMU ? 'http://127.0.0.1:5001/demo-boo/' + region() + '/booTurn' : 'https://' + region() + '-hotlist-21865.cloudfunctions.net/booTurn'; }
+// 1行に1つの JSON を、届いた順に on へ渡す。関数までたどり着けなかった時は e.away が立つ
+async function stream(data, on) {
+  const token = await st.user.getIdToken();
+  const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 120000);
   try {
-    r = (await booTalk({ op: 'talk', cid, text, later: true })).data || {};
-    const now = Date.now();
-    const t = st.threads[cid] || { id: st.user.uid + '_' + cid, uid: st.user.uid, cid, msgs: [] };
-    t.msgs = (t.msgs || []).concat([{ r: 'u', t: text, at: now }, { r: 'a', t: r.reply, at: now }]).slice(-40);
-    st.threads[cid] = t;
-    if (r.memo) st.memo = { text: r.memo };
-    st.left = r.left;
+    let res;
+    try { res = await fetch(turnUrl(), { method: 'POST', headers: { 'content-type': 'text/plain' }, body: JSON.stringify(Object.assign({ token }, data)), signal: ac.signal }); }
+    catch (e) { e.away = !ac.signal.aborted; throw e; }
+    if (res.status === 404) { const e = new Error('まだ使えません'); e.away = true; throw e; }
+    const rd = res.body.getReader(), td = new TextDecoder(); let buf = '';
+    const line = (s) => {
+      if (!s.trim()) return;
+      let m; try { m = JSON.parse(s); } catch (e) { throw new Error(CUT); }
+      if (m.k === 'err') { const e = new Error(m.message); e.told = true; throw e; }
+      on(m);
+    };
+    for (;;) {
+      const { done, value } = await rd.read();
+      buf += done ? td.decode() : td.decode(value, { stream: true });
+      let i; while ((i = buf.indexOf('\n')) >= 0) { const s = buf.slice(0, i); buf = buf.slice(i + 1); line(s); }
+      if (done) { line(buf); return; }
+    }
+  } finally { clearTimeout(tm); }
+}
+const CUT = '通信が途中で切れました。もう一度送ってください';
+
+// o = { t0: 押した時刻, audio | text, q: 声の列, nod: 流した相づちの番号 }
+async function turn(cid, log, o) {
+  const here = () => log.isConnected;
+  let b = null, r = null, text = o.text || '', got = false; const audio = []; o.list = audio;
+  const say = (t, all) => {
+    if (!b) { unDots(log); b = document.createElement('div'); b.className = 'b a'; log.appendChild(b); o.b = b; }
+    b.textContent = all ? t : b.textContent + t; if (here()) scrollEnd();
+  };
+  const data = { cid, voice: !!o.q };
+  if (o.audio) data.audio = o.audio; else data.text = o.text;
+  if (o.nod != null) data.nod = o.nod;
+  try {
+    await stream(data, (m) => {
+      got = true;
+      if (m.k === 'heard') { text = m.text; heardUi(log, text); }
+      else if (m.k === 't') say(m.d);
+      else if (m.k === 'a') { audio[m.i] = m.a; if (o.q) o.q.add(m.i, m.a); }
+      else if (m.k === 'done') r = m;
+    });
+    if (!r) throw new Error(CUT);
   } catch (e) {
-    if (here()) { $('talkErr').textContent = errText(e); $('say').value = text; }
+    if (e.away && !got) { if (o.q) o.q.stop(); return turnOld(cid, log, o); }     // 関数がまだ無い時は、前の呼び方で
+    console.warn('turn', e);
+    if (o.q) o.q.stop();
+    unDots(log); st.busy = false; sayBtns();
+    if (here()) { $('talkErr').textContent = e.told ? e.message : CUT; if (!b && text && !$('say').value) { $('say').value = text; sayBtns(); } }
+    return;
   }
-  st.busy = false;
-  const d = log.querySelector('#dots'); if (d) d.remove();
-  if (r && r.memoDue) booTalk({ op: 'memo', cid }).then((m) => { if (m.data && m.data.memo) st.memo = { text: m.data.memo }; }).catch(() => {});
-  sayBtns();
-  if (!r || !here()) return;
+  turnDone(cid, text, r); say(r.reply, true); st.busy = false; sayBtns();
+  if (o.q) o.q.finish(r.parts);
+  if (r.memoDue) memoLater(cid);
+  if (!here()) return;
+  $('left').textContent = '今日あと ' + r.left + ' 回';
+  $('rvBtn').disabled = mineCount(cid) < REVIEW_MIN;
+  if (r.voiceErr && o.q) $('talkErr').textContent = r.voiceErr;
+  o.ms = r.ms || {}; speedLine(log, o);
+  scrollEnd();
+}
+function turnDone(cid, text, r) {
+  const now = Date.now(), t = st.threads[cid] || { id: st.user.uid + '_' + cid, uid: st.user.uid, cid, msgs: [] };
+  t.msgs = (t.msgs || []).concat([{ r: 'u', t: text, at: now }, { r: 'a', t: r.reply, at: now }]).slice(-40);
+  st.threads[cid] = t; st.left = r.left;
+}
+function memoLater(cid) { booTalk({ op: 'memo', cid }).then((m) => { if (m.data && m.data.memo) st.memo = { text: m.data.memo }; }).catch(() => {}); }
+// 運ぶ人に、かかった時間を出す（押してから声が出るまで。中身は関数の中の時刻）
+function speedLine(log, o) {
+  if (!st.mgr || !o.ms || (o.q && !o.first) || o.shown) return;
+  o.shown = true; const m = o.ms, s = (x) => (Math.max(0, x) / 1000).toFixed(1) + '秒';
+  const sum = o.first ? '声まで ' + s(o.first - o.t0) : '返事まで ' + s(Date.now() - o.t0);
+  log.insertAdjacentHTML('beforeend', '<div class="xs muted spd">' + sum + '（読む ' + s(m.read) + (o.audio ? ' ・ 聞き取り ' + s(m.hear - m.read) : '') + (m.first ? ' ・ 考える ' + s(m.first - m.hear) : '') + (m.voice ? ' ・ 声 ' + s(m.voice - m.first) : '') + '）' + REGIONS[region()] + '</div>');
+  if (log.isConnected) scrollEnd();
+}
+// 声の列を用意する。返事の声が鳴り始めたら「止める」を出す
+function turnQueue(cid, log, o) {
+  let btn = null; const lab = (on) => { if (btn) againLabel(btn, on); };
+  return BooVoice.queue({
+    start: (wait) => { o.first = Date.now() + wait * 1000; if (!log.isConnected || !o.b) return; btn = againBtn(log, () => o.list.filter(Boolean)); lab(true); speedLine(log, o); },
+    end: () => lab(false),
+    fail: () => { lab(false); if (log.isConnected) $('talkErr').textContent = '音が出ていません。「もう一度聞く」を押してください'; }
+  });
+}
+// 相づち：声は端末に覚えておき、押したらすぐ流す（待つ間の間をうめる）
+function nodOn() { try { return localStorage.getItem('boo_nod') !== '0'; } catch (e) { return true; } }
+const nodKey = (c) => 'boo_nods_' + (c.voice || c.role);
+function nods(cid) { try { const a = JSON.parse(localStorage.getItem(nodKey(charById(cid)))); return Array.isArray(a) && a.length ? a : null; } catch (e) { return null; } }
+function nodPlay(cid, o) {
+  const a = nodOn() && nods(cid); if (!a || !o.q) return;
+  let i = Math.floor(Math.random() * a.length); if (i === st.nod) i = (i + 1) % a.length;   // 同じ相づちを続けない
+  st.nod = o.nod = i; o.q.lead(a[i]);
+}
+// 関数を起こしておく（久しぶりの1回目が遅くならないように）。相づちの声が無ければもらう
+async function warm(cid) {
+  const c = charById(cid); if (!c || !BooVoice.supported()) return;
+  const want = voiceOn() && nodOn() && !nods(cid), now = Date.now();
+  if (!want && st.warmAt && now - st.warmAt < 60000) return;
+  if (st.warming) return;
+  st.warming = true; st.warmAt = now;
+  try { await stream({ warm: true, cid, nods: want }, (m) => { if (m.nods) { try { localStorage.setItem(nodKey(c), JSON.stringify(m.nods)); } catch (e) {} } }); } catch (e) { console.warn('warm', e); }
+  st.warming = false;
+}
+
+// 前の呼び方（聞く・考える・声を別々に）。booTurn にたどり着けない時だけ使う
+async function turnOld(cid, log, o) {
+  const here = () => log.isConnected, t0 = Date.now(); let text = o.text || '', r = null;
+  try {
+    if (o.audio) { text = ((await booTalk({ op: 'hear', cid, audio: o.audio })).data || {}).text || ''; heardUi(log, text); }
+    r = (await booTalk({ op: 'talk', cid, text, later: true })).data || {};
+    turnDone(cid, text, r);
+    if (r.memo) st.memo = { text: r.memo };
+  } catch (e) { if (here()) { $('talkErr').textContent = errText(e); if (text) $('say').value = text; } }
+  unDots(log); st.busy = false; sayBtns();
+  if (!r) return;
+  if (r.memoDue) memoLater(cid);
+  if (!here()) return;
   log.insertAdjacentHTML('beforeend', '<div class="b a">' + esc(r.reply) + '</div>');
   $('left').textContent = '今日あと ' + r.left + ' 回';
   $('rvBtn').disabled = mineCount(cid) < REVIEW_MIN;
   scrollEnd();
-  if (voiceOn()) await speakLast(cid, log, hearMs, Date.now() - t0);
-}
-// 最後の返事を声で流す。運ぶ人には、かかった時間も出す（速さを比べるため）
-async function speakLast(cid, log, hearMs, thinkMs) {
-  const b = log.querySelector('.b.a:last-of-type'), turn = st.turn = (st.turn || 0) + 1, t0 = Date.now();
-  const ok = () => log.isConnected && st.turn === turn && !st.rec && !st.busy && voiceOn();
+  if (!voiceOn()) return;
+  const n = st.turnNo = (st.turnNo || 0) + 1;
   try {
-    const r = (await booTalk({ op: 'speak', cid })).data || {};
-    if (!ok() || !(r.audio || []).length) return;
-    if (st.mgr) log.insertAdjacentHTML('beforeend', '<div class="xs muted">' + (hearMs ? '聞き取り ' + (hearMs / 1000).toFixed(1) + '秒 ・ ' : '') + '考える ' + (thinkMs / 1000).toFixed(1) + '秒 ・ 声 ' + ((Date.now() - t0) / 1000).toFixed(1) + '秒</div>');
+    const a = ((await booTalk({ op: 'speak', cid })).data || {}).audio || [];
+    if (!here() || st.turnNo !== n || st.rec || st.busy || !voiceOn() || !a.length) return;
+    if (st.mgr) log.insertAdjacentHTML('beforeend', '<div class="xs muted spd">声まで ' + ((Date.now() - t0) / 1000).toFixed(1) + '秒（前の呼び方）</div>');
+    againBtn(log, () => a).click();
     scrollEnd();
-    const again = document.createElement('button'); again.className = 'again'; again.type = 'button';
-    const lab = (on) => { again.innerHTML = (on ? IC.x : IC.spk) + (on ? '止める' : 'もう一度聞く'); };
-    const run = async () => { lab(true); try { await BooVoice.play(r.audio); } catch (e) { console.warn('play', e); } lab(false); };
-    again.addEventListener('click', () => { if (BooVoice.isPlaying()) BooVoice.stopPlay(); else { BooVoice.unlock(); run(); } });
-    log.querySelectorAll('.again').forEach((x) => x.remove());
-    if (b) b.appendChild(again);
-    run();
-  } catch (e) { if (ok()) $('talkErr').textContent = '声を出せませんでした（' + errText(e) + '）'; }
+  } catch (e) { if (here()) $('talkErr').textContent = '声を出せませんでした（' + errText(e) + '）'; }
+}
+// 最後の返事に「もう一度聞く／止める」を付ける
+function againLabel(btn, on) { btn.innerHTML = (on ? IC.x : IC.spk) + (on ? '止める' : 'もう一度聞く'); }
+function againBtn(log, list) {
+  const btn = document.createElement('button'); btn.className = 'again'; btn.type = 'button'; againLabel(btn, false);
+  btn.addEventListener('click', async () => {
+    if (BooVoice.isPlaying()) { BooVoice.stopPlay(); return; }
+    BooVoice.unlock(); againLabel(btn, true); try { await BooVoice.play(list()); } catch (e) { console.warn('play', e); } againLabel(btn, false);
+  });
+  log.querySelectorAll('.again').forEach((x) => x.remove());
+  const all = log.querySelectorAll('.b.a'), b = all[all.length - 1];
+  if (b) b.insertAdjacentElement('afterend', btn);
+  return btn;
 }
 async function sampleVoice(btn) {
   BooVoice.unlock(); btn.disabled = true; $('a-err').textContent = '';
@@ -568,6 +689,8 @@ document.addEventListener('click', async (ev) => {
   else if (act === 'recSend') micSend(cid);
   else if (act === 'recCancel') micCancel();
   else if (act === 'voice') { BooVoice.unlock(); setVoice(!voiceOn()); toast(voiceOn() ? '返事を声で流します' : '声を止めました'); }
+  else if (act === 'nod') { try { localStorage.setItem('boo_nod', nodOn() ? '0' : '1'); } catch (e) {} b.textContent = '待つ間の相づち：' + (nodOn() ? 'オン' : 'オフ'); b.setAttribute('aria-pressed', String(nodOn())); }
+  else if (act === 'region') { try { localStorage.setItem('boo_region', region() === 'us-central1' ? 'asia-northeast1' : 'us-central1'); } catch (e) {} st.warmAt = 0; b.textContent = '返事を作る場所：' + REGIONS[region()]; }
   else if (act === 'sample') sampleVoice(b);
   else if (act === 'sgGo') { if (st.stage) stagePlay(st.stage.i); }
   else if (act === 'sgAgain') { if (st.stage && st.stage.i) stagePlay(st.stage.i - 1, true); }
