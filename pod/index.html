@@ -86,6 +86,30 @@ label.l{font-size:12px;font-weight:700;letter-spacing:.02em;color:var(--ink)}
 .ep.lock{opacity:.4}
 .ep.now .no{color:var(--ink)}
 .ep.now .t b{font-weight:700}
+/* 入口のシリーズ：1行ずつ（名前・聞いた数・タグ・›）。段階ごとに小さい見出し */
+.grp{font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--g5);margin:22px 0 0}
+.sr{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border-bottom:1px solid var(--line);padding:14px 0}
+.sr .nm{flex:1;min-width:0}
+.sr .nm b{display:block;font-size:17px;line-height:1.25;font-weight:700;letter-spacing:-0.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:transform 600ms var(--ease)}
+.sr:hover .nm b{transform:translateX(4px)}
+.sr .cnt{font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sr .tg2{display:flex;gap:4px;flex-shrink:0}
+.sr .arw{color:var(--g4);font-size:18px;flex-shrink:0}
+.sr.locked .nm b{color:var(--g5)}
+/* シリーズのページ：上にシリーズの切り替え（横に動かせるピル）、大きめの見出し、絞り込み */
+.chips{display:flex;gap:8px;overflow-x:auto;margin:0 -20px 18px;padding:0 20px 4px;scrollbar-width:none;scroll-behavior:smooth}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex-shrink:0;font-size:13px;font-weight:700;border-radius:999px;padding:8px 14px;background:var(--line);color:var(--ink);white-space:nowrap}
+.chip.on{background:var(--ink);color:var(--white)}
+.chip.lk{color:var(--g5)}
+.chip.on.lk{color:#ccc}
+.sh{font-size:34px;line-height:1.05;font-weight:800;letter-spacing:-0.04em;margin:4px 0 12px}
+.sh.locked{color:var(--g5)}
+.btn.play svg{width:18px;height:18px}
+.flt{display:flex;align-items:center;gap:6px;margin:0 0 2px}
+.flt .muted{flex:1}
+.tgb{font-size:12px;font-weight:700;border-radius:999px;padding:6px 12px;background:var(--line);color:var(--ink)}
+.tgb.on{background:var(--ink);color:var(--white)}
 /* タグ：小さなピル */
 .tag{display:inline-flex;align-items:center;font-size:11px;font-weight:700;letter-spacing:.02em;border-radius:999px;padding:4px 10px;background:var(--line);color:var(--ink);white-space:nowrap}
 .tag.new{background:var(--blue)}       /* NEW・新しい回：まだ聞いていない */
@@ -181,6 +205,6 @@ pre.log{background:var(--white);border-radius:20px;padding:12px 16px;box-shadow:
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-storage-compat.js"></script>
-<script src="pod.js?v=13"></script>
+<script src="pod.js?v=14"></script>
 </body>
 </html>
