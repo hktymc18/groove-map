@@ -194,8 +194,8 @@ function makeSend(admin, db) {
       tokens,
       data: { title, body, url: LINK },
       webpush: {
-        headers: { Urgency: 'normal', TTL: '86400' },
-        notification: { title, body, icon: 'https://hktymc18.github.io/groove-map/checkin/icon-192.png', badge: 'https://hktymc18.github.io/groove-map/checkin/icon-192.png', tag: 'gm-inv' },
+        headers: { Urgency: 'high', TTL: '86400' }, // 急ぎの印・tag は日ごと（理由は kadou.js と同じ）
+        notification: { title, body, icon: 'https://hktymc18.github.io/groove-map/checkin/icon-192.png', badge: 'https://hktymc18.github.io/groove-map/checkin/icon-192.png', tag: 'gm-inv-' + ymd(jst()).replace(/-/g, '') },
         fcmOptions: { link: LINK },
       },
     });
@@ -231,4 +231,4 @@ async function weeklyTick(admin, opt) {
   return w;
 }
 
-module.exports = { run, weeklyTick, lastActOf, stageOf, whoOf, normName, D1, D2 };
+module.exports = { makeSend, run, weeklyTick, lastActOf, stageOf, whoOf, normName, D1, D2 };
