@@ -982,6 +982,24 @@ service cloud.firestore {
         allow delete: if signedIn();
       }
 
+      // 🪑 受付v213: リザーブ席（DLR 予約の「本人＋紹介者」2席・「本人＋紹介者＋B」3席）。doc ID＝研修生の会員番号。
+      //   書く・消すのは研修生登録の担当（どのユニオンの担当でも＝ほかのユニオンの DLR に予約できるため）。
+      //   書けるのは、主催がイベントで「リザーブ席を受け付ける」（seatOn）にした時だけ。主催の管理者は一覧を読める・消せる
+      match /seats/{no} {
+        allow read: if ckTrainerAnywhere() || ckEventStaff(eid);
+        allow create, update: if ckTrainerAnywhere()
+          && get(/databases/$(database)/documents/checkinEvents/$(eid)).data.get('seatOn', false) == true
+          && request.resource.data.keys().hasOnly(['no', 'name', 'union', 'n', 'ref', 'b', 'by', 'byName', 'atMs'])
+          && request.resource.data.get('no', '') == no
+          && request.resource.data.get('n', 0) in [2, 3]
+          && request.resource.data.get('by', '') == request.auth.uid
+          && request.resource.data.get('name', '') is string && request.resource.data.get('name', '').size() <= 40
+          && request.resource.data.get('ref', '') is string && request.resource.data.get('ref', '').size() <= 40
+          && request.resource.data.get('b', '') is string && request.resource.data.get('b', '').size() <= 40;
+        allow delete: if ckTrainerAnywhere()
+          || isCkAdmin(get(/databases/$(database)/documents/checkinEvents/$(eid)).data.get('hostUnion', ''));
+      }
+
       // 会計（BASE集計表）: 参加ユニオンの有効メンバーが記録できる
       // 💴 v20: 会計は主催・参加ユニオンのユニオン管理者・受付管理者（兼務含む）とオーナーだけ（一般メンバーは不可）
       match /finance/{fid} {

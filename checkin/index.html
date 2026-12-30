@@ -355,6 +355,12 @@ body.easy-rec .tile.tap:hover{border-color:var(--line);}
 .trsex{display:flex;gap:8px;margin:4px 0 10px;}
 /* 📊 v191: 稼働のお知らせ・稼働の画面 */
 .kd-p{border-bottom:1px solid var(--line);padding:0 0 8px;} .kd-p .st-sw{border-bottom:0;} .kd-g{margin:0 0 4px;} .kd-g small{font-weight:400;opacity:.7;}
+/* 🪑 v213: リザーブ席（DLR 予約の欄・主催の一覧） */
+.dlr-seat{margin:12px 0 0;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--card);}
+.dlr-seat .st-seg button{display:flex;flex-direction:column;align-items:center;line-height:1.2;} .dlr-seat .st-seg button small{font-size:10.5px;font-weight:400;opacity:.8;}
+.dlr-seat-n{font-size:12px;color:var(--sub);margin:6px 0 0;}
+table.se-t th:nth-child(1){width:auto;} table.se-t th:nth-child(2){width:38%;} table.se-t th:nth-child(3){width:44px;text-align:center;} table.se-t td.kd-tm{text-align:center;font-size:15px;color:var(--ink);}
+table.se-t td{white-space:normal;line-height:1.4;font-size:13px;} table.se-t td.kd-nm small{display:block;margin-left:0;} .se-by{font-size:11px;color:var(--sub);font-weight:400;}
 /* 🧾 v197: 領収書の発行状況の表 */
 table.rc-t th:nth-child(1){width:auto;} table.rc-t th:nth-child(2){width:64px;text-align:right;} table.rc-t td.kd-tm{text-align:right;} table.rc-t th:nth-child(3){width:46%;} table.rc-t td{font-size:12.5px;} table.rc-t td:nth-child(3){white-space:normal;overflow:visible;line-height:1.4;}
 /* v194: 稼働の表（来ていない人が上） */
@@ -3523,10 +3529,11 @@ if(gByMode) setTimeout(function(){ ckEiOn(); }, 0);   // 💜 v211: Beauty ス�
    checkin/index.html を変更したら APP_VER を上げ、CHANGELOG の先頭に
    ユーザー向けの変更点を追記する（CLAUDE.md の規約参照）。
    未読の更新があると📣の横に赤丸が付き、開くと既読になる */
-var APP_VER = 'v212';
+var APP_VER = 'v213';
 // 🙈 お知らせ（更新履歴）の表示を一時停止中（ネタバレ防止・オーナーの指示）。再開するときは false に
 var CHANGELOG_OFF = true;
 var CHANGELOG = [
+  { v: 'v213', d: '2026/12/30', items: ['🪑 DLR のリザーブ席：イベントの編集で「リザーブ席を受け付ける」にした DLR は、研修生の DLR 予約の時に「本人＋紹介者（2席）」か「本人＋紹介者＋B（3席）」の席を取れます', '取られた席は、イベントの「🪑 リザーブ席」で一覧（合計の席数）を見られます。当日の受付と本人の招待チケットにも席数が出ます'] },
   { v: 'v212', d: '2026/12/28', items: ['💜 お客さんのカード：「相談」のタブが、開いた時にしばらく出ないことがあったのを直しました。', '💜 お客さんのカード：1日の区切りを夜2時にしました。0時すぎにしたケアも、その日の分になります（来場日・DAYの日付は今までどおり）。', '💜 お客さんのカード：ラウンジの投稿欄を、いちばん上にしました。'] },
   { v: 'v211', d: '2026/12/25', items: ['💜 Beauty（お客さんのカード・Beauty スタッフ）：絵文字を、紫の線のアイコンにしました。どのスマホでも同じ見た目になります。'] },
   { v: 'v210', d: '2026/12/25', items: ['💜 お客さんのカード：「相談」のタブが、開いた時にたまに出ないことがあったのを直しました。', '💜 お客さんのカード：ホーム画面のアイコンの数字が何の数か、「今日」の画面に出すようにしました（今日のこりのクエストの数）。'] },
@@ -6716,6 +6723,8 @@ function renderDlrTicket(c){
     + '　' + esc(r.timeFrom || '20:00') + '〜' + esc(r.timeTo || '22:00') + '</div>'
     + (r.evName ? '<div class="dt-ev">' + esc(r.evName) + (r.evUnion ? '（' + esc(r.evUnion) + '）' : '') + '</div>' : '')
     + (r.msg ? '<div class="dt-msg">' + esc(r.msg) + '</div>' : '')
+    // 🪑 v213: リザーブ席
+    + (r.seat && r.seat.n ? '<div class="dt-ev">🪑 リザーブ席 ' + r.seat.n + '席（ご本人・' + esc(r.seat.ref || '紹介者') + 'さん' + (r.seat.b ? '・' + esc(r.seat.b) + 'さん' : '') + '）</div>' : '')
     + '<div class="dt-cut"></div>'
     + '<div class="dt-note">当日はこの画面を受付でお見せください</div>'
     + (r.byName ? '<div class="dt-by">ご案内: ' + esc(r.byName) + '</div>' : '')
@@ -12370,6 +12379,7 @@ function renderEvents(){
       + (ev.rsvp && canRec ? '<button data-a="rsvps" data-id="' + esc(ev.id) + '">🎟 予約<span id="rvCt_' + esc(ev.id) + '"></span><span id="rcCt_' + esc(ev.id) + '"></span></button>' : '')
       + (canFinEv(ev) ? '<button data-a="fin" data-id="' + esc(ev.id) + '">会計</button>' : '')
       + (canFinEv(ev) && ev.rcpt !== false ? '<button data-a="rcpt" data-id="' + esc(ev.id) + '" title="出席者の電子領収書が出ているか確かめる・漏れた人にまとめて発行する">🧾 領収書</button>' : '')
+      + (ev.seatOn === true && (canRec || canFinEv(ev)) ? '<button data-a="seats" data-id="' + esc(ev.id) + '" title="DLR 予約で取られたリザーブ席の一覧">🪑 リザーブ席</button>' : '')
       + (canRec ? '<button data-a="imp" data-id="' + esc(ev.id) + '">📥 取込</button>' : '')
       + (canDel && ev.recClosed && ev.date === t ? '<button data-a="unclose" data-id="' + esc(ev.id) + '" title="押し間違いで終了したイベントを、受付前の状態に戻す（集計の分母から外れる）">↩ 終了を取り消す</button>' : '')
       + (canDel ? '<button data-a="editev" data-id="' + esc(ev.id) + '">編集</button>' : '')
@@ -12522,6 +12532,7 @@ $('evList').addEventListener('click', function(e){
   if(a === 'rec'){ startReception(ev); }
   if(a === 'fin'){ financeModal(ev); }
   if(a === 'rcpt'){ ckEvRcptCheck(ev); }
+  if(a === 'seats'){ ckEvSeatsModal(ev); }
   if(a === 'imp'){ importModal(ev); }
   if(a === 'online'){ onlineModal(ev); }
   if(a === 'rsvps'){ rsvpListModal(ev); }
@@ -12832,6 +12843,10 @@ function eventForm(ev){
     + '<div class="chkrow" style="margin-top:8px;"><input type="checkbox" id="evNoStat"' + (ev && ev.noStat === true ? ' checked' : '') + '>'
     + '<label for="evNoStat" style="margin:0;font-weight:400;color:var(--ink);font-size:14px;">📊 集計（稼働率）に入れない'
     + hq('参加必須でないイベントや、間違って立てたイベントに使います。開催数にも出席回数にも入りません。受付・会計はふつうにできます。') + '</label></div>'
+    // 🪑 v213: リザーブ席（DLR 予約で「本人＋紹介者」2席・「本人＋紹介者＋B」3席を取れる。上限なし）
+    + '<div class="chkrow" style="margin-top:8px;"><input type="checkbox" id="evSeatOn"' + (ev && ev.seatOn === true ? ' checked' : '') + '>'
+    + '<label for="evSeatOn" style="margin:0;font-weight:400;color:var(--ink);font-size:14px;">🪑 リザーブ席を受け付ける'
+    + hq('研修生の DLR 予約の時に、担当が「本人＋紹介者（2席）」か「本人＋紹介者＋B（3席）」の席を取れます。取られた席は、イベントの「🪑 リザーブ席」で見られます。') + '</label></div>'
     + chk
     + '<div class="btns"><button id="evCancel">キャンセル</button><button class="primary" id="evSave">' + (isNew ? '作成' : '保存') + '</button></div>'
   );
@@ -12897,6 +12912,7 @@ function eventForm(ev){
       zoomUrl: $('evZoom').value.trim(),
       rcpt: $('evRcpt').checked,
       noStat: $('evNoStat').checked,
+      seatOn: $('evSeatOn').checked,
       uDay: $('evUDay') ? $('evUDay').checked : !!(ev && ev.uDay === true),
       uInfo: $('evUInfo') ? $('evUInfo').value.trim().slice(0, 60) : ((ev && ev.uInfo) || '')
     };
@@ -14030,6 +14046,7 @@ function dlrRsvModal(m, back){
       + '<input type="time" id="dlrTo" value="' + esc((cur && cur.timeTo) || '22:00') + '" readonly style="opacity:.75;"></div></div>'
       + '<label>本人へのひとこと（任意・チケットに載ります）</label>'
       + '<input type="text" id="dlrMsg" value="' + esc((cur && cur.msg) || '') + '" placeholder="例: 当日お会いできるのを楽しみにしています">'
+      + '<div id="dlrSeatBox"></div>'
       + '<p style="font-size:12px;color:var(--sub);margin-top:8px;">予約すると本人に招待チケット' + hq('予約すると本人の会員証（研修受講カード）に「DLR Premium Invitation」の招待チケットが表示されます。DLRを受講済みにすると自動で消えます。') + '</p>'
       + '<div class="btns">'
       + (cur ? '<button id="dlrDel" class="danger ghost">予約を取消</button>' : '')
@@ -14048,14 +14065,43 @@ function dlrRsvModal(m, back){
         }).join('')
         || '<option value="">この地域に今後のDLR / P&amp;Pはありません（地域を変えてください）</option>';
     }
-    $('dlrAreaSel').onchange = renderEvOpts;
+    // 🪑 v213: リザーブ席（選んだ日程が「リザーブ席を受け付ける」イベントの時だけ出す）
+    var seatN = (cur && cur.seat && cur.seat.n) || 0, seatRef = (cur && cur.seat && cur.seat.ref) || m.referrer || '', seatB = (cur && cur.seat && cur.seat.b) || '';
+    function selEv(){ var v = $('dlrEv').value; return v === '' ? null : curEvs[parseInt(v, 10)]; }
+    function renderSeat(){
+      var ev = selEv(), box = $('dlrSeatBox');
+      if(!ev || ev.seatOn !== true){ box.innerHTML = ''; return; }
+      box.innerHTML = '<div class="dlr-seat"><label style="margin-top:0;">🪑 リザーブ席' + hq('この回は主催（' + esc(ev.hostUnion || '') + '）がリザーブ席を用意しています。本人の分も含めた席数を選んでください。') + '</label>'
+        + '<div class="st-seg" id="dlrSeatSeg">' + [[0, 'なし'], [2, '2席<small>本人＋紹介者</small>'], [3, '3席<small>＋B</small>']].map(function(x){
+            return '<button type="button" data-sn="' + x[0] + '"' + (seatN === x[0] ? ' class="on"' : '') + '>' + x[1] + '</button>';
+          }).join('') + '</div>'
+        + '<div id="dlrSeatIn" class="' + (seatN ? '' : 'hide') + '"><label for="dlrSeatRef">紹介者</label><input type="text" id="dlrSeatRef" maxlength="40" value="' + esc(seatRef) + '" placeholder="例: 山田 太郎">'
+        + '<div id="dlrSeatBRow" class="' + (seatN === 3 ? '' : 'hide') + '"><label for="dlrSeatB">B さんのお名前</label><input type="text" id="dlrSeatB" maxlength="40" value="' + esc(seatB) + '" placeholder="例: 佐藤 花子"></div></div>'
+        + '<p class="dlr-seat-n" id="dlrSeatCnt">この回のリザーブ席：確かめています…</p></div>';
+      Array.prototype.forEach.call(box.querySelectorAll('[data-sn]'), function(b){
+        b.onclick = function(){
+          seatRef = $('dlrSeatRef').value; seatB = $('dlrSeatB').value; seatN = +b.getAttribute('data-sn');
+          Array.prototype.forEach.call(box.querySelectorAll('[data-sn]'), function(x){ x.classList.toggle('on', x === b); });
+          $('dlrSeatIn').classList.toggle('hide', !seatN); $('dlrSeatBRow').classList.toggle('hide', seatN !== 3);
+        };
+      });
+      db.collection('checkinEvents').doc(ev.id).collection('seats').get().then(function(qs){
+        var n = 0, k = 0;
+        qs.forEach(function(d){ if(d.id === m.no) return; n += (d.data().n || 0); k++; });
+        if($('dlrSeatCnt') && selEv() === ev) $('dlrSeatCnt').textContent = 'この回のリザーブ席：いま ' + n + '席（' + k + '件）' + (cur && cur.evId === ev.id && cur.seat ? '＋この人の ' + cur.seat.n + '席' : '');
+      }).catch(function(){ if($('dlrSeatCnt')) $('dlrSeatCnt').textContent = ''; });
+    }
+    $('dlrAreaSel').onchange = function(){ renderEvOpts(); renderSeat(); };
+    $('dlrEv').onchange = renderSeat;
     renderEvOpts();
+    renderSeat();
     $('dlrFrom').onchange = function(){ $('dlrTo').value = dlrTimeTo($('dlrFrom').value); };
     var del = $('dlrDel');
     if(del) del.onclick = function(){
       if(!window.confirm(m.name + ' さんのDLR予約を取り消しますか？（本人のチケットも消えます）')) return;
       var ps = [db.collection('checkinMembers').doc(m.no).update({ dlrRsv: FV.delete() })];
       if(m.cardToken) ps.push(db.collection('cards').doc(m.cardToken).set({ dlrRsv: FV.delete() }, { merge: true }).catch(function(){}));
+      if(cur && cur.seat && cur.evId) ps.push(db.collection('checkinEvents').doc(cur.evId).collection('seats').doc(m.no).delete().catch(function(){}));   // 🪑 席も空ける
       Promise.all(ps).then(function(){
         delete m.dlrRsv;
         toast('予約を取り消しました');
@@ -14069,23 +14115,40 @@ function dlrRsvModal(m, back){
       var ev = sel === '' ? null : curEvs[parseInt(sel, 10)];
       if(ev){ date = ev.date || ''; evName = ev.name || ''; evId = ev.id; evUnion = ev.hostUnion || ''; }
       if(!date){ toast('日程を選択してください'); return; }
+      // 🪑 v213: リザーブ席（この回が受け付けている時だけ）
+      var seat = null;
+      if(ev && ev.seatOn === true && seatN){
+        var sRef = ($('dlrSeatRef').value || '').trim(), sB = ($('dlrSeatB').value || '').trim();
+        if(!sRef){ toast('リザーブ席の紹介者を入れてください'); $('dlrSeatRef').focus(); return; }
+        if(seatN === 3 && !sB){ toast('3席の時は B さんのお名前を入れてください'); $('dlrSeatB').focus(); return; }
+        seat = { n: seatN, ref: sRef.slice(0, 40), b: seatN === 3 ? sB.slice(0, 40) : '' };
+      }
       var rsv = {
         date: date, timeFrom: $('dlrFrom').value || '20:00', timeTo: $('dlrTo').value || dlrTimeTo($('dlrFrom').value),
         evName: evName, evId: evId, evUnion: evUnion, msg: $('dlrMsg').value.trim(),
         by: (gUser && gUser.uid) || '', byName: (gProf && gProf.name) || '',
         atLocal: new Date().toLocaleString('ja-JP'), atMs: Date.now()
       };
+      if(seat) rsv.seat = seat;
       $('dlrGo').disabled = true;
       db.collection('checkinMembers').doc(m.no).update({ dlrRsv: rsv }).then(function(){
         m.dlrRsv = rsv;
-        // 会員証（表示用）へは日付・時間・イベント名・担当者名・メッセージだけミラー
+        var ps = [];
+        // 会員証（表示用）へは日付・時間・イベント名・担当者名・メッセージ・席だけミラー
         if(m.cardToken){
-          return db.collection('cards').doc(m.cardToken).set({
-            dlrRsv: { date: rsv.date, timeFrom: rsv.timeFrom, timeTo: rsv.timeTo, evName: rsv.evName, evUnion: rsv.evUnion, byName: rsv.byName, msg: rsv.msg }
-          }, { merge: true }).catch(function(){});
+          var mir = { date: rsv.date, timeFrom: rsv.timeFrom, timeTo: rsv.timeTo, evName: rsv.evName, evUnion: rsv.evUnion, byName: rsv.byName, msg: rsv.msg };
+          if(seat) mir.seat = seat;
+          ps.push(db.collection('cards').doc(m.cardToken).set({ dlrRsv: mir }, { merge: true }).catch(function(){}));
         }
+        // 🪑 前の日程の席を空ける（日程を変えた・席を「なし」にした）→ この日程の席を取る（主催の一覧用）
+        if(cur && cur.seat && cur.evId && (cur.evId !== evId || !seat)) ps.push(db.collection('checkinEvents').doc(cur.evId).collection('seats').doc(m.no).delete().catch(function(){}));
+        if(seat) ps.push(db.collection('checkinEvents').doc(evId).collection('seats').doc(m.no).set({
+          no: m.no, name: m.name || '', union: m.union || '', n: seat.n, ref: seat.ref, b: seat.b,
+          by: rsv.by, byName: rsv.byName, atMs: rsv.atMs
+        }).catch(function(e){ toast(permMsg(e, '⚠️ リザーブ席を取れませんでした（DLR の予約はできています）')); }));
+        return Promise.all(ps);
       }).then(function(){
-        toast('予約しました。本人の会員証に招待チケットが表示されます');
+        toast('予約しました' + (seat ? '（🪑 リザーブ席 ' + seat.n + '席）' : '') + '。本人の会員証に招待チケットが表示されます');
         trRenderList();
         goBack();
       }).catch(function(e){
@@ -14094,6 +14157,24 @@ function dlrRsvModal(m, back){
       });
     };
   });
+}
+// 🪑 v213: イベントのリザーブ席の一覧（主催・参加ユニオンの受付をする人が、当日の席の準備に使う）
+function ckEvSeatsModal(ev){
+  modal('<h2>🪑 リザーブ席 — ' + esc(ev.name || '') + '</h2><div id="seBox"><p style="font-size:13px;color:var(--sub);">読み込み中…</p></div><div class="btns"><button id="seClose">閉じる</button></div>', true);
+  $('seClose').onclick = closeModal;
+  db.collection('checkinEvents').doc(ev.id).collection('seats').get().then(function(qs){
+    var L = [];
+    qs.forEach(function(d){ var x = d.data(); x.no = x.no || d.id; L.push(x); });
+    L.sort(function(a, b){ return (b.n || 0) - (a.n || 0) || ((a.union || '') < (b.union || '') ? -1 : (a.union || '') > (b.union || '') ? 1 : (a.no < b.no ? -1 : 1)); });
+    var tot = L.reduce(function(s, x){ return s + (x.n || 0); }, 0);
+    $('seBox').innerHTML = '<p style="font-size:14px;margin:0 0 8px;"><b>' + esc(ev.date || '') + '</b>　合計 <b style="font-size:18px;">' + tot + '</b>席（' + L.length + '件・3席 ' + L.filter(function(x){ return x.n === 3; }).length + '件／2席 ' + L.filter(function(x){ return x.n === 2; }).length + '件）</p>'
+      + (L.length ? '<div class="st-card"><table class="kd-t se-t"><thead><tr><th>研修生</th><th>紹介者・B</th><th>席</th></tr></thead><tbody>'
+          + L.map(function(x){
+              return '<tr><td class="kd-nm">' + esc(x.name || x.no) + '<small>' + esc(x.union || '') + '</small><div class="se-by">担当 ' + esc(x.byName || '') + '</div></td>'
+                + '<td>' + esc(x.ref || '') + (x.b ? '<br>' + esc(x.b) : '') + '</td><td class="kd-tm"><b>' + (x.n || 0) + '</b></td></tr>';
+            }).join('') + '</tbody></table></div>'
+        : '<p style="font-size:13px;color:var(--sub);">まだリザーブ席の予約はありません。研修生の DLR 予約の画面から取れます。</p>');
+  }).catch(function(e){ $('seBox').innerHTML = '<p class="mc-err">' + esc(permMsg(e, '読み込めませんでした（主催・参加ユニオンの人だけ）')) + '</p>'; });
 }
 /* ── 📝 CO面談シート（ver.2.5）: 紙の面談シートをそのままデジタル化 ──
    保存先は checkinMembers/{no}.coSheet（名簿マスターのみ）。電話番号・住所等の
@@ -16131,7 +16212,8 @@ function ckVisitorLookup(no, sig){
       if(d.rcptOnly || String(d.no || '') !== no) return null;
       return { no: no, name: d.name || '', group: d.group || '', union: d.union || '',
         grade: d.grade || '', trainee: !!d.trainee, trainings: d.trainings || {},
-        active: d.active !== false, cardToken: t, cardSig: t.slice(0, 6), viaCard: true };
+        active: d.active !== false, cardToken: t, cardSig: t.slice(0, 6), viaCard: true,
+        dlrRsv: d.dlrRsv || null };   // 🪑 v213: ほかのユニオンの研修生の DLR 予約・リザーブ席も受付に出す
     });
   }).catch(function(){ return null; });
 }
@@ -16335,7 +16417,8 @@ function checkinMember(member, method, role){
         + '</div>' : '')
     + (member.trainee ? '<div style="margin:4px 0;"><span class="pill n">研修生</span> <span style="font-size:14px;font-weight:700;">チュートリアル ' + trMainProgress(member.trainings) + '/3</span>'
         + (member.dlrRsv && member.dlrRsv.date === todayStr()
-          ? ' <span class="pill a">🎫 本日DLR予約 ' + esc(member.dlrRsv.timeFrom || '') + '〜</span>' : '')
+          ? ' <span class="pill a">🎫 本日DLR予約 ' + esc(member.dlrRsv.timeFrom || '') + '〜</span>'
+            + (member.dlrRsv.seat && member.dlrRsv.seat.n ? ' <span class="pill a">🪑 ' + member.dlrRsv.seat.n + '席</span>' : '') : '')   // 🪑 v213
         + '</div>' : '')
     + '<p class="hit-meta">' + nowHM()
     + (fee > 0 ? '　<b id="stgFeeTxt">' + (ppRec ? '💳 PayPay ' : (ppPick ? '💴 現金 ' : '')) + yen(fee) + ' 徴収</b>' : '') + '</p>'
