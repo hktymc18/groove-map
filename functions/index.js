@@ -43,6 +43,9 @@ function tokensFromDocs(docs) {
   cand.forEach((c) => { if (c.dev && newestByDev[c.dev].id !== c.id) c.ref.delete().catch(() => {}); });
   return tokens;
 }
+// くり返し送るお知らせ（期限切れ・定時リマインダー・テスト）の tag に付ける、日本時間の YYYYMMDDHHmm。
+//   tag が毎回同じだと、前の通知が残っている時に音もなく置きかわって「来ない」ように見えるため
+function tagStamp(ms) { return new Date((ms == null ? Date.now() : ms) + 9 * 3600000).toISOString().slice(0, 16).replace(/[-T:]/g, ''); }
 async function pushTo(db, uid, tokens, title, body, eventId, tag) {
   if (!tokens.length) return;
   const res = await admin.messaging().sendEachForMulticast({
@@ -115,7 +118,7 @@ exports.overdueReminders = onSchedule(
       od.sort((a, b) => (a.date < b.date ? -1 : (a.date > b.date ? 1 : 0)));
       const names = od.slice(0, 2).map((e) => String(e.title || '(無題)'));
       const body = names.join('、') + (od.length > 2 ? ` ほか${od.length - 2}件` : '') + '｜タップして一覧を開く';
-      try { await pushTo(db, uid, tokens, `⚠️ 期限切れタスク ${od.length}件`, body, 'due-digest', 'gm-overdue'); sent++; } catch (e) { console.log(`overdue send error uid=${uid}: ${e}`); }
+      try { await pushTo(db, uid, tokens, `⚠️ 期限切れタスク ${od.length}件`, body, 'due-digest', 'gm-overdue-' + tagStamp()); sent++; } catch (e) { console.log(`overdue send error uid=${uid}: ${e}`); }
     }
     console.log(`overdueReminders: users=${Object.keys(tokByUid).length} sent=${sent} index=${idxOk}/${idxOk + idxNg}`);
     // 📊 v886: Firestore 全体の回数を appStats/usage にまとめる（1日5回・この関数の最後に。失敗しても通知には影響しない）
@@ -203,7 +206,7 @@ exports.sendReminders = onSchedule(
                   body,
                   icon: 'https://hktymc18.github.io/groove-map/icon-192.png',
                   badge: 'https://hktymc18.github.io/groove-map/icon-192.png',
-                  tag: 'gm-' + (eventId || 'push'),
+                  tag: 'gm-' + (eventId && eventId !== 'due-digest' ? eventId : (eventId || 'push') + '-' + tagStamp()),
                 },
                 fcmOptions: { link: 'https://hktymc18.github.io/groove-map/' + (eventId ? '?ev=' + encodeURIComponent(eventId) : '') },
               },

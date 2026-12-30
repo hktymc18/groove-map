@@ -96,8 +96,10 @@ function makeSend(admin, db) {
       tokens,
       data: { title, body, url: link },
       webpush: {
-        headers: { Urgency: 'normal', TTL: '43200' },
-        notification: { title, body, icon: 'https://hktymc18.github.io/groove-map/checkin/icon-192.png', badge: 'https://hktymc18.github.io/groove-map/checkin/icon-192.png', tag: 'gm-kadou-' + un },
+        // 急ぎの印（normal だと iPhone がロックを開くまで後回しにすることがある）。
+        // tag は日ごとに分ける（毎回同じだと、前の通知が残っている時に音もなく置きかわって気づけない）
+        headers: { Urgency: 'high', TTL: '43200' },
+        notification: { title, body, icon: 'https://hktymc18.github.io/groove-map/checkin/icon-192.png', badge: 'https://hktymc18.github.io/groove-map/checkin/icon-192.png', tag: 'gm-kadou-' + un + '-' + d8 },
         fcmOptions: { link },
       },
     });
@@ -122,4 +124,4 @@ async function tick(admin, opt) {
   return out;
 }
 
-module.exports = { tick, one, tally, bodyOf, normName, DELAY };
+module.exports = { makeSend, tick, one, tally, bodyOf, normName, DELAY };
