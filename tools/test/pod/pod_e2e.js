@@ -186,7 +186,19 @@ async function signUp(email) {
   await pg.setInputFiles('#aufiles', [mp3(0)]);
   await pg.waitForSelector('[data-up=ser]');
   c('前のシリーズ名のファイルは「差し替え」になる', (await pg.$$('.tag.heard')).length === 1);
+  c('差し替えの行に「聞いた記録・問題・公開はそのまま残ります」と出る', /聞いた記録・問題・公開はそのまま残ります/.test(await pg.textContent('.uprow')));
   await pg.click('[data-act=upclear]');
+  // 番号だけ同じでタイトルがちがう：勝手に上書きしない。差し替えるか新しい回にするかを選ぶまで入れられない
+  await pg.setInputFiles('#aufiles', [mp3(1, 'テスト編02_ちがうタイトル.mp3')]);
+  await pg.waitForSelector('[data-up=ser]');
+  c('番号だけ同じ回：⚠ と選ぶボタンが出て、選ぶまで入れられない', !!(await pg.$('.clash')) && /第2回「架空の回2」と番号が同じ/.test(await pg.textContent('.clash')) && await pg.$eval('[data-act=upgo]', (b) => b.disabled));
+  await shot(pg, '19_admin_clash');
+  await pg.click('[data-act=uppick][data-v=new]');
+  c('「新しい回として最後に足す」を選ぶと入れられる', await pg.$eval('[data-act=upgo]', (b) => !b.disabled) && /新しい回/.test(await pg.textContent('.uprow')));
+  await pg.click('[data-act=uppick][data-v=rep]');
+  c('「この回を差し替える」を選ぶと「差し替え」になる', /差し替え/.test(await pg.textContent('.uprow')) && await pg.$eval('[data-act=upgo]', (b) => !b.disabled));
+  await pg.click('[data-act=upclear]');
+  c('選んだだけでは何も変わらない（回は3つ・第2回のタイトルはそのまま）', (await eps()).length === 3 && (await adminGet(env, 'podEps/' + t2.id)).title === '架空の回2');
 
   // 問題 CSV（任意）：別名で合う回だけに入れる
   await pg.click('#adm details summary');
@@ -346,6 +358,24 @@ async function signUp(email) {
   await pg.waitForFunction(() => /受けた/.test(document.getElementById('adm').textContent), null, { timeout: 10000 });
   c('記録に「聞く人」が第2回まで進んだと出る', /架空 聞く人[\s\S]*ナギ編（架空） 第2回まで/.test(await pg.textContent('#adm')));
   await shot(pg, '16_admin_rec');
+  // 音声の差し替え：聞き終わった回（第1回）と途中の回（第3回）を入れ替える
+  const pBefore = await adminGet(env, 'podProg/' + U.me + '_' + t1.id), p3Before = await adminGet(env, 'podProg/' + U.me + '_' + t3.id);
+  await pg.click('[data-act=go][data-h="#/admin/eps"]');
+  await pg.setInputFiles('#aufiles', [mp3(0), mp3(2)]);
+  await pg.waitForSelector('[data-up=ser]');
+  c('差し替え：2本とも「差し替え」', (await pg.$$('.uprow .tag.heard')).length === 2 && !(await pg.$('.clash')));
+  await pg.click('[data-act=upgo]');
+  await pg.waitForFunction(() => /2本 入れました/.test(document.getElementById('toast').textContent), null, { timeout: 30000 });
+  const r1 = await adminGet(env, 'podEps/' + t1.id);
+  c('差し替えた回に差し替えた日（repAt）が付き、回は増えない', !!r1.repAt && (await eps()).length === 3);
+  c('管理画面の回の行に「差し替え」の日が出る', /\d+\/\d+ 差し替え/.test(await pg.textContent('#adm')));
+  await pg.close();
+  pg = await open('me');
+  await pg.click('.sr:has-text("ナギ編")'); await pg.waitForSelector('.sh');
+  const tagOf = (t) => pg.evaluate((t) => { const r = [...document.querySelectorAll('.ep')].find((e) => e.textContent.includes(t)); return r ? r.querySelector('.tag').textContent : ''; }, t);
+  c('差し替えても、聞き終わった回は「聞いた」のまま（記録も消えない）', await tagOf('架空の回1') === '聞いた' && !!(await adminGet(env, 'podProg/' + U.me + '_' + t1.id)).heardAt && !!pBefore.heardAt);
+  c('差し替えても、合格した回は「合格」のまま', await tagOf('架空の回2') === '合格');
+  c('途中まで聞いていた回は、差し替えたあと最初から（「途中」でなくなる）', !!p3Before && (p3Before.pos > 0 || p3Before.far > 0) && await tagOf('架空の回3') === 'NEW' && await pg.evaluate((id) => resumePos(epById(id)) === 0, t3.id));
   await pg.close();
 
   // ---- 🔒 タイトルで解禁 ----
