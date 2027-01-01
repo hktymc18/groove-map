@@ -1542,7 +1542,12 @@ html.bym main{padding-bottom:calc(76px + env(safe-area-inset-bottom, 0px));}
 #uaTabs button,#uaApp .ua-bell,#uaApp .ua-seg button{position:relative;}
 /* 💜 v214: 画面の作り直し（タブ4つ・「今日」は3つのかたまり・差し色は紫だけ・余白で分ける） */
 body.uapp{--ua-or:var(--ua-vio);}
-#uaTabs{grid-template-columns:repeat(4,1fr);}
+#uaTabs{grid-template-columns:repeat(4,1fr);padding-bottom:calc(16px + env(safe-area-inset-bottom, 0px));}   /* v215: iPhone の下の線（ホームバー）にかからないよう、少し上に */
+body.uapp #vCard .cardwrap{padding-bottom:calc(env(safe-area-inset-bottom, 0px) + 120px);}
+/* v215: スクロールの時に画面が横にずれないように（横には動かさない・窓の中も横にはずれない） */
+html.uah,html.uah body{overflow-x:hidden;overflow-x:clip;}
+html.uah .modal{overflow-x:hidden;overscroll-behavior:contain;}
+html.uah .modal *{max-width:100%;}
 #uaApp .ua-ttl{font-size:26px;letter-spacing:.02em;margin:6px 0 14px;}
 #uaApp .ua-cd{border:0;background:var(--ua-vio-soft);border-radius:20px;padding:16px;}
 .th{background:linear-gradient(160deg,#7b52e6,#5a36c8);color:#fff;border-radius:24px;padding:18px 18px 14px;}
@@ -3596,10 +3601,11 @@ if(gByMode) setTimeout(function(){ ckEiOn(); }, 0);   // 💜 v211: Beauty ス�
    checkin/index.html を変更したら APP_VER を上げ、CHANGELOG の先頭に
    ユーザー向けの変更点を追記する（CLAUDE.md の規約参照）。
    未読の更新があると📣の横に赤丸が付き、開くと既読になる */
-var APP_VER = 'v214';
+var APP_VER = 'v215';
 // 🙈 お知らせ（更新履歴）の表示を一時停止中（ネタバレ防止・オーナーの指示）。再開するときは false に
 var CHANGELOG_OFF = true;
 var CHANGELOG = [
+  { v: 'v215', d: '2027/01/01', items: ['💜 お客さんのアプリ：下のメニューを少し上にしました（iPhone の下の線にかからないように）。', '💜 スクロールした時や、プランを変える画面で、画面が横にずれることがあったのを直しました。'] },
   { v: 'v214', d: '2027/01/01', items: ['💜 お客さんのアプリを作り直しました：タブは「今日・きろく・なかま・me」の4つ。「今日」は美容ポイント・時間の順のクエスト・今日の1分の3つにまとめました。', '💜 me のいちばん上に「あなたのPRYSMスコア」。きろくに「おやすみ券」の説明と「次のごほうび」、バッジ（14・21・60・100日連続、100点キープ）を足しました。', '💜 ジェッ子ちゃんのことばが増えました（季節・時間帯・DAY など）。ジェッ子ちゃんを押すと、別のことばになります。'] },
   { v: 'v213', d: '2026/12/30', items: ['🪑 DLR のリザーブ席：イベントの編集で「リザーブ席を受け付ける」にした DLR は、研修生の DLR 予約の時に「本人＋紹介者（2席）」か「本人＋紹介者＋B（3席）」の席を取れます', '取られた席は、イベントの「🪑 リザーブ席」で一覧（合計の席数）を見られます。当日の受付と本人の招待チケットにも席数が出ます'] },
   { v: 'v212', d: '2026/12/28', items: ['💜 お客さんのカード：「相談」のタブが、開いた時にしばらく出ないことがあったのを直しました。', '💜 お客さんのカード：1日の区切りを夜2時にしました。0時すぎにしたケアも、その日の分になります（来場日・DAYの日付は今までどおり）。', '💜 お客さんのカード：ラウンジの投稿欄を、いちばん上にしました。'] },
@@ -17609,7 +17615,8 @@ function ckUaMount(c, token){
   var dvA = document.createElement('div'); dvA.id = 'dvArea'; pg('me').appendChild(dvA);   // 💜 v180: この端末で相談できるか
   if(ckCsOn(c.union)) ckBindStart(c, token);
   mv('me', 'exArea'); mv('me', 'rcptArea'); mv('me', 'mcHelp'); mv('me', 'verCard');
-  var nav = document.createElement('nav'); nav.id = 'uaTabs'; nav.setAttribute('aria-label', 'メニュー');
+  var nav = document.createElement('nav'); document.documentElement.classList.add('uah');   // v215: お客さんのアプリの印（横ずれを止める）
+  nav.id = 'uaTabs'; nav.setAttribute('aria-label', 'メニュー');
   nav.innerHTML = ckUaTabs().map(function(t){
     var dt = t[0] === 'friends' ? 'lg' : '';
     return '<button type="button" data-tab="' + t[0] + '">' + ckUaSvg(t[2]) + '<span>' + t[1] + '</span>'
