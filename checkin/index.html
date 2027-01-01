@@ -605,8 +605,8 @@ html.mlock body{position:fixed;left:0;right:0;width:100%;overflow:hidden;}   /* 
 .mp-week span{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--sub);}
 .mp-week i{width:22px;height:22px;border-radius:50%;background:var(--line);}.mp-week span.on i{background:var(--mc);}.mp-week span.td{color:var(--ink);font-weight:800;}
 .mp-bd{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;}
-.mp-bd span{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:10.5px;text-align:center;color:var(--sub);line-height:1.3;}
-.mp-bd span.on{color:var(--ink);font-weight:700;}.mp-bd i{font-style:normal;font-size:20px;filter:grayscale(1);opacity:.45;}.mp-bd span.on i{filter:none;opacity:1;}
+.mp-bd>span{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:10.5px;text-align:center;color:var(--sub);line-height:1.3;}
+.mp-bd>span.on{color:var(--ink);font-weight:700;}.mp-bd i{font-style:normal;font-size:20px;filter:grayscale(1);opacity:.45;}.mp-bd>span.on i{filter:none;opacity:1;}   /* v214: 子の span（絵文字の SVG）に枠が付かないように > */
 .mp-edit{width:100%;margin-top:14px;}
 .mpqs{display:flex;align-items:center;gap:8px;font-weight:400;color:var(--ink);margin:6px 0;cursor:pointer;}.mpqs input{width:auto;margin:0;}
 .utnote{margin:20px 0 0;padding:14px;border-radius:14px;background:#fff6cc;color:#33290a;font-size:13.5px;line-height:1.7;text-align:left;}
@@ -1520,7 +1520,7 @@ body.uapp #toast{bottom:calc(96px + env(safe-area-inset-bottom, 0px));}
 .pz-type{margin-top:12px;border:1px solid var(--line);border-radius:14px;padding:10px 12px;display:grid;gap:2px;}
 .pz-type small{font-size:11px;color:var(--sub);}
 .pz-type b{font-size:16px;color:var(--pz);}
-.pz-type span{font-size:12.5px;color:var(--sub);}
+.pz-type>span{font-size:12.5px;color:var(--sub);}   /* v214: > にした（絵文字の SVG の中の span が見えないように） */
 .pz-type button{justify-self:start;margin-top:8px;}
 /* 💜 v199: ユニオンごとの Beauty（ユニオンごとに4つのチェック・スマホでも横にはみ出さない） */
 .bun-l{display:flex;flex-direction:column;gap:10px;margin:10px 0;}
@@ -1540,6 +1540,73 @@ html.bym main{padding-bottom:calc(76px + env(safe-area-inset-bottom, 0px));}
 .by-tabs button.on{color:var(--ua-vio,#6a3fd1);background:color-mix(in srgb, var(--ua-vio,#6a3fd1) 12%, transparent);}
 /* 💜 v136: 新しいお知らせ・ラウンジの赤丸 */
 #uaTabs button,#uaApp .ua-bell,#uaApp .ua-seg button{position:relative;}
+/* 💜 v214: 画面の作り直し（タブ4つ・「今日」は3つのかたまり・差し色は紫だけ・余白で分ける） */
+body.uapp{--ua-or:var(--ua-vio);}
+#uaTabs{grid-template-columns:repeat(4,1fr);}
+#uaApp .ua-ttl{font-size:26px;letter-spacing:.02em;margin:6px 0 14px;}
+#uaApp .ua-cd{border:0;background:var(--ua-vio-soft);border-radius:20px;padding:16px;}
+.th{background:linear-gradient(160deg,#7b52e6,#5a36c8);color:#fff;border-radius:24px;padding:18px 18px 14px;}
+.th.pop .pal{animation:palPop .7s ease;}
+.th-lb{display:flex;justify-content:space-between;font-size:13px;font-weight:700;opacity:.9;}
+.th-n{display:flex;align-items:baseline;gap:6px;margin:4px 0 8px;flex-wrap:wrap;}
+.th-n b{font-size:60px;line-height:1;font-weight:900;}
+.th-n span{opacity:.8;font-weight:700;}
+.th-n em{font-style:normal;margin-left:auto;font-size:12.5px;font-weight:800;background:rgba(255,255,255,.2);border-radius:999px;padding:4px 10px;}
+.th-bar{height:6px;background:rgba(255,255,255,.25);border-radius:9px;overflow:hidden;}
+.th-bar i{display:block;height:100%;background:#fff;border-radius:9px;}
+.th-y{font-size:13px;margin:8px 0 0;opacity:.95;}
+.th-say{display:flex;align-items:center;gap:10px;width:100%;margin:12px 0 0;padding:8px 10px;background:rgba(255,255,255,.14);border:0;border-radius:16px;color:inherit;text-align:left;box-shadow:none;}
+.th-say .pal{width:52px;height:52px;}
+.th-say .td-bub{background:none;border:0;padding:0;color:#fff;font-size:14.5px;}
+.th-say .td-bub::before{display:none;}
+.th-say .td-lv{color:rgba(255,255,255,.8);}
+.td-line{display:flex;align-items:center;gap:8px;width:100%;margin:12px 0 0;padding:12px 14px;border:0;border-radius:16px;background:var(--ua-vio-soft);color:var(--ink);font-size:14px;font-weight:700;text-align:left;box-shadow:none;}
+.td-line b{margin-left:auto;color:var(--ua-vio);}
+.td-ar,.me-ar{color:var(--sub);font-size:20px;line-height:1;}
+.td-q{margin-top:20px;}
+.td-qh{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:6px;}
+.td-qh b{font-size:18px;font-weight:900;}
+.td-qh small{font-size:12px;color:var(--sub);font-weight:700;}
+.tl{position:relative;}
+.tl-q{display:flex !important;align-items:center;gap:12px;width:100%;margin:0 !important;padding:9px 0 !important;background:none !important;border:0 !important;box-shadow:none !important;text-align:left;color:var(--ink);position:relative;}
+.tl-q::before{content:"";position:absolute;left:10px;top:0;bottom:0;width:2px;background:var(--line);}
+.tl-q:first-child::before{top:50%;}.tl-q:last-child::before{bottom:50%;}.tl-q:only-child::before{display:none;}
+.tl-q>i{position:relative;z-index:1;flex:none;width:22px;height:22px;border-radius:50%;border:2px solid var(--line);background:var(--card);display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:900;color:#fff;}
+.tl-q.on>i{background:var(--ua-vio);border-color:var(--ua-vio);}
+.tl-q.now:not(.on)>i{border-color:var(--ua-vio);box-shadow:0 0 0 5px var(--ua-vio-soft);}
+.tl-b{flex:1;min-width:0;display:flex;flex-direction:column;}
+.tl-b small{font-size:12px;color:var(--sub);font-weight:700;display:flex;gap:6px;}
+.tl-b small em{font-style:normal;color:var(--ua-vio);}
+.tl-b>span{font-size:16px;font-weight:800;}
+.tl-q.on .tl-b{opacity:.45;}.tl-q.on .tl-b>span{text-decoration:line-through;}
+.tl-q.now .tl-b small{color:var(--ua-vio);}
+.tl-ck{flex:none;font-size:13px;font-weight:800;border-radius:999px;padding:8px 14px;background:var(--ua-vio-soft);color:var(--ua-vio);}
+.tl-q.now .tl-ck,.tl-q.pick .tl-ck{background:var(--ua-vio);color:#fff;}
+.td-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px;}
+.td-row>*{display:flex;flex-direction:column;gap:2px;margin:0;padding:12px 14px;background:var(--ua-vio-soft);border:0;border-radius:16px;text-align:left;color:var(--ink);box-shadow:none;min-width:0;}
+.td-row small{font-size:11.5px;color:var(--sub);font-weight:700;}
+.td-row b{font-size:16px;font-weight:900;color:var(--ua-vio);}
+.td-row span{font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.rc-sc .td-bars{height:90px;}
+.rc-sc .td-bars i{background:rgba(106,63,209,.28);}.rc-sc .td-bars i.td{background:var(--ua-vio);}
+.rc-wd{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:4px;font-size:11px;color:var(--sub);text-align:center;}
+.rc-rest{margin-top:10px;background:var(--card);border-radius:12px;padding:10px 12px;font-size:12.5px;line-height:1.55;color:var(--sub);}
+.rc-rest b{display:block;color:var(--ua-vio);font-size:13.5px;}
+.rc-next{margin-top:12px;background:#fff7e8;color:#7a4a0c;border-radius:16px;padding:12px 14px;font-size:13px;display:flex;flex-direction:column;gap:2px;}
+.rc-next b{color:#1c1a22;}
+@media (prefers-color-scheme: dark){ .rc-next{background:#3a2a12;color:#f0c98a;} .rc-next b{color:#fff;} }
+/* きろくの下の MY PLAN は、続けた日・レベル・バッジだけ（クエストは「今日」にある） */
+body.uapp #mpArea .mp-h,body.uapp #mpArea .mpq,body.uapp #mpArea .mp-all,body.uapp #mpArea .mp-week,body.uapp #mpArea .mp-top,body.uapp #mpArea #mypEdit{display:none;}
+.me-list{margin-top:14px;display:grid;}
+.me-list button{display:flex;align-items:center;gap:12px;width:100%;margin:0;padding:14px 4px;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;text-align:left;color:var(--ink);font-size:20px;}
+.me-list button>span:not(.me-ar):not(.emo){flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;text-align:left;}
+body.uapp .pz-type{border:0;padding:0;}
+.me-list b{font-size:16px;font-weight:800;}
+.me-list small{font-size:12px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.pz-when{margin-left:auto;font-size:11px;letter-spacing:0;font-weight:600;}
+body.uapp .pzwrap .next-head{font-size:13px;letter-spacing:.06em;color:var(--ink);}
+body.uapp .pz-v{font-size:56px;}
+
 .ua-dot{position:absolute;top:3px;right:calc(50% - 19px);width:9px;height:9px;border-radius:50%;background:#e2475f;border:2px solid var(--card);box-sizing:content-box;}
 #uaApp .ua-bell .ua-dot{top:4px;right:5px;}
 #uaApp .ua-seg .ua-dot{top:5px;right:12px;}
@@ -3529,10 +3596,11 @@ if(gByMode) setTimeout(function(){ ckEiOn(); }, 0);   // 💜 v211: Beauty ス�
    checkin/index.html を変更したら APP_VER を上げ、CHANGELOG の先頭に
    ユーザー向けの変更点を追記する（CLAUDE.md の規約参照）。
    未読の更新があると📣の横に赤丸が付き、開くと既読になる */
-var APP_VER = 'v213';
+var APP_VER = 'v214';
 // 🙈 お知らせ（更新履歴）の表示を一時停止中（ネタバレ防止・オーナーの指示）。再開するときは false に
 var CHANGELOG_OFF = true;
 var CHANGELOG = [
+  { v: 'v214', d: '2027/01/01', items: ['💜 お客さんのアプリを作り直しました：タブは「今日・きろく・なかま・me」の4つ。「今日」は美容ポイント・時間の順のクエスト・今日の1分の3つにまとめました。', '💜 me のいちばん上に「あなたのPRYSMスコア」。きろくに「おやすみ券」の説明と「次のごほうび」、バッジ（14・21・60・100日連続、100点キープ）を足しました。', '💜 ジェッ子ちゃんのことばが増えました（季節・時間帯・DAY など）。ジェッ子ちゃんを押すと、別のことばになります。'] },
   { v: 'v213', d: '2026/12/30', items: ['🪑 DLR のリザーブ席：イベントの編集で「リザーブ席を受け付ける」にした DLR は、研修生の DLR 予約の時に「本人＋紹介者（2席）」か「本人＋紹介者＋B（3席）」の席を取れます', '取られた席は、イベントの「🪑 リザーブ席」で一覧（合計の席数）を見られます。当日の受付と本人の招待チケットにも席数が出ます'] },
   { v: 'v212', d: '2026/12/28', items: ['💜 お客さんのカード：「相談」のタブが、開いた時にしばらく出ないことがあったのを直しました。', '💜 お客さんのカード：1日の区切りを夜2時にしました。0時すぎにしたケアも、その日の分になります（来場日・DAYの日付は今までどおり）。', '💜 お客さんのカード：ラウンジの投稿欄を、いちばん上にしました。'] },
   { v: 'v211', d: '2026/12/25', items: ['💜 Beauty（お客さんのカード・Beauty スタッフ）：絵文字を、紫の線のアイコンにしました。どのスマホでも同じ見た目になります。'] },
@@ -5020,7 +5088,7 @@ function renderPrysm(c){
   var h = ckPrysmHist(c);
   var bindSelf = function(){ var bz = el.querySelector('[data-pzself]'); if(bz) bz.onclick = function(){ ckPzSelfModal(c); }; };   // 💜 v144
   if(!h.length){
-    el.innerHTML = '<div class="pzwrap"><div class="next-head">PRYSMiO</div>'
+    el.innerHTML = '<div class="pzwrap"><div class="next-head">あなたのPRYSMスコア</div>'
       + (ckPzSelf(c) ? '<p class="pz-empty">今日の会場で測ったら、測定器に出た数字を入れてね。ここに<b>あなたの色</b>が出ます。</p>'
         : '<p class="pz-empty">まだ測っていません。次のDAYの会場で測ると、ここに<b>あなたの色</b>が出ます。</p>')
       + ckPzSelfBtn(c) + '</div>';
@@ -5032,14 +5100,13 @@ function renderPrysm(c){
   var frac = nx ? Math.max(0, Math.min(1, (cur.v - b.min) / (nx.b.min - b.min))) : 1;
   var pos = Math.min(100, (i + frac) / n * 100);
   el.innerHTML = '<div class="pzwrap' + (nx ? '' : ' plat') + '" style="--pz:' + b.c + ';">'
-    + '<div class="next-head">PRYSMiO</div>'
+    + '<div class="next-head">あなたのPRYSMスコア<small class="pz-when">' + (cur.d ? esc(ckMd(cur.d)) + ' の測定' : '') + '</small></div>'
     + '<div class="pz-now"><span class="pz-v mono">' + cur.v.toLocaleString() + '</span>' + ckPrysmChip(cur.v) + '</div>'
     + (prev ? '<div class="pz-diff">前回 ' + prev.v.toLocaleString() + ' から <b>' + (cur.v - prev.v >= 0 ? '+' : '−') + Math.abs(cur.v - prev.v).toLocaleString() + '</b></div>' : '<div class="pz-diff">はじめての測定です</div>')
     + '<div class="pz-bar" aria-hidden="true">' + CK_PRYSM.map(function(x, j){ return '<i style="background:' + x.c + ';' + (j > i ? 'opacity:.28;' : '') + '"></i>'; }).join('')
     + '<b style="left:' + pos.toFixed(1) + '%;"></b></div>'
     + '<div class="pz-next">' + (nx ? esc(nx.b.n) + 'まで あと <b>' + nx.need.toLocaleString() + '</b>' : '🏅 最高の色、プラチナメダリオンです') + '</div>'
-    + (function(){ var ty = ckTypeOf(cur.v); return ty.name ? '<div class="pz-type"><small>あなたは</small><b>' + esc(b.n) + 'タイプ「' + esc(ty.name) + '」</b><span>' + esc(ty.sub) + '</span>'
-        + (gUa ? '<button type="button" id="pzShare">✨ シェア画像を作る</button>' : '') + '</div>' : ''; })()   // 💜 v174
+    + (gUa ? '<div class="pz-type"><button type="button" id="pzShare">✨ シェア画像を作る</button></div>' : '')   // 💜 v214: タイプの名前と説明はなくした（数値だけ）
     + (h.length > 1 ? '<div class="pz-hist">' + h.slice(-6).reverse().map(function(r){
         return '<div><span class="mono">' + esc((r.d || '').slice(5).replace('-', '/')) + '</span><span class="dot" style="background:' + ckPrysmBand(r.v).c + ';"></span><b class="mono">' + r.v.toLocaleString() + '</b><span class="nm">' + esc(r.name) + '</span></div>';
       }).join('') + '</div>' : '')
@@ -5121,10 +5188,30 @@ function mpBadges(c, plan, st){
     ['plan', '📝', 'プランを始めた', !!(plan && plan.course)],
     ['s3', '🔥', '3日連続', st.best >= 3],
     ['s7', '💪', '7日連続', st.best >= 7],
+    ['s14', '🌿', '14日連続', st.best >= 14],   // 💜 v214: 7日と30日の間（T-020）
+    ['s21', '🌸', '21日連続', st.best >= 21],
     ['s30', '👑', '30日連続', st.best >= 30],
+    ['s60', '💎', '60日連続', st.best >= 60],
+    ['s100', '🏅', '100日連続', st.best >= 100],
+    ['k7', '⭐', '100点を7日キープ', mpKeepBest(plan) >= 7],   // 💜 v214: 100点のあとも（T-020）
+    ['k30', '🌟', '100点を30日キープ', mpKeepBest(plan) >= 30],
     ['t50', '✨', 'チェック50回', st.total >= 50],
     ['amb', '👑', 'アンバサダー', st.best >= 30 && v >= 3 && Object.keys(c || {}).some(function(k){ return k.indexOf('inv_') === 0 && c[k] && c[k].n; })]   // 💜 v174: 30日続いた・3回来場・友だちが来てくれた
   ];
+}
+// 💜 v214: 100点がいちばん長く続いた日数（この120日の中）
+function mpKeepBest(plan){
+  if(!plan || !plan.days) return 0;
+  var t = ckCareDay(), best = 0, run = 0;
+  for(var i = 119; i >= 0; i--){ var d = mpAddDays(t, -i); if(mpScore(plan, d) >= 100){ run++; if(run > best) best = run; } else run = 0; }
+  return best;
+}
+// 💜 v214: 次のごほうび（まだのバッジのうち、近い2つ）：[名前, あと何日]
+function mpNextBadges(c, plan, st, today){
+  var a = [], kb = mpKeepBest(plan), kp = mpKeep(plan, today);
+  [3, 7, 14, 21, 30, 60, 100].some(function(n){ if(st.best < n){ a.push([n + '日連続', n - st.streak]); return true; } return false; });
+  [7, 30].some(function(n){ if(kb < n){ if(kp > 0 || mpScore(plan, today) >= 80) a.push(['100点を' + n + '日キープ', n - kp]); return true; } return false; });
+  return a.slice(0, 2);
 }
 var gMp = null;   // { token, c, plan }
 function renderMyPlan(c, token){
@@ -5281,6 +5368,102 @@ var CK_PAL = {
   // 💜 v173: なかよし度（チェックした数で上がる）。[必要なチェックの数, 名前]
   grow: [[0, 'はじめまして'], [15, 'なかよし'], [45, 'しんゆう'], [90, 'ずっといっしょ'], [180, 'さいこうの相棒']]
 };
+/* 💜 v214: ジェッ子ちゃんのことば（場面ごとに5〜10文・全部で約150文）。{name}{n}{r}{d}{k} は名前・できた数・残り・続けた日・100点の日数。
+   効果を言い切ることば（「シミが消える」など）は入れない。習慣・気分・季節の話だけ */
+var CK_PAL_LINES = {
+  start: ['今日の1つめ、いっしょにやってみよう！', 'まずは1つだけ。できたらチェックしてね', '今日もいっしょにがんばろう！', '小さな1つが、明日の自分をつくるよ', 'むりせず、できるところからね',
+    '今日はどれからやる？ いちばん簡単なのからでOK', '今日もあえてうれしい！1つめ、いこう', 'チェックすると、ポイントがたまるよ', '続けるコツは、がんばりすぎないこと', '今日のきみも、ちゃんとえらいよ', '1つできたら、{name}に教えてね'],
+  part: ['{n}こできたね！あと{r}こ！', 'いい調子！あと{r}こだよ', 'ナイス！のこり{r}こ', 'その調子！あと{r}こで今日はおしまい', '{n}こクリア！つぎの時間帯もいっしょにね',
+    'ちゃんと続いてるね。あと{r}こ！', 'えらい！残りも、あとで思い出してね', '半分くらいかな？あと{r}こで100点に近づくよ', 'いいペース！{name}もいっしょにがんばる'],
+  all: ['今日のクエスト、全部できた！えらい！', '今日もばっちり！また明日ね', 'すごい！{d}日つづいてるよ', '全部できたね。今日の自分に拍手！', 'おつかれさま！ゆっくり休んでね',
+    'ぜんぶクリア！明日もこの調子で', '今日もやりきったね。{name}もうれしい！', '全部できた日は、気持ちがいいね', 'ばっちり！今日の1分も読んでみる？', '今日のケアはおしまい。また明日ね'],
+  week: ['今週の目標クリア！すごい！', '今週の目標、達成だよ！この調子！', '目標クリア！今週のがんばりは、きろくで見られるよ'],
+  back: ['おかえり！また会えてうれしい。今日は1つだけやってみよう', 'ひさしぶり！今日は「まずはこれ」の1つだけでいいよ', 'また来てくれてありがとう。ゆっくり再スタートしよう',
+    'お休みしてもだいじょうぶ。今日からまたいっしょにね', 'おかえり！1つできたら、それで十分だよ'],
+  rest: ['昨日は「おやすみ券」を使ったよ。今日からまたいっしょにがんばろう', 'おやすみ券で、続けた日数はつながってるよ。今日は1つやろう', '昨日はおやすみ券でお休みの日。今日はまた1つずつね'],
+  ms: ['{d}日連続！ここまで続けたのは、本当にすごいこと', '{d}日続いたね！新しいバッジが増えたよ', '祝 {d}日連続！{name}も鼻が高いよ', '{d}日目、おめでとう！きろくでバッジを見てね'],
+  keep: ['{k}日連続で100点！このリズム、すっかり自分のものだね', '100点キープ {k}日目！さすが！', '今日も100点！{k}日続いてるよ', '100点が{k}日。毎日の積み重ねが、かっこいい',
+    '100点キープ中！明日もこのままいこう', '{k}日連続の100点。次のごほうびまで、もう少し', '100点の日が続くと、{name}もわくわくする！', 'キープ{k}日目。この習慣、ずっと続けたいね'],
+  dayEve: ['明日は DAY だね！会場で、今のがんばりを見てもらおう', '明日は DAY！今日のクエストも、いつもどおりにね', 'いよいよ明日は DAY。PRYSMの測定、楽しみだね'],
+  dayToday: ['今日は DAY！会場で会えるのを楽しみにしてるね', 'DAY の日だよ！受付のQRは右上からすぐ出せるよ', '今日は DAY。測ったスコアは me で見られるよ'],
+  dayAfter: ['昨日の DAY、おつかれさま！今日からまた1つずつね', 'DAY で聞いたこと、今日のクエストで試してみよう', 'DAY のあとも、いつものリズムでいこう', 'DAY で会えてうれしかった！また次もね'],
+  pzUp: ['PRYSMのスコア、前より上がってたよ！毎日のチェックが形になってきたね', '色が上がったね！me でスコアを見てみて', 'スコアアップ、おめでとう！この調子で続けよう', 'スコアが上がったね。次の DAY でどうなるか楽しみ！'],
+  slot: {
+    am: ['おはよう！朝のクエストからいこう', '朝の1つで、今日がいい日になりそう', '起きたら、まずは朝のクエスト！', 'おはよう。朝の光をあびて、1日をはじめよう', '朝のうちに1つできると、気持ちがいいね'],
+    noon: ['お昼だね。ひと休みのついでに1つどう？', 'ランチのあとに、昼のクエスト！', '午後もいっしょにがんばろう', 'ちょっと立って、体をのばしてみよう', 'お昼の1つ、忘れずにね'],
+    pm: ['おかえりなさい。夜のクエスト、いっしょにやろう', '夜のケアの時間だよ', '今日もおつかれさま。あと少しだけがんばろう', 'お風呂のあとに、夜のクエスト！', '夜の1つで、今日を気持ちよく終えよう'],
+    bed: ['寝る前のクエスト、やってから休もう', 'そろそろおやすみの時間。最後の1つ！', '今日の自分に、ありがとうって言ってから寝よう', 'スマホを置く前に、チェックしてね', 'ぐっすり眠るのも、大事なケアだよ']
+  },
+  season: {
+    1: ['冬の空気は乾燥しやすいね。夜の保湿をいっしょにやろう', '新しい年のはじまり。今年もいっしょに続けよう', '寒い朝は、白湯で体をあたためよう', '1月は目標を決めるのにぴったりの月だね'],
+    2: ['まだまだ寒いね。温かい飲み物でひと息ついてね', '乾燥の季節、手もとのケアもわすれずに', 'もうすぐ春。今のがんばりが春につながるよ'],
+    3: ['春が近づいてきたね。新しいことを始めるのにいい季節', '季節の変わり目は、いつもよりていねいにね', '3月はあたたかい日と寒い日が交互にくるね'],
+    4: ['新しい季節！気分もあらたに続けよう', '春の日ざしは思ったより強いよ。日焼け対策もね', '春は出かけたくなるね。歩くクエストにぴったり'],
+    5: ['風が気持ちいい季節。外を歩いてみよう', '連休のあとも、いつものリズムでね', '5月は日ざしが強くなるよ。日焼け止めを忘れずに'],
+    6: ['雨の日が多いね。おうちでできるクエストからやろう', 'じめじめする季節は、さっぱりケアで気持ちよく', '梅雨でも、毎日の1つは変わらずにね'],
+    7: ['暑くなってきたね。水分をこまめにとろう', '夏本番！汗をかいたら、ケアもていねいにね', '冷たいものの取りすぎに気をつけてね'],
+    8: ['暑い日が続くね。むりせず、できる1つを', '夏の夜は、ぐっすり眠れるように工夫してみよう', '日ざしが強い日は、外を歩く時間をずらしてもOK'],
+    9: ['夏のつかれが出やすい季節。ゆっくり休んでね', '朝晩すずしくなってきたね。歩くのにいい季節', '季節の変わり目、いつものケアを大切に'],
+    10: ['秋は新しい習慣を始めるのにいい季節だよ', '空気が乾いてきたね。保湿をしっかりね', '食欲の秋。野菜も1皿プラスしてみよう'],
+    11: ['寒くなってきたね。体をあたためて過ごそう', '乾燥が気になる季節。夜のケアをていねいに', '日が短くなってきたね。早めに休むのもケアだよ'],
+    12: ['今年もあと少し。ここまで続けた自分をほめよう', '寒い夜は、あたたかくしてぐっすり眠ろう', '忙しい12月も、1つだけは続けよう', '年末は予定がいっぱい。できる1つで十分だよ']
+  },
+  wday: {
+    1: ['月曜日！今週もいっしょにがんばろう', '新しい1週間のはじまり。今週の目標は何日？'],
+    3: ['週のまんなか、水曜日。ここまでよくがんばってるね'],
+    5: ['金曜日！今週の目標まで、あと少しかな？', '週末の前に、今週のがんばりを見てみよう'],
+    0: ['日曜日。今週のまとめができてるよ', '今週もおつかれさま。来週も1つずつね']
+  },
+  ev: {   // 'MMDD-MMDD': [ことば…]
+    '0101-0103': ['あけましておめでとう！今年もいっしょにケアしよう', 'お正月も、1つだけは続けよう。今年の1日目！'],
+    '0210-0214': ['もうすぐバレンタイン。自分にもごほうびをあげてね'],
+    '0301-0303': ['ひなまつり！自分をいたわる日にしよう'],
+    '0510-0514': ['母の日が近いね。大切な人にも、ありがとうを伝えよう'],
+    '0707-0707': ['今日は七夕！今年の願いごとは何にする？'],
+    '1031-1031': ['ハロウィン！楽しい日も、寝る前のケアはわすれずに'],
+    '1224-1225': ['メリークリスマス！今年がんばった自分にプレゼントを'],
+    '1228-1231': ['今年もおつかれさま！来年もいっしょに続けよう', '年末だね。ここまで続けた日数を、きろくで見てみよう']
+  }
+};
+var CK_PAL_MS = [3, 7, 14, 21, 30, 60, 100, 150, 200, 365];
+// 💜 v214: 今の場面で、ことばを1つ選ぶ。強い順：おかえり・おやすみ券 → 節目 → 100点キープ → DAY・測定 → 行事 → 進み具合（時間帯・季節・曜日もまぜる）
+//   同じ日・同じ場面なら同じことば（開き直しても変わらない）。この7日に出したことばは、なるべく出さない。tap=押した時は別のことばに
+function ckPalLine(x){
+  var L = CK_PAL_LINES, st = x.st || {}, t = x.today || ckCareDay(), yd = x.yd || mpAddDays(t, -1), pool = [], key = '';
+  var c = (gUa && gUa.c) || {}, nx = gUa && gUa.next, now = new Date(), md = ('0' + (now.getMonth() + 1)).slice(-2) + ('0' + now.getDate()).slice(-2);
+  var kp = x.plan ? mpKeep(x.plan, t) : 0, sc = x.plan ? mpScore(x.plan, t) : 0, ph = ckPrysmHist(c), pl = ph[ph.length - 1], pv = ph[ph.length - 2];
+  var ev = null; Object.keys(L.ev).forEach(function(r){ var a = r.split('-'); if(md >= a[0] && md <= a[1]) ev = L.ev[r]; });
+  if(x.away >= 3 && !x.done){ key = 'back'; pool = L.back; }
+  else if(!x.done && (st.rest || []).indexOf(yd) >= 0){ key = 'rest'; pool = L.rest; }
+  else if(!x.left && CK_PAL_MS.indexOf(st.streak) >= 0){ key = 'ms'; pool = L.ms; }
+  else if(sc >= 100 && kp > 1){ key = 'keep'; pool = L.keep; }
+  else if(nx && nx.date === todayStr()){ key = 'dayToday'; pool = L.dayToday; }
+  else if(nx && nx.date === mpAddDays(todayStr(), 1)){ key = 'dayEve'; pool = L.dayEve; }
+  else if(c.lastVisit && c.lastVisit.d === mpAddDays(todayStr(), -1)){ key = 'dayAfter'; pool = L.dayAfter; }
+  else if(pl && pv && pl.v > pv.v && pl.d && ckYmdDays(pl.d, todayStr()) <= 3){ key = 'pzUp'; pool = L.pzUp; }
+  else if(ev && !x.done){ key = 'ev' + md; pool = ev; }
+  else if(!x.left){ key = st.wk === x.wkGoal ? 'week' : 'all'; pool = (st.wk === x.wkGoal ? L.week : []).concat(L.all, L.season[now.getMonth() + 1] || []); }
+  else {
+    var sl = L.slot[mpSlotNow()] || [], se = L.season[now.getMonth() + 1] || [], wd = L.wday[now.getDay()] || [];
+    key = x.done ? 'part' : 'start'; pool = x.done ? L.part : L.start.concat(sl, se, wd);   // 途中の時は、のこりの数の話だけ
+  }
+  if(!pool.length) pool = L.start;
+  var seen = {}, td = null;
+  try{ seen = JSON.parse(localStorage.getItem('bci_pal_seen') || '{}') || {}; td = JSON.parse(localStorage.getItem('bci_pal_td') || 'null'); }catch(e){}
+  var fill = function(s){ return String(s).replace(/\{(\w+)\}/g, function(m, k){ return k === 'name' ? CK_PAL.name : k === 'n' ? (x.done || 0) : k === 'r' ? (x.left || 0) : k === 'd' ? (st.streak || 0) : k === 'k' ? kp : ''; }); };
+  var pick = null;
+  if(!x.tap && td && td.d === t && td.k === key && pool.indexOf(td.s) >= 0) pick = td.s;
+  if(pick === null){
+    var cut = mpAddDays(t, -7), fresh = pool.filter(function(s){ return !(seen[s] && seen[s] > cut) && !(x.tap && td && td.s === s); });
+    if(!fresh.length) fresh = pool.filter(function(s){ return !(x.tap && td && td.s === s); });
+    if(!fresh.length) fresh = pool;
+    pick = fresh[x.tap ? Math.floor(Math.random() * fresh.length) : (+t.replace(/-/g, '') + key.length) % fresh.length];
+    seen[pick] = t;
+    Object.keys(seen).forEach(function(k){ if(seen[k] < cut) delete seen[k]; });
+    try{ localStorage.setItem('bci_pal_seen', JSON.stringify(seen)); localStorage.setItem('bci_pal_td', JSON.stringify({ d: t, k: key, s: pick })); }catch(e){}
+  }
+  return fill(pick);
+}
 // なかよし度：{ lv, name, next（次までのチェックの数・最高なら 0） }
 function ckPalLv(total){
   var g = CK_PAL.grow || [[0, '']], i = 0;
@@ -5354,6 +5537,7 @@ function ckUaToday(){
       + '<p class="ua-p" style="text-align:center;">なりたい私・コース・毎日のクエストを決めます</p>';
     $('tdStart').onclick = ckObOpen;
     ckUaAppBadge(0);
+    ckUaRec(plan, null); ckUaMeList(plan);
     return;
   }
   var qs = mpQs(plan), done = ((plan.days || {})[today] || []).filter(function(k){ return qs.some(function(q){ return q[0] === k; }); });
@@ -5361,53 +5545,23 @@ function ckUaToday(){
   Object.keys(plan.days || {}).forEach(function(k){ if(k < today && (plan.days[k] || []).length && k > last) last = k; });
   var away = last ? ckYmdDays(last, today) : 0;
   var yd = mpAddDays(today, -1), wkGoal = +plan.wk || 4;
-  var line = !done.length ? (away >= 3 ? ckPalSay('back') : st.rest.indexOf(yd) >= 0 ? ckPalSay('rest') : ckPalSay('start')) : left ? ckPalSay('part', { n: done.length, r: left }) : (st.wk === wkGoal ? ckPalSay('week') : ckPalSay('all', { d: st.streak }));
+  var line = ckPalLine({ plan: plan, st: st, done: done.length, left: left, away: away, yd: yd, wkGoal: wkGoal, today: today });
   var ph = ckPrysmHist(gUa.c), rb = ph.length ? ckPrysmBand(ph[ph.length - 1].v).c : '', pl = ckPalLv(st.total);
-  var h = '<div class="td-hero' + (gUa.cheer ? ' pop' : '') + '">' + ckPalImg('', rb) + '<div class="td-bub">' + esc(line)
-    + '<small class="td-lv">' + esc(CK_PAL.name) + 'との なかよし度 Lv.' + pl.lv + '「' + esc(pl.name) + '」' + (pl.next ? '・次まで ' + pl.next + 'チェック' : '') + '</small></div></div>';
+  // 💜 v214: 「今日」は3つのかたまり（① 今日の美容ポイント＋ジェッ子ちゃん ② 時間の順のクエスト ③ 今日の1分・次のDAY）。ほかは「きろく」へ
+  var sc = mpScore(plan, today), scY = mpScore(plan, yd), kp = mpKeep(plan, today);
+  var h = '<div class="th' + (gUa.cheer ? ' pop' : '') + '"><div class="th-lb">今日の美容ポイント<span>' + esc(ckMd(today)) + '</span></div>'
+    + '<div class="th-n"><b class="mono">' + sc + '</b><span>/ 100</span>' + (sc >= 100 && kp > 1 ? '<em>100点キープ ' + kp + '日目</em>' : '') + '</div>'
+    + '<div class="th-bar"><i style="width:' + Math.min(100, sc) + '%;"></i></div>'
+    + (!done.length && !sc && scY ? '<p class="th-y">昨日は <b>' + scY + '</b> 点。今日も1つ目からいこう！</p>' : '')
+    + '<button type="button" class="th-say" id="tdSay" aria-label="' + esc(CK_PAL.name) + 'のことば（押すと別のことば）">' + ckPalImg('', rb) + '<span class="td-bub"><span id="tdSayT">' + esc(line) + '</span>'
+    + '<small class="td-lv">' + esc(CK_PAL.name) + 'との なかよし度 Lv.' + pl.lv + '「' + esc(pl.name) + '」' + (pl.next ? '・次まで ' + pl.next + 'チェック' : '') + '</small></span></button></div>';
   gUa.cheer = false;
-  // 💜 v175: 週のまとめができた（日曜＝今週・月〜水＝先週。開いたら出なくなる）
+  // 週のまとめができた（日曜＝今週・月〜水＝先週。開いたら出なくなる）は、細い1行で
   var wsW = mpWeekSumW0(plan, today), wsS = ckWsShow(plan, today), wsL = wsW && wsW === mpWeekKey(today) ? '今週' : '先週';
-  if(wsS){ var wr = mpWeekSum(plan, wsS); h += '<div class="ua-cd td-wsc" id="tdWsC"><div class="ua-lb">📊 ' + wsL + 'のまとめができたよ</div><b class="td-7t">' + wr.n + '日できた<small>（目標は週' + wr.goal + '日）</small></b><p class="ua-p">タップして見る</p></div>'; }
-  // 💜 v173: 今週の目標（月〜日）とおやすみ券
-  var w0 = mpWeekKey(today), wdn = ['月', '火', '水', '木', '金', '土', '日'], wd = [];
-  for(var wi = 0; wi < 7; wi++){ var dd = mpAddDays(w0, wi); wd.push('<i class="' + (((plan.days || {})[dd] || []).length ? 'on' : st.rest.indexOf(dd) >= 0 ? 'rest' : dd === today ? 'td' : '') + '">' + wdn[wi] + '</i>'); }
-  h += '<div class="ua-cd td-wk"><div class="ua-lb">今週の目標<em>' + st.wk + ' / ' + wkGoal + '日</em></div><div class="td-dots">' + wd.join('') + '</div>'
-    + (st.wk >= wkGoal ? '<b class="td-7t">🎉 今週の目標クリア！</b>' : '<p class="ua-p">あと' + (wkGoal - st.wk) + '日で今週の目標クリア</p>')
-    + '<p class="ua-p td-rest">🛌 おやすみ券：' + (st.restWeek ? '今週は使ったよ' : '今週あと1枚（1日だけ休んでも、連続はつながる）') + '</p>'
-    + (wsW ? '<button type="button" class="ua-btn td-wsb" id="tdWs">📊 ' + wsL + 'のまとめ</button>' : '') + '</div>';
-  // 💜 v173: おかえり（3日以上あいた時は、今日は1つだけ）
+  if(wsS){ var wr = mpWeekSum(plan, wsS); h += '<button type="button" class="td-line" id="tdWsC">📊 ' + wsL + 'のまとめができたよ<b>' + wr.n + '日できた</b><span class="td-ar">›</span></button>'; }
+  // おかえり（3日以上あいた時は、今日は1つだけ）
   var back = away >= 3 && !done.length;
-  if(back) h += '<div class="ua-cd td-back"><b class="td-7t">おかえり！</b><p class="ua-p">今日は1つだけでOK。いちばん上の1つをやってみよう</p></div>';
-  // 💜 v173: バディの今日・あなたの投稿への 👏
-  var soc = [];
-  if(gBd && gBd.token === gUa.token && gBd.me){
-    var bn = (gBd.me.list || []).filter(function(b){ var x = gBd.sums[b.k]; return x && x.td === today; }).map(function(b){ return (gBd.sums[b.k].n || b.n || '').split(/\s+/).pop(); });
-    if(bn.length) soc.push('<div class="td-soc" data-go="friends" data-gos="buddy">👯 バディの' + esc(bn.slice(0, 2).join('さん・')) + 'さん' + (bn.length > 2 ? 'ほか' + (bn.length - 2) + '人' : '') + 'が今日できたよ</div>');
-  }
-  if(gLg && gLg.token === gUa.token){
-    var me = String((gUa.c || {}).no || ''), cl = 0;
-    (gLg.list || []).forEach(function(p){ if(p.uid === me) cl += +p.claps || 0; });
-    if(cl) soc.push('<div class="td-soc" data-go="friends" data-gos="lounge">👏 あなたの投稿に ' + cl + 'こ届いているよ</div>');
-  }
-  h += soc.join('');
-  // 💜 v174: 今日の美容ポイント（まだ始めていない日は、昨日の結果発表）
-  var sc = mpScore(plan, today), scY = mpScore(plan, yd), bars = [];
-  for(var si = 6; si >= 0; si--){ var sd = mpAddDays(today, -si), sv = mpScore(plan, sd); bars.push('<i style="height:' + Math.max(4, sv) + '%;"' + (sd === today ? ' class="td"' : '') + ' title="' + esc(ckMd(sd)) + ' ' + sv + '"></i>'); }
-  if(!done.length && !ckLesRead(today) && scY) h += '<div class="ua-cd td-sc td-res"><div class="ua-lb">昨日の結果発表</div><div class="td-scn"><b class="mono">' + scY + '</b><span>点</span>'
-    + (mpScore(plan, mpAddDays(today, -2)) ? '<em>' + (scY - mpScore(plan, mpAddDays(today, -2)) >= 0 ? '+' : '') + (scY - mpScore(plan, mpAddDays(today, -2))) + '（その前の日から）</em>' : '') + '</div><div class="td-bars">' + bars.join('') + '</div><p class="ua-p">今日も1つ目からいこう！</p></div>';
-  else h += '<div class="ua-cd td-sc"><div class="ua-lb">今日の美容ポイント</div><div class="td-scn"><b class="mono">' + sc + '</b><span>/ 100</span></div><div class="td-bars">' + bars.join('') + '</div></div>';
-  // 💜 v174: 1日1分
-  var les = ckLesOf(plan);
-  h += '<div class="ua-cd td-les" id="tdLes"><div class="ua-lb">今日の1分<em>' + (ckLesRead(today) ? '読んだ ✓' : '+10ポイント') + '</em></div><b class="td-7t">' + esc(les.t) + '</b></div>';
-  // 💜 v174: 今月のチャレンジ（スタッフが決めた時だけ）
-  var ch = gMpChal, mo = today.slice(0, 7);
-  if(ch && ch.m === mo && ch.t && ch.g){
-    var cn = mpChalDays(plan, mo);
-    h += '<div class="ua-cd td-ch"><div class="ua-lb">今月のチャレンジ<em>' + Math.min(cn, ch.g) + ' / ' + ch.g + '日</em></div><b class="td-7t">' + esc(ch.t) + '</b>'
-      + '<div class="mp-lvbar"><i style="width:' + Math.min(100, Math.round(cn / ch.g * 100)) + '%;"></i></div>'
-      + (cn >= ch.g ? '<p class="ua-p">🎉 チャレンジ達成！</p>' : '<p class="ua-p">今月チェックした日が ' + ch.g + '日になると達成</p>') + '</div>';
-  }
+  if(back) h += '<div class="ua-cd td-back"><b class="td-7t">おかえり！</b><p class="ua-p">今日は1つだけでOK。「まずはこれ」の1つをやってみよう</p></div>';
   // はじめの7日
   var e7 = mp7Event(plan);
   if(e7) h += '<div class="ua-cd td-7"><div class="ua-lb">はじめの7日<em>' + e7.n + '日目</em></div><div class="td-dots">'
@@ -5416,37 +5570,99 @@ function ckUaToday(){
     + (e7.go ? '<button type="button" class="ua-btn" data-go="friends" data-gos="' + e7.go + '">見てみる</button>' : '')
     + (e7.a2 ? '<button type="button" class="ua-btn" id="td7A2">やり方を見る</button>' : '')
     + (e7.push && ckPushState(gUa.c) === 'off' ? '<button type="button" class="ua-btn" id="td7Push">通知を受け取る</button>' : '') + '</div>';
-  // 次のDAY・目標の日まで
-  var nx = gUa.next, cd = [];
-  if(nx && nx.date >= todayStr()) cd.push('<div><small>次のDAYまで</small><b class="mono">' + (nx.date === todayStr() ? '今日' : 'あと' + ckYmdDays(todayStr(), nx.date) + '日') + '</b></div>');
-  if(plan.by && plan.by >= today) cd.push('<div><small>' + esc(plan.why || '目標') + '</small><b class="mono">あと' + ckYmdDays(today, plan.by) + '日</b></div>');
-  cd.push('<div><small>つづいている日</small><b class="mono">' + st.streak + '日</b></div>');
-  h += '<div class="td-cd">' + cd.join('') + '</div>';
-  // 時間帯ごとのクエスト（今の時間帯が上）
-  var now = mpSlotNow(), order = MP_SLOTS.slice(), ni = 0, pickDone = false;
-  MP_SLOTS.forEach(function(s, i){ if(s[0] === now) ni = i; });
-  order = order.slice(ni).concat(order.slice(0, ni));
-  var len = 163.4;
-  h += '<div class="ua-cd td-q"><div class="td-qh"><svg class="ua-ring" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26" fill="none" stroke="var(--line)" stroke-width="7"/>'
-    + '<circle cx="32" cy="32" r="26" fill="none" stroke="var(--ua-or)" stroke-width="7" stroke-linecap="round" transform="rotate(-90 32 32)" stroke-dasharray="' + len + '" stroke-dashoffset="' + (len * (1 - done.length / qs.length)).toFixed(1) + '"/>'
-    + '<text x="32" y="37" text-anchor="middle">' + done.length + '/' + qs.length + '</text></svg><div><b>今日のクエスト</b><small>' + esc(co.n) + '</small></div></div>'
+  // ② 今日のクエスト：朝 → 昼 → 夜 → 寝る前 の時間の順（今の時間帯が目立つ）
+  var now = mpSlotNow(), pickDone = false;
+  h += '<div class="td-q"><div class="td-qh"><b>今日のクエスト</b><small>' + done.length + ' / ' + qs.length + '・' + esc(co.n) + '</small></div>'
     // 💜 v210: ホーム画面から開いていて、のこりがある時は、アイコンの数字の意味を出す（Slack T-015）
-    + (left && ckIsStandalone() ? '<p class="td-badge" id="tdBadge">アイコンの数字「' + left + '」は、今日のこりのクエストの数です。全部チェックすると消えます。</p>' : '');
-  order.forEach(function(s){
+    + (left && ckIsStandalone() ? '<p class="td-badge" id="tdBadge">アイコンの数字「' + left + '」は、今日のこりのクエストの数です。全部チェックすると消えます。</p>' : '')
+    + '<div class="tl">';
+  MP_SLOTS.forEach(function(s){
     var L = qs.filter(function(q){ return mpSlotOf(plan, q[0]) === s[0]; });
     if(!L.length) return;
-    h += '<div class="td-slot' + (s[0] === now ? ' now' : '') + '"><span class="td-sl">' + s[2] + ' ' + s[1] + (s[0] === now ? '<em>いま</em>' : '') + '</span>'
-      + L.map(function(q){ var on = done.indexOf(q[0]) >= 0, pk = back && !pickDone; if(pk) pickDone = true; return '<button type="button" class="ua-q td-qb' + (on ? ' on' : '') + (pk ? ' pick' : '') + '" data-uq="' + q[0] + '" aria-pressed="' + on + '"><i>' + (on ? '✓' : '') + '</i><span>' + esc(q[1]) + '</span>' + (pk ? '<em>まずはこれ</em>' : '') + '</button>'; }).join('') + '</div>';
+    L.forEach(function(q){
+      var on = done.indexOf(q[0]) >= 0, pk = back && !pickDone && !on; if(pk) pickDone = true;
+      h += '<button type="button" class="ua-q td-qb tl-q' + (on ? ' on' : '') + (s[0] === now ? ' now' : '') + (pk ? ' pick' : '') + '" data-uq="' + q[0] + '" aria-pressed="' + on + '">'
+        + '<i>' + (on ? '✓' : '') + '</i><span class="tl-b"><small>' + s[1] + (s[0] === now ? '<em>いま</em>' : '') + (pk ? '<em>まずはこれ</em>' : '') + '</small><span>' + esc(q[1]) + '</span></span>'
+        + (on ? '' : '<span class="tl-ck">できた</span>') + '</button>';
+    });
   });
-  h += '</div>';
+  h += '</div></div>';
   if(!left) h += '<div class="td-all">🎉 今日のクエストは全部できました' + (gBd && gBd.token === gUa.token && gBd.me && (gBd.me.list || []).length ? '<small>バディにも「今日できた」が届いています</small>' : '') + '</div>';
+  // ③ 今日の1分・次のDAY
+  var les = ckLesOf(plan), nx = gUa.next;
+  h += '<div class="td-row"><button type="button" id="tdLes"><small>今日の1分</small><b>' + (ckLesRead(today) ? '読んだ ✓' : '+10ポイント') + '</b><span>' + esc(les.t) + '</span></button>'
+    + '<div><small>次のDAYまで</small><b>' + (nx && nx.date >= todayStr() ? (nx.date === todayStr() ? '今日' : 'あと' + ckYmdDays(todayStr(), nx.date) + '日') : '—') + '</b><span>' + (nx && nx.date >= todayStr() ? esc(ckMd(nx.date)) : 'まだ決まっていません') + '</span></div></div>';
   el.innerHTML = h;
   if($('td7A2')) $('td7A2').onclick = ckA2hsHowModal;
   if($('tdLes')) $('tdLes').onclick = ckLesOpen;   // 💜 v174
-  if($('tdWs')) $('tdWs').onclick = function(){ ckWsOpen(wsW); };   // 💜 v175
   if($('tdWsC')) $('tdWsC').onclick = function(){ ckWsOpen(wsS); };
   if($('td7Push')) $('td7Push').onclick = function(){ $('td7Push').disabled = true; ckPushToggle(gUa.c, gUa.token, true, function(){ renderUserNews(gUa.c, gUa.token); ckUaToday(); }); };
+  // 💜 v214: ジェッ子ちゃんを押すと、別のことば
+  if($('tdSay')) $('tdSay').onclick = function(){ var t = $('tdSayT'); if(t) t.textContent = ckPalLine({ plan: plan, st: st, done: done.length, left: left, away: away, yd: yd, wkGoal: wkGoal, today: today, tap: true }); };
   ckUaAppBadge(left);
+  ckUaRec(plan, co, st, today, wsW, wsL);
+  ckUaMeList(plan);
+}
+// 100点を続けた日数（今日が100点なら今日から、まだなら昨日から数える）
+function mpKeep(plan, today){
+  var d = mpScore(plan, today) >= 100 ? today : mpAddDays(today, -1), n = 0;
+  while(n < 400 && mpScore(plan, d) >= 100){ n++; d = mpAddDays(d, -1); }
+  return n;
+}
+// 💜 v214: 「きろく」：7日の美容ポイント・今週の目標とおやすみ券・次のごほうび・バディ・チャレンジ・続けた日／レベル／バッジ（MY PLAN の下半分）
+function ckUaRec(plan, co, st, today, wsW, wsL){
+  var el = $('uaRec'); if(!el || !gUa) return;
+  if(!co){ el.innerHTML = '<p class="ua-p">「今日」で はじめの準備をすると、ここに きろくが出ます。</p>'; return; }
+  var wkGoal = +plan.wk || 4, bars = [], wdn = ['日', '月', '火', '水', '木', '金', '土'], lab = [];
+  for(var si = 6; si >= 0; si--){ var sd = mpAddDays(today, -si), sv = mpScore(plan, sd), p = sd.split('-'); bars.push('<i style="height:' + Math.max(4, sv) + '%;"' + (sd === today ? ' class="td"' : '') + ' title="' + esc(ckMd(sd)) + ' ' + sv + '"></i>'); lab.push('<span>' + wdn[new Date(+p[0], +p[1] - 1, +p[2]).getDay()] + '</span>'); }
+  var h = '<div class="ua-cd rc-sc"><div class="ua-lb">この7日の美容ポイント<em>今日 ' + mpScore(plan, today) + '</em></div><div class="td-bars">' + bars.join('') + '</div><div class="rc-wd">' + lab.join('') + '</div></div>';
+  // 今週の目標（月〜日）とおやすみ券（T-019：使い方を書く）
+  var w0 = mpWeekKey(today), wn = ['月', '火', '水', '木', '金', '土', '日'], wd = [];
+  for(var wi = 0; wi < 7; wi++){ var dd = mpAddDays(w0, wi); wd.push('<i class="' + (((plan.days || {})[dd] || []).length ? 'on' : st.rest.indexOf(dd) >= 0 ? 'rest' : dd === today ? 'td' : '') + '">' + wn[wi] + '</i>'); }
+  h += '<div class="ua-cd td-wk"><div class="ua-lb">今週の目標<em>' + st.wk + ' / ' + wkGoal + '日</em></div><div class="td-dots">' + wd.join('') + '</div>'
+    + (st.wk >= wkGoal ? '<b class="td-7t">🎉 今週の目標クリア！</b>' : '<p class="ua-p">あと' + (wkGoal - st.wk) + '日で今週の目標クリア</p>')
+    + '<div class="rc-rest"><b>🛌 おやすみ券：' + (st.restWeek ? '今週は使ったよ' : '今週あと1枚') + '</b><span>1日だけ休んでも、「続けた日数」が途切れない券です。使うのは自動（クエストを1つもしなかった日が1日だけの時）。毎週月曜に1枚になります。2日続けて休むと途切れます。</span></div>'
+    + (wsW ? '<button type="button" class="ua-btn td-wsb" id="tdWs">📊 ' + wsL + 'のまとめ</button>' : '') + '</div>';
+  // 次のごほうび（T-020）
+  var nb = mpNextBadges(gUa.c, plan, st, today);
+  if(nb.length) h += '<div class="rc-next"><b>次のごほうび</b>' + nb.map(function(x){ return '<span>' + esc(x[0]) + ' まで あと' + x[1] + '日</span>'; }).join('') + '</div>';
+  // バディの今日・あなたの投稿への 👏
+  if(gBd && gBd.token === gUa.token && gBd.me){
+    var bn = (gBd.me.list || []).filter(function(b){ var x = gBd.sums[b.k]; return x && x.td === today; }).map(function(b){ return (gBd.sums[b.k].n || b.n || '').split(/\s+/).pop(); });
+    if(bn.length) h += '<div class="td-soc" data-go="friends" data-gos="buddy">👯 バディの' + esc(bn.slice(0, 2).join('さん・')) + 'さん' + (bn.length > 2 ? 'ほか' + (bn.length - 2) + '人' : '') + 'が今日できたよ</div>';
+  }
+  if(gLg && gLg.token === gUa.token){
+    var me = String((gUa.c || {}).no || ''), cl = 0;
+    (gLg.list || []).forEach(function(p){ if(p.uid === me) cl += +p.claps || 0; });
+    if(cl) h += '<div class="td-soc" data-go="friends" data-gos="lounge">👏 あなたの投稿に ' + cl + 'こ届いているよ</div>';
+  }
+  // 今月のチャレンジ（スタッフが決めた時だけ）
+  var ch = gMpChal, mo = today.slice(0, 7);
+  if(ch && ch.m === mo && ch.t && ch.g){
+    var cn = mpChalDays(plan, mo);
+    h += '<div class="ua-cd td-ch"><div class="ua-lb">今月のチャレンジ<em>' + Math.min(cn, ch.g) + ' / ' + ch.g + '日</em></div><b class="td-7t">' + esc(ch.t) + '</b>'
+      + '<div class="mp-lvbar"><i style="width:' + Math.min(100, Math.round(cn / ch.g * 100)) + '%;"></i></div>'
+      + (cn >= ch.g ? '<p class="ua-p">🎉 チャレンジ達成！</p>' : '<p class="ua-p">今月チェックした日が ' + ch.g + '日になると達成</p>') + '</div>';
+  }
+  // 目標の日まで・続けた日
+  var cd = [];
+  if(plan.by && plan.by >= today) cd.push('<div><small>' + esc(plan.why || '目標') + '</small><b class="mono">あと' + ckYmdDays(today, plan.by) + '日</b></div>');
+  cd.push('<div><small>つづいている日</small><b class="mono">' + st.streak + '日</b></div>');
+  h += '<div class="td-cd">' + cd.join('') + '</div>';
+  el.innerHTML = h;
+  if($('tdWs')) $('tdWs').onclick = function(){ ckWsOpen(wsW); };   // 💜 v175
+}
+// 💜 v214: me のリスト（プランを変える・なりたい私・受付のQR）
+function ckUaMeList(plan){
+  var el = $('uaMeList'); if(!el || !gUa) return;
+  var co = plan && mpCourse(plan.course), ar = '<span class="me-ar">›</span>';
+  el.innerHTML = (co ? '<button type="button" id="meEdit">📝<span><b>プランを変える</b><small>' + esc(co.n) + '・クエスト・時間帯・いつまでに</small></span>' + ar + '</button>'
+      + '<button type="button" id="meWhy">✨<span><b>なりたい私</b><small>' + esc(plan.why || plan.goal || 'まだ決めていません') + '</small></span>' + ar + '</button>'
+      : '<button type="button" id="meStart">📝<span><b>はじめの準備</b><small>なりたい私・コース・毎日のクエストを決めます</small></span>' + ar + '</button>')
+    + '<button type="button" data-go="qr">🎫<span><b>受付のQR</b><small>会場の受付で見せる画面</small></span>' + ar + '</button>';
+  if($('meEdit')) $('meEdit').onclick = function(){ mpSetup(plan.course); };
+  if($('meWhy')) $('meWhy').onclick = function(){ mpSetup(plan.course); };
+  if($('meStart')) $('meStart').onclick = ckObOpen;
 }
 /* 💜 v172: はじめの準備（会場でスタッフと一緒に2分）。なりたい私と期限 → コース → 難しさとクエスト・時間帯 → 約束 → その場で1つ目のチェック → ホーム画面・通知
    はじめての来場の日（受付したその日）に、プランが無ければ1回だけ自動で開く。あとは「今日」の「はじめる」から */
@@ -17345,12 +17561,12 @@ function renderUserNews(c, token){
    研修生になった人・使えなくなったカード・ビジネスメンバーの会員証は今までの形 */
 // 会員証のページは、この下の行より先に（読み込みの途中で）描かれることがあるので、gUa は描いた後に null に戻さない・タブの一覧は関数で返す
 var gUa = gUa || null;   // { c, token, tab, seg, picked }
+// 💜 v214: タブは4つ（今日・きろく・なかま・me）。ホーム（お知らせ）は右上のベルから。「きろく」は前のプランのページ（data-tab="plan"）
 function ckUaTabs(){ return [
-  ['home', 'ホーム', '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>'],
-  ['plan', 'プラン', '<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>'],
-  ['today', '今日', '<path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/>'],   // 💜 v172: 真ん中は毎日使う「今日」（受付QRは右上へ）
+  ['today', '今日', '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'],
+  ['plan', 'きろく', '<path d="M3 3v18h18"/><path d="M8 17v-5M13 17V8M18 17v-9"/>'],
   ['friends', 'なかま', '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.4-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.7"/><path d="M16.5 14.6c2.6.2 4.5 1.9 5 5"/>'],
-  ['me', 'マイページ', '<circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4.2 4-6.5 8-6.5s7.2 2.3 8 6.5"/>']
+  ['me', 'me', '<circle cx="12" cy="8" r="4"/><path d="M4 21c.8-4.2 4-6.5 8-6.5s7.2 2.3 8 6.5"/>']
 ]; }
 // 会員証のページは読み込みの途中で描かれるので、ここで使う決まった値は関数で返す（var だと、まだ入っていない時に呼ばれる）
 function ckUaQrSvg(){ return '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/>'; }
@@ -17371,8 +17587,8 @@ function ckUaMount(c, token){
   app.innerHTML = '<div class="ua-top"><span class="ua-brand">NAVIGATOR Beauty</span><span class="ua-un" id="uaUn"></span>'
       + '<button type="button" class="ua-bell ua-qrtop" id="uaQrTop" aria-label="受付QR">' + ckUaSvg(ckUaQrSvg()) + '</button>'
       + '<button type="button" class="ua-bell" id="uaBell" aria-label="お知らせ">' + ckUaSvg('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>') + '<i class="ua-dot" data-dot="news" hidden></i></button></div>'
-    + '<section class="ua-pg" data-p="home"><h2 class="ua-hello" id="uaHello"></h2><div id="uaHomeQ"></div><div id="uaHomePz"></div><div id="uaHomeLg"></div></section>'
-    + '<section class="ua-pg" data-p="plan"><h2 class="ua-ttl">マイプラン</h2></section>'
+    + '<section class="ua-pg" data-p="home"><h2 class="ua-ttl">お知らせ</h2><h2 class="ua-hello" id="uaHello"></h2><div id="uaHomeQ"></div><div id="uaHomePz"></div><div id="uaHomeLg"></div></section>'
+    + '<section class="ua-pg" data-p="plan"><h2 class="ua-ttl">きろく</h2><div id="uaRec"></div></section>'
     + '<section class="ua-pg" data-p="today"><div id="uaToday"></div></section>'
     + '<section class="ua-pg" data-p="qr"><h2 class="ua-ttl ua-c">受付</h2><div id="uaQrCard"></div><p class="ua-visits" id="uaVisits"></p>'
       + '<p class="ua-qrnote">受付でこの画面を見せてください。<br>画面を明るくすると読みやすくなります。</p></section>'
@@ -17380,7 +17596,7 @@ function ckUaMount(c, token){
       + [['lounge', 'ラウンジ'], ['buddy', 'バディ'], ['invite', '招待']].map(function(x){ return '<button type="button" role="tab" data-seg="' + x[0] + '">' + x[1] + '<span class="ua-lk" hidden>🔒</span>' + (x[0] === 'lounge' ? '<i class="ua-dot" data-dot="lg" hidden></i>' : '') + '</button>'; }).join('')
         + '<button type="button" role="tab" data-seg="cs" id="uaSegCs" hidden>相談<i class="ua-dot" data-dot="cs" hidden></i></button></div>'
       + '<div class="ua-lock" id="uaLock" hidden></div></section>'
-    + '<section class="ua-pg" data-p="me"><h2 class="ua-ttl">マイページ</h2><div class="ua-me" id="uaMe"></div><div id="uaMeNw"></div></section>';
+    + '<section class="ua-pg" data-p="me"><h2 class="ua-ttl">me</h2><div class="ua-me" id="uaMe"></div><div id="uaMeNw"></div></section>';
   wrap.insertBefore(app, wrap.firstChild);
   var pg = function(p){ return app.querySelector('.ua-pg[data-p="' + p + '"]'); }, mv = function(p, id, before){ var el = $(id); if(el) pg(p).insertBefore(el, before ? $(before) : null); };
   mv('home', 'nwArea', 'uaHomeQ');
@@ -17389,13 +17605,14 @@ function ckUaMount(c, token){
   mv('friends', 'bdArea'); mv('friends', 'fiArea'); mv('friends', 'lgArea');
   var csA = document.createElement('div'); csA.id = 'csArea'; pg('friends').appendChild(csA);   // 💜 v181: DAYスタッフに相談
   mv('me', 'pzArea');
+  var mlA = document.createElement('div'); mlA.id = 'uaMeList'; mlA.className = 'me-list'; pg('me').appendChild(mlA); if($('uaMeNw')) pg('me').appendChild($('uaMeNw'));   // 💜 v214: プランを変える・なりたい私・受付QR
   var dvA = document.createElement('div'); dvA.id = 'dvArea'; pg('me').appendChild(dvA);   // 💜 v180: この端末で相談できるか
   if(ckCsOn(c.union)) ckBindStart(c, token);
   mv('me', 'exArea'); mv('me', 'rcptArea'); mv('me', 'mcHelp'); mv('me', 'verCard');
   var nav = document.createElement('nav'); nav.id = 'uaTabs'; nav.setAttribute('aria-label', 'メニュー');
   nav.innerHTML = ckUaTabs().map(function(t){
-    var dt = t[0] === 'home' ? 'news' : t[0] === 'friends' ? 'lg' : '';
-    return '<button type="button" data-tab="' + t[0] + '"' + (t[0] === 'today' ? ' class="ua-qrb"' : '') + '>' + (t[0] === 'today' ? '<span class="ua-qrc">' + ckUaSvg(t[2]) + '</span>' : ckUaSvg(t[2])) + '<span>' + t[1] + '</span>'
+    var dt = t[0] === 'friends' ? 'lg' : '';
+    return '<button type="button" data-tab="' + t[0] + '">' + ckUaSvg(t[2]) + '<span>' + t[1] + '</span>'
       + (dt ? '<i class="ua-dot" data-dot="' + dt + '" hidden></i>' : '') + '</button>';
   }).join('');
   vc.appendChild(nav);   // .cardwrap の外（中だと position:fixed が効かない）

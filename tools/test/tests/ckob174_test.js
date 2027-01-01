@@ -22,8 +22,8 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAIAAAA2iEnWAAAAFklEQVR
     for (const dark of [false, true]) {
       const o = await P.open(b, { dark, hash: '#c=' + TA, data, wait: 3000 });
       await o.page.addStyleTag({ content: '#toast{display:none!important}' });
-      let tx = await o.ev(`document.getElementById('uaToday').innerText`);
-      c('今日の美容ポイント：2/3 → 47・3日連続 → +3 ＝ 50 / 100・7日の棒' + (dark ? '（ダーク）' : ''), /今日の美容ポイント\s*50\s*\/ 100/.test(tx) && (await o.ev(`document.querySelectorAll('#uaToday .td-bars i').length`)) === 7, tx);
+      let tx = await o.ev(`(document.getElementById('uaToday').innerText + ' ' + ((document.getElementById('uaRec') || {}).innerText || ''))`);
+      c('今日の美容ポイント：2/3 → 47・3日連続 → +3 ＝ 50 / 100・7日の棒' + (dark ? '（ダーク）' : ''), /今日の美容ポイント[\s\S]{0,14}?50\s*\/ 100/.test(tx) && (await o.ev(`document.querySelectorAll('#uaRec .td-bars i').length`)) === 7, tx);
       const cn = Object.keys(days).filter(k => k.slice(0, 7) === MO).length;
       c('今月のチャレンジ：テーマと「チェックした日 ○ / 20日」', /今月のチャレンジ\s*\d+ \/ 20日/.test(tx) && tx.indexOf(cn + ' / 20日') >= 0 && /保湿月間/.test(tx), tx);
       c('今日の1分（タイトル・+10ポイント）', /今日の1分\s*\+10ポイント/.test(tx));
@@ -31,8 +31,8 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAIAAAA2iEnWAAAAFklEQVR
         await o.ev(`document.getElementById('tdLes').click()`); await o.wt(200);
         c('1分を開くと、キャラが内容を話す', /今日の1分/.test(await o.ev(`document.querySelector('.ob-wrap').innerText`)));
         await o.ev(`document.getElementById('lesOk').click()`); await o.wt(300);
-        tx = await o.ev(`document.getElementById('uaToday').innerText`);
-        c('「読んだ」で +10（60）・「読んだ ✓」', /今日の美容ポイント\s*60\s*\/ 100/.test(tx) && /読んだ ✓/.test(tx), tx);
+        tx = await o.ev(`(document.getElementById('uaToday').innerText + ' ' + ((document.getElementById('uaRec') || {}).innerText || ''))`);
+        c('「読んだ」で +10（60）・「読んだ ✓」', /今日の美容ポイント[\s\S]{0,14}?60\s*\/ 100/.test(tx) && /読んだ ✓/.test(tx), tx);
         c('読んだ日は端末に覚える（カードごと）', /"\d{4}-\d{2}-\d{2}":1/.test(await o.ev(`localStorage.getItem('bci_les_${TA}')`)));
       }
       await o.page.screenshot({ path: OUT + '/ckob174_today' + (dark ? '_d' : '') + '.png', fullPage: true });
@@ -43,15 +43,15 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAIAAAA2iEnWAAAAFklEQVR
   // ② 昨日の結果発表（今日まだの時）・先月のチャレンジは出ない
   {
     const o = await P.open(b, { hash: '#c=' + TA, data: base({ ['cards/' + TA + '/plan/me']: plan({ days: { [day(-1)]: ['am', 'pm', 'moist'] } }), 'ckChal/ANTARES': { m: '2000-01', t: '昔のテーマ', g: 10 } }), wait: 2800 });
-    const tx = await o.ev(`document.getElementById('uaToday').innerText`);
-    c('今日まだ → 昨日の結果発表（全部できた・1日連続 ＝ 81点）', /昨日の結果発表\s*81\s*点/.test(tx), tx);
+    const tx = await o.ev(`(document.getElementById('uaToday').innerText + ' ' + ((document.getElementById('uaRec') || {}).innerText || ''))`);
+    c('今日まだ → 昨日は 81 点（全部できた・1日連続）', /昨日は\s*81\s*点/.test(tx), tx);
     c('先月のチャレンジは出ない', !/昔のテーマ/.test(tx));
     await o.ctx.close();
   }
   // ③ v183：自分だけの写真は終わり。案内も欄も出さず、スマホの中に残っている写真（IndexedDB nb_photo）を1回だけ消す
   {
     const o = await P.open(b, { hash: '#c=' + TA, data: base({ ['cards/' + TA + '/plan/me']: plan({ days: { [T]: ['am'] } }) }), wait: 2800 });
-    c('「今日」に写真の案内は出ない', !/今週の1枚/.test(await o.ev(`document.getElementById('uaToday').innerText`)));
+    c('「今日」に写真の案内は出ない', !/今週の1枚/.test(await o.ev(`(document.getElementById('uaToday').innerText + ' ' + ((document.getElementById('uaRec') || {}).innerText || ''))`)));
     await o.page.click('#uaTabs [data-tab="me"]'); await o.wt(300);
     c('マイページに写真の欄は無い', !(await o.ev(`!!document.getElementById('phArea')`)) && !/MY PHOTO/.test(await o.ev(`document.body.innerText`)));
     // 前のバージョンで撮った写真が残っている端末 → 開き直すと消える
@@ -73,7 +73,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAIAAAA2iEnWAAAAFklEQVR
     await o.page.addStyleTag({ content: '#toast{display:none!important}' });
     await o.page.click('#uaTabs [data-tab="me"]'); await o.wt(300);
     const pz = await o.ev(`document.getElementById('pzArea').innerText`);
-    c('あなたのタイプ：パープルタイプ「気品のラベンダー」', /あなたは\s*パープルタイプ「気品のラベンダー」/.test(pz), pz);
+    c('v214：あなたのPRYSMスコア（数値だけ・タイプの名前は出さない）', /あなたのPRYSMスコア/.test(pz) && !/気品のラベンダー/.test(pz), pz);
     await o.page.screenshot({ path: OUT + '/ckob174_type.png' });
     await o.ev(`document.getElementById('pzShare').click()`); await o.wt(1500);
     c('シェア画像を作る（名前は入れない・招待のリンクを作る）', !!(await o.ev(`!!document.querySelector('.modal img[alt="シェア画像"]')`)) && !!(await o.ev(`Object.keys(window.__FBDATA).some(function(k){ return /^ckJoin\\/f_/.test(k); })`)));

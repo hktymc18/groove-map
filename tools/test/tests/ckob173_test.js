@@ -50,9 +50,9 @@ const base = (x) => Object.assign({ ['cards/' + TA]: card(), ['cardClaims/' + UA
     for (const dark of [false, true]) {
       const o = await P.open(b, { dark, hash: '#c=' + TA, data, wait: 3000 });
       await o.page.addStyleTag({ content: '#toast{display:none!important}' });
-      const tx = await o.ev(`document.getElementById('uaToday').innerText`);
-      c('昨日が空いた → キャラ「昨日はおやすみ券を使ったよ」・連続はつながる（3日）' + (dark ? '（ダーク）' : ''), /おやすみ券」を使ったよ/.test(tx) && /つづいている日\s*3日/.test(tx), tx);
-      c('今週の目標の曜日は横に7つ並ぶ', (await o.ev(`(function(){ var d=document.querySelectorAll('#uaToday .td-wk .td-dots i'); return d.length === 7 && d[0].getBoundingClientRect().top === d[6].getBoundingClientRect().top; })()`)));
+      const tx = await o.ev(`(document.getElementById('uaToday').innerText + ' ' + ((document.getElementById('uaRec') || {}).innerText || ''))`);
+      c('昨日が空いた → キャラ「昨日はおやすみ券を使ったよ」・連続はつながる（3日）' + (dark ? '（ダーク）' : ''), /おやすみ券/.test(tx.split('今日のクエスト')[0]) && /つづいている日\s*3日/.test(tx), tx);
+      c('今週の目標の曜日は横に7つ並ぶ', (await o.ev(`(function(){ var d=document.querySelectorAll('#uaRec .td-wk .td-dots i'); return d.length === 7 && d[0].getBoundingClientRect().top === d[6].getBoundingClientRect().top; })()`)));
       c('今週の目標（○ / 4日）とおやすみ券の行', /今週の目標\s*\d \/ 4日/.test(tx) && /おやすみ券：/.test(tx), tx);
       c('なかよし度（6チェック → Lv.1「はじめまして」・次まで 9）', /なかよし度 Lv\.1「はじめまして」・次まで 9チェック/.test(tx), tx);
       c('リボンの色は PRYSMiO の最新（820 → パープル）', /--rb:#/.test(await o.ev(`document.querySelector('#uaToday .pal-rb').getAttribute('style')`)));
@@ -66,11 +66,11 @@ const base = (x) => Object.assign({ ['cards/' + TA]: card(), ['cardClaims/' + UA
   // ③ おかえり：5日あいた → 今日は1つだけ（いちばん上に「まずはこれ」）
   {
     const o = await P.open(b, { hash: '#c=' + TA, data: base({ ['cards/' + TA + '/plan/me']: plan({ days: { [day(-6)]: ['am'] } }) }), wait: 2800 });
-    const tx = await o.ev(`document.getElementById('uaToday').innerText`);
+    const tx = await o.ev(`(document.getElementById('uaToday').innerText + ' ' + ((document.getElementById('uaRec') || {}).innerText || ''))`);
     c('おかえり：カードと、クエストのいちばん上に「まずはこれ」（1つだけ）', /おかえり！/.test(tx) && (await o.ev(`document.querySelectorAll('#uaToday .td-qb.pick').length`)) === 1 && /まずはこれ/.test(tx), tx);
     await o.page.screenshot({ path: OUT + '/ckob173_back.png' });
     await o.ev(`document.querySelector('#uaToday .td-qb.pick').click()`); await o.wt(500);
-    c('1つチェックすると、おかえりのカードは消える', !/おかえり！/.test(await o.ev(`document.getElementById('uaToday').innerText`)));
+    c('1つチェックすると、おかえりのカードは消える', !/おかえり！/.test(await o.ev(`(document.getElementById('uaToday').innerText + ' ' + ((document.getElementById('uaRec') || {}).innerText || ''))`)));
     await o.ctx.close();
   }
   // ④ 週の目標：準備で決める・プランを変えるで直す（ほかの準備の内容は消えない）

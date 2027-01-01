@@ -29,9 +29,9 @@ const vis = (id) => `(function(){ var e=document.getElementById('${id}'); return
     const sfx = dark ? '_d' : '';
     const { ctx, page, ev, wt, errs } = await P.open(b, { dark, hash: '#c=' + TA, data: data(), wait: 2600 });
     await page.addStyleTag({ content: '#toast{display:none!important}' });
-    c('アプリの形（下のタブ5つ：ホーム・プラン・今日・なかま・マイページ。v172: 真ん中は「今日」・受付QRは右上）' + (dark ? '（ダーク）' : ''), (await ev(`document.body.classList.contains('uapp') && [].map.call(document.querySelectorAll('#uaTabs [data-tab]'),function(b){return b.textContent;}).join('|')`)) === 'ホーム|プラン|今日|なかま|マイページ' && !!(await ev(`!!document.getElementById('uaQrTop')`)));
+    c('アプリの形（v214: 下のタブ4つ：今日・きろく・なかま・me。ホームは右上のベル・受付QRは右上）' + (dark ? '（ダーク）' : ''), (await ev(`document.body.classList.contains('uapp') && [].map.call(document.querySelectorAll('#uaTabs [data-tab]'),function(b){return b.textContent;}).join('|')`)) === '今日|きろく|なかま|me' && !!(await ev(`!!document.getElementById('uaQrTop')`)));
     c('v172: 開いた時は「今日」', (await ev(`document.querySelector('#uaApp .ua-pg.on').getAttribute('data-p')`)) === 'today' && /今日のクエスト/.test(await ev(`document.getElementById('uaToday').innerText`)));
-    await page.click('#uaTabs [data-tab="home"]'); await wt(300);
+    await page.click('#uaBell'); await wt(300);   // v214: ホームはベルから
     c('ホーム（あいさつ・NEWS・今日のクエスト・PRYSMiO・ラウンジの新着）', /見本 はなこ さん/.test(await ev(`document.getElementById('uaHello').textContent`)) && (await ev(vis('nwArea'))) && /今日のクエスト/.test(await ev(`document.getElementById('uaHomeQ').innerText`)) && /820/.test(await ev(`document.getElementById('uaHomePz').innerText`)) && /今週は毎日15分/.test(await ev(`document.getElementById('uaHomeLg').innerText`)));
     c('ホームではQRのカードもプランも見えない', !(await ev(vis('memberCard'))) && !(await ev(vis('mpArea'))));
     c('下のタブが画面の下に固定（横にはみ出さない）', (await ev(`(function(){ var r=document.getElementById('uaTabs').getBoundingClientRect(); return Math.round(r.bottom) === innerHeight && r.width === innerWidth; })()`)) && (await ev('document.documentElement.scrollWidth')) === 390);
@@ -40,10 +40,10 @@ const vis = (id) => `(function(){ var e=document.getElementById('${id}'); return
       await page.click('#uaHomeQ [data-uq="dinner"]'); await wt(500);
       const pl = JSON.parse(await ev(`JSON.stringify(window.__FBDATA['cards/${TA}/plan/me'])`));
       c('ホームの今日のクエストをその場でチェック（プランに保存・ホームのまま）', (pl.days[ymd(new Date())] || []).indexOf('dinner') >= 0 && (await ev(`document.querySelector('#uaApp .ua-pg.on').getAttribute('data-p')`)) === 'home' && /1\/3/.test(await ev(`document.getElementById('uaHomeQ').innerText`)));
-      c('プランの画面にも同じチェック', /1\/3/.test(await ev(`document.querySelector('#mpArea .mp-h').textContent`)));
+      c('「今日」にも同じチェック', /1\s*\/\s*3/.test(await ev(`document.querySelector('#uaToday .td-qh').textContent`)));
     }
     await page.click('#uaTabs [data-tab="plan"]'); await wt(300);
-    c('プラン：MY PLAN だけ', (await ev(vis('mpArea'))) && !(await ev(vis('nwArea'))));
+    c('きろく：きろくと MY PLAN（続けた日・バッジ）', (await ev(vis('mpArea'))) && (await ev(vis('uaRec'))) && !(await ev(vis('nwArea'))));
     await page.screenshot({ path: OUT + '/ckua135_plan' + sfx + '.png' });
     await page.click('#uaQrTop'); await wt(300);   // v172: 受付QRは右上
     c('受付QR：カード（QR）と来場回数', (await ev(vis('memberCard'))) && /来場 3 回/.test(await ev(`document.getElementById('uaVisits').textContent`)) && !(await ev(vis('mpArea'))));

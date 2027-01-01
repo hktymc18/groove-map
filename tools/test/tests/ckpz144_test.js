@@ -36,7 +36,7 @@ const user = (name) => ({ name, union: 'ANTARES', unionSelectedV2: true, status:
     const t = await ev(`document.getElementById('pzArea').innerText`);
     c('マイページにすぐ色が出て、ボタンは「今日の結果を直す」', /820/.test(t) && /前回 760 から/.test(t) && /今日の結果を直す/.test(t), t);
     c('端末の覚え（カード）にも入る', /"pz_evT"/.test(await ev(`localStorage.getItem('bci_card_${TA}')`)));
-    await page.click('#uaTabs [data-tab="home"]'); await wt(300);
+    await page.click('#uaBell'); await wt(300);
     c('ホームは入れたあと「今日の結果を入れる」が消えて、PRYSMiO の最新が出る', !/今日の結果を入れる/.test(await ev(`document.getElementById('uaHomePz').innerText`)) && /820/.test(await ev(`document.getElementById('uaHomePz').innerText`)));
     c('エラーなし（本人）', !errs.length, errs.join(' / '));
     await ctx.close();
