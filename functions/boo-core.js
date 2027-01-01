@@ -97,9 +97,10 @@ function knowledgeText(knowledge) {
 }
 
 // system の並び：決まり → 役（ここまで使い回す）→ 参考の資料（あれば）→ 話している人
-function systemFor(character, memo, name, knowledge) {
+function systemFor(character, memo, name, knowledge, note) {
   const who = (name ? '話している人の名前：' + name + '\n' : '')
-    + (memo ? '話している人について覚えていること：\n' + memo : '話している人について、まだ覚えていることはありません。');
+    + (memo ? '話している人について覚えていること：\n' + memo : '話している人について、まだ覚えていることはありません。')
+    + (note ? '\n' + note : '');
   const out = [
     { type: 'text', text: BASE_RULES },
     { type: 'text', text: 'あなたの役：' + String(character.name || '') + '\n' + String(character.prompt || ''), cache_control: { type: 'ephemeral' } }
@@ -126,12 +127,13 @@ async function runTool(tools, block) {
   }
 }
 
-// 返事を作る。{ claude, character:{name,prompt}, memo, name, history, text, knowledge, tools } → { reply, usage, toolCalls }
+// 返事を作る。{ claude, character:{name,prompt}, memo, name, history, text, knowledge, tools, note, onText } → { reply, usage, toolCalls }
+// note：この1回だけの伝言。onText：できた分から文字を受け取る関数（claude の2つめの引数にそのまま渡す）
 async function reply(o) {
   const tools = Array.isArray(o.tools) ? o.tools.filter((t) => t && t.name && typeof t.run === 'function') : [];
   const base = {
     model: MODEL, max_tokens: 16000, output_config: { effort: 'low' },
-    system: systemFor(o.character, o.memo, o.name, o.knowledge)
+    system: systemFor(o.character, o.memo, o.name, o.knowledge, o.note)
   };
   if (tools.length) base.tools = toolDefs(tools);
   const messages = recent(o.history).concat([{ role: 'user', content: String(o.text) }]);
@@ -142,7 +144,7 @@ async function reply(o) {
     const params = Object.assign({}, base, { messages });
     // 道具を使える回数を使い切ったら、道具なしで答えてもらう（道具の定義は残す。使い回しが崩れないように）
     if (tools.length && turn >= TOOL_TURNS) params.tool_choice = { type: 'none' };
-    res = await o.claude(params);
+    res = o.onText ? await o.claude(params, o.onText) : await o.claude(params);
     addUsage(usage, res);
     if (!res || res.stop_reason !== 'tool_use' || !tools.length) break;
     const uses = (res.content || []).filter((b) => b && b.type === 'tool_use');

@@ -72,11 +72,12 @@ window.BooVoice = (function () {
   }
   function release(r) { clearTimeout(r.timer); if (r.stream) r.stream.getTracks().forEach((t) => t.stop()); session('playback'); }
   // 録音を終えて WAV にする
-  async function stop() {
+  // onFree：マイクを離した時に呼ぶ（WAV に直す間に相づちを流すため）
+  async function stop(onFree) {
     const r = rec; rec = null;
     if (!r || !r.mr) { if (r) r.dead = true; return null; }
     if (r.mr.state !== 'inactive') r.mr.stop();
-    await r.done; release(r);
+    await r.done; release(r); if (onFree) onFree();
     return toWav(new Blob(r.chunks, { type: r.mr.mimeType || (r.chunks[0] && r.chunks[0].type) || '' }));
   }
   // 録音を捨てる
@@ -97,6 +98,37 @@ window.BooVoice = (function () {
     if (playing !== p) return;
     run(p, bufs);
     return over;
+  }
+
+  // ---------- 届いた声から順に流す（会話用） ----------
+  // add(番号, mp3)：届いた順がばらばらでも、番号の順に続けて流す。null は飛ばす。lead(mp3)：先に流す相づち（番号の外）
+  // finish(全部の数)：これで最後。on = { start: 返事の最初の声が鳴る時, end: 終わった・止められた, fail: 鳴り始めない }
+  function queue(on) {
+    stopPlay(); session('playback');
+    const got = {}; let next = 0, at = 0, total = null, live = 0, begun = false, leading = null;
+    const p = { src: [], end: () => { clearTimeout(p.t); on.end(); } }; playing = p;
+    const mine = () => playing === p;
+    const over = () => { if (mine() && total !== null && next >= total && !live) stopPlay(); };
+    const put = (buf) => {
+      const c = audio(), s = c.createBufferSource(); at = Math.max(at, c.currentTime + 0.02);
+      s.buffer = buf; s.connect(c.destination); s.start(at); live++; s.onended = () => { live--; over(); }; p.src.push(s);
+      const wait = at - c.currentTime; at += buf.duration; return { c, wait };
+    };
+    const pump = () => {
+      while (mine() && !leading && got[next] !== undefined) {
+        const b = got[next++]; if (!b) continue;
+        const { c, wait } = put(b);
+        if (!begun) { begun = true; const t0 = c.currentTime; on.start(wait); p.t = setTimeout(() => { if (mine() && !(c.state === 'running' && c.currentTime > t0)) { stopPlay(); dropCtx(); on.fail(); } }, START_MS); }
+      }
+      over();
+    };
+    const open = (b64) => prep([b64]).then((x) => x[0], () => null);
+    return {
+      lead(b64) { leading = open(b64).then((b) => { leading = null; if (b && mine() && !begun) put(b); pump(); }); },
+      add(i, b64) { if (!b64) { got[i] = null; pump(); return; } open(b64).then((b) => { got[i] = b; pump(); }); },
+      finish(n) { total = n; pump(); },
+      stop() { if (mine()) stopPlay(); }
+    };
   }
 
   // ---------- 台本モードの声：押した瞬間に流し、本当に鳴り始めたかを確かめる ----------
@@ -145,5 +177,5 @@ window.BooVoice = (function () {
       if (i === bufs.length - 1) s.onended = () => { if (playing === p) stopPlay(); };
     });
   }
-  return { load, free, cue, fire, left, supported, unlock: () => unlock(), start, stop, cancel, play, stopPlay, MAX_SEC, isPlaying: () => !!playing };
+  return { load, free, cue, fire, left, supported, unlock: () => unlock(), start, stop, cancel, play, queue, stopPlay, MAX_SEC, isPlaying: () => !!playing };
 })();

@@ -45,6 +45,29 @@ function sentences(text) {
   return out;
 }
 
+// 少しずつ届く文字を、文ができるたびに onPart(文) へ渡す。最初の一文は短くても出す（早く話し始めるため）。分け方と上限は sentences と同じ
+function feeder(onPart) {
+  let buf = '', cur = '', n = 0, chars = 0;
+  const flush = () => {
+    const t = clean(cur).slice(0, Math.max(0, SAY_MAX - chars)); cur = '';
+    if (!/[\p{L}\p{N}]/u.test(t)) return;
+    n++; chars += t.length; onPart(t);
+  };
+  return {
+    push(d) {
+      buf += d;
+      for (;;) {
+        const m = buf.match(/^[^。！？!?\n]*[。！？!?\n]+[」』）)]*(?=[^。！？!?\n」』）)])/);   // 次の字が来て、文が終わったとわかってから
+        if (!m) return;
+        buf = buf.slice(m[0].length); cur += m[0];
+        const len = clean(cur).length;
+        if (n < PART_MAX - 1 && len >= (n ? 8 : 2)) flush();
+      }
+    },
+    end() { cur += buf; buf = ''; flush(); return { parts: n, chars }; }
+  };
+}
+
 // 台本モード：設定文の「【セリフ】」の後にある「1 こんにちは。」の形の行を、番号の順に取り出す
 const LINE_MAX = 40, LINES_CHARS = 3000;
 function scriptLines(prompt) {
@@ -115,4 +138,4 @@ function google({ project, token, fetch: f }) {
   };
 }
 
-module.exports = { VOICES, ROLE_VOICE, REC_MAX_SEC, SAY_MAX, B64_MAX, voiceFor, clean, sentences, scriptLines, sayLines, LINES_CHARS, say, wavSec, google };
+module.exports = { VOICES, ROLE_VOICE, REC_MAX_SEC, SAY_MAX, B64_MAX, voiceFor, clean, sentences, feeder, scriptLines, sayLines, LINES_CHARS, say, wavSec, google };

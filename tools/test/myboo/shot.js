@@ -54,12 +54,13 @@ const c = (n, ok) => { console.log((ok ? 'PASS' : 'FAIL') + ': ' + n); if (!ok) 
   c('会話の記録が出る', (await pg.locator('.b').count()) === 4);
   c('2回話していれば振り返りを押せる', !(await pg.isDisabled('#rvBtn')));
   await pg.fill('#say', 'わかります。私も同じでした。');
-  await pg.click('#sendBtn'); await pg.waitForFunction(() => document.querySelectorAll('.b').length === 6);
+  await pg.click('#sendBtn'); await pg.waitForFunction(() => /あと/.test(document.getElementById('left').textContent) && document.querySelectorAll('.b').length === 6);
   c('送ると本人と返事が足される', (await pg.locator('.b.a').last().textContent()).includes('具体的に'));
   c('残りの回数が出る', (await pg.textContent('#left')).includes('あと 57 回'));
-  c('関数には op・cid・text が渡る', await pg.evaluate(() => JSON.stringify(window.__CALLS[0]) === JSON.stringify({ op: 'talk', cid: 'c1', text: 'わかります。私も同じでした。', later: true })));
+  c('アメリカの関数に、合言葉・キャラ・言葉が本文で渡る（前もっての確かめが要らない形）', await pg.evaluate(() => { const x = window.__CALLS.find((y) => y.op === 'turn'); return x.url === 'https://us-central1-hotlist-21865.cloudfunctions.net/booTurn' && x.ct === 'text/plain' && x.token === 'tok' && x.cid === 'c1' && x.text === 'わかります。私も同じでした。' && x.voice === false; }));
+  c('会話を開いた時に、関数を起こす', await pg.evaluate(() => window.__CALLS[0].op === 'warm' && window.__CALLS[0].nods === false));
   await shot(pg, 'talk');
-  c('声がオフなら、文字で送っても声を呼ばない', await pg.evaluate(() => !window.__CALLS.some((x) => x.op === 'speak')));
+  c('声がオフなら、文字で送っても声を鳴らさない', await pg.evaluate(() => !window.BooVoice.isPlaying()) && (await pg.locator('.again').count()) === 0);
   // 声：にせのマイクで本当に録音する
   c('入力欄が空ならマイク、文字があれば送るボタン', await pg.isVisible('#micBtn') && !(await pg.isVisible('#sendBtn')));
   await pg.evaluate(() => { // 0.3秒の音（WAV）を返事の声の代わりに
@@ -70,25 +71,51 @@ const c = (n, ok) => { console.log((ok ? 'PASS' : 'FAIL') + ': ' + n); if (!ok) 
   await pg.click('#micBtn'); await pg.waitForFunction(() => /0:01/.test(document.getElementById('recTxt').textContent));
   await shot(pg, 'rec');
   await pg.click('[data-act=recCancel]');
-  c('やめると何も送らず、入力欄に戻る', await pg.isVisible('#micBtn') && await pg.evaluate(() => !window.__CALLS.some((x) => x.op === 'hear')));
+  c('やめると何も送らず、入力欄に戻る', await pg.isVisible('#micBtn') && await pg.evaluate(() => !window.__CALLS.some((x) => x.audio)));
+  c('声で話し始めた時に、相づちの声を端末に覚える', await pg.evaluate(() => JSON.parse(localStorage.getItem('boo_nods_partner')).length === 3));
   await pg.click('#micBtn'); await pg.waitForFunction(() => /0:01/.test(document.getElementById('recTxt').textContent));
   await pg.click('#recSend'); await pg.waitForSelector('.again');
-  const h = await pg.evaluate(() => window.__CALLS.find((x) => x.op === 'hear').audio);
+  const h = await pg.evaluate(() => window.__CALLS.find((x) => x.audio).audio);
   const wb = Buffer.from(h, 'base64');
   c('録音は WAV・16kHz・1ch・16bit で届く', wb.toString('latin1', 0, 4) === 'RIFF' && wb.readUInt32LE(24) === 16000 && wb.readUInt16LE(22) === 1 && wb.readUInt16LE(34) === 16 && wb.readUInt32LE(40) === wb.length - 44);
   c('録音に音が入っている（1秒以上・無音でない）', wb.length > 32000 && wb.subarray(44).some((x) => x > 20 && x < 235));
   c('サーバーの確かめ（wavSec）を通る', require('../../../functions/boo-voice.js').wavSec(h) > 0.9);
-  c('聞き取った言葉が吹き出しに出て、返事が声になる', (await pg.locator('.b.u').last().textContent()) === '声で話した言葉です' && await pg.evaluate(() => window.__CALLS.slice(-3).map((x) => x.op).join() === 'hear,talk,speak'));
+  c('聞き取った言葉が吹き出しに出て、返事が声になる', (await pg.locator('.b.u').last().textContent()) === '声で話した言葉です' && await pg.evaluate(() => window.__CALLS.filter((x) => x.op === 'turn').length === 2 && !window.__CALLS.some((x) => x.op === 'hear' || x.op === 'talk' || x.op === 'speak')));
+  c('先に流した相づちの番号を伝える', await pg.evaluate(() => { const x = window.__CALLS.filter((y) => y.op === 'turn').pop(); return x.voice === true && x.nod >= 0 && x.nod < 3; }));
+  await pg.waitForFunction(() => /聞き取り/.test([].slice.call(document.querySelectorAll('.spd')).pop().textContent));
+  c('運ぶ人には、声が出るまでの秒数が出る', /^声まで [\d.]+秒（読む 0\.2秒 ・ 聞き取り 0\.7秒 ・ 考える 0\.9秒 ・ 声 0\.5秒）アメリカ$/.test(await pg.locator('.spd').last().textContent()));
   c('流れている間は「止める」', (await pg.textContent('.again')).includes('止める'));
   await pg.waitForFunction(() => /もう一度聞く/.test(document.querySelector('.again').textContent));
   c('鳴り終わると「もう一度聞く」', true);
   await pg.click('.again'); await pg.waitForFunction(() => window.BooVoice.isPlaying());
   await pg.click('.again');
-  c('もう一度聞く・止める（関数は呼び直さない）', await pg.evaluate(() => !window.BooVoice.isPlaying() && window.__CALLS.filter((x) => x.op === 'speak').length === 1));
+  c('もう一度聞く・止める（関数は呼び直さない）', await pg.evaluate(() => !window.BooVoice.isPlaying() && window.__CALLS.filter((x) => x.op === 'turn').length === 2));
   await shot(pg, 'voice');
   await pg.click('#micBtn'); await pg.waitForFunction(() => /0:0/.test(document.getElementById('recTxt').textContent));
   await pg.goto(base + '#/memo'); await pg.waitForSelector('.memo'); await pg.waitForTimeout(300);
-  c('録音中に画面を離れたら送らない', await pg.evaluate(() => window.__CALLS.filter((x) => x.op === 'hear').length === 1));
+  c('録音中に画面を離れたら送らない', await pg.evaluate(() => window.__CALLS.filter((x) => x.audio).length === 1));
+  // 声の列：届いた順がばらばらでも番号の順・相づちが先・欠けは飛ばす
+  c('声の列は、相づち→番号の順に流れ、欠けた分は飛ばす', await pg.evaluate(async () => {
+    BooVoice.unlock(); const at = [], S = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (t) { at.push(t); return S.apply(this, arguments); };
+    let first = 0; const t0 = performance.now();
+    await new Promise((ok) => { const q = BooVoice.queue({ start: () => { first = at.length; }, end: ok, fail: () => at.push('fail') }); q.add(2, window.__TONE); q.lead(window.__TONE); q.add(1, null); setTimeout(() => { q.add(0, window.__TONE); q.finish(3); }, 60); });
+    AudioBufferSourceNode.prototype.start = S;
+    return at.length === 3 && first === 2 && at[1] >= at[0] + 0.29 && at[2] >= at[1] + 0.29 && performance.now() - t0 > 800 && !BooVoice.isPlaying();
+  }));
+  // うまくいかない時
+  const say = async (mode, t) => { await pg.evaluate((m) => { window.__TURN = m; }, mode); await pg.goto(base + '#/'); await pg.goto(base + '#/talk/c1'); await pg.waitForSelector('#say'); await pg.fill('#say', t); await pg.click('#sendBtn'); };
+  await say('err', '上限の時'); await pg.waitForFunction(() => /ここまで/.test(document.getElementById('talkErr').textContent));
+  c('断られたら理由を出し、書いた言葉を戻す', (await pg.inputValue('#say')) === '上限の時' && !(await pg.isDisabled('#sendBtn')) && await pg.evaluate(() => !BooVoice.isPlaying()));
+  await say('cut', '途中で切れる'); await pg.waitForFunction(() => /途中で切れました/.test(document.getElementById('talkErr').textContent));
+  c('途中で切れたら知らせ、次を送れる', (await pg.locator('.dots').count()) === 0 && await pg.evaluate(() => !document.getElementById('micBtn').disabled));
+  await say('away', '前の呼び方'); await pg.waitForSelector('.again');
+  c('関数がまだ無い時は、前の呼び方で返事と声が出る', await pg.evaluate(() => window.__CALLS.slice(-2).map((x) => x.op).join() === 'talk,speak') && (await pg.textContent('.spd')).includes('前の呼び方'));
+  await pg.evaluate(() => { window.__TURN = ''; });
+  await pg.goto(base + '#/'); await pg.waitForSelector('[data-act=region]'); await pg.click('[data-act=region]'); await pg.click('[data-act=nod]');
+  c('運ぶ人は場所を東京に、だれでも相づちをオフにできる', (await pg.textContent('[data-act=region]')).includes('東京') && (await pg.textContent('[data-act=nod]')).includes('オフ'));
+  await shot(pg, 'home_set', true);
+  await pg.goto(base + '#/talk/c1'); await pg.waitForSelector('#say'); await pg.fill('#say', '東京で'); await pg.click('#sendBtn'); await pg.waitForSelector('.spd');
+  c('東京の関数を呼ぶ', await pg.evaluate(() => /^https:\/\/asia-northeast1-/.test(window.__CALLS.filter((x) => x.op === 'turn').pop().url)) && (await pg.textContent('.spd')).includes('東京'));
   // 台本モード
   await pg.goto(base + '#/talk/c1'); await pg.waitForSelector('#micBtn');
   c('【セリフ】の無いキャラには台本のボタンを出さない', (await pg.locator('a[href^="#/stage/"]').count()) === 0);

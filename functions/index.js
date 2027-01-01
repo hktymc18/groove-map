@@ -312,6 +312,14 @@ function booClaude(params) {
   if (!booClient) { const m = require('@anthropic-ai/sdk'); const Anthropic = m.default || m; booClient = new Anthropic({ apiKey: ANTHROPIC_API_KEY.value() }); }
   return booClient.beta.messages.create(Object.assign({ betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }, params));
 }
+// できた文字から onText に渡しながら、最後に全体を返す（関数 booTurn 用）
+function booClaudeStream(params, onText) {
+  if (!onText) return booClaude(params);
+  if (!booClient) { const m = require('@anthropic-ai/sdk'); const Anthropic = m.default || m; booClient = new Anthropic({ apiKey: ANTHROPIC_API_KEY.value() }); }
+  const s = booClient.beta.messages.stream(Object.assign({ betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }, params));
+  s.on('text', (d) => onText(d));
+  return s.finalMessage();
+}
 // 声（boo-voice.js）。Google の文字起こしと読み上げを、関数のサービスアカウントで呼ぶ（新しい鍵は要らない）
 const booVoice = require('./boo-voice');
 let booTok = null;
@@ -330,4 +338,26 @@ exports.booTalk = onCall({ region: 'asia-northeast1', memory: '256MiB', secrets:
     console.log('booTalk error ' + e);
     throw new HttpsError('internal', 'うまく返事ができませんでした。少し待ってからもう一度送ってください');
   }
+});
+
+// 💬 マイブーの1往復（聞く→考える→声）を1回でまとめ、できた分から返す（boo.js の turn）。1行に1つの JSON。
+//   呼び出し型（onCall）で少しずつ返すには firebase-functions を大きく上げる必要があり、ほかの関数も巻き込むので、ふつうの HTTP の形にしている。
+//   場所：データベース（nam5）と文字起こしの拠点がアメリカなので us-central1 が本命。東京にも置き、画面で切り替えて速さを比べる。
+//   合言葉（ID トークン）は本文に入れる。前もっての確かめ（CORS の preflight）で太平洋をもう1往復しないように、text/plain で受ける。
+exports.booTurn = onRequest({ region: ['us-central1', 'asia-northeast1'], memory: '512MiB', secrets: [ANTHROPIC_API_KEY], invoker: 'public', cors: ['https://hktymc18.github.io'], maxInstances: 3, timeoutSeconds: 120 }, async (req, res) => {
+  const now = Date.now(), emit = (o) => { if (!res.writableEnded && !res.destroyed) res.write(JSON.stringify(o) + '\n'); };
+  res.set({ 'content-type': 'application/x-ndjson; charset=utf-8', 'cache-control': 'no-store, no-transform', 'x-accel-buffering': 'no', 'x-content-type-options': 'nosniff' });
+  try {
+    let d = null, u = null;
+    if (req.method === 'POST') { try { d = typeof req.body === 'string' ? JSON.parse(req.body) : req.body; } catch (e) { d = null; } }
+    try { u = d && typeof d.token === 'string' ? await admin.auth().verifyIdToken(d.token) : null; } catch (e) { u = null; }
+    if (!u || (u.firebase && u.firebase.sign_in_provider) === 'anonymous') { res.status(401); emit({ k: 'err', code: 'unauthenticated', message: 'ログインしてください' }); return; }
+    emit({ k: 'open', pad: ' '.repeat(1024) });   // すぐ1KB送る（少ない量だと、ためてから渡すブラウザがあるため）
+    const deps = { claude: booClaudeStream, now, voice: { hear: booGoogle.hear, engines: { google: booGoogle.say } } };
+    if (d.warm === true) { const [w] = await Promise.all([boo.warm(admin.firestore(), u.uid, d, deps), booToken()]); emit(w); return; }
+    console.log('booTurn ms ' + JSON.stringify(await boo.turn(admin.firestore(), u.uid, d, deps, emit)));   // 中身は書かない（かかった時間だけ）
+  } catch (e) {
+    if (!(e && e.boo)) console.log('booTurn error ' + e);
+    emit({ k: 'err', code: (e && e.boo && e.code) || 'internal', message: e && e.boo ? e.message : 'うまく返事ができませんでした。少し待ってからもう一度送ってください' });
+  } finally { res.end(); }
 });
