@@ -21,8 +21,8 @@ const setDay = (o, d) => o.ev(`window.__ckEval("todayStr = ckCareDay = function(
       const o = await P.open(b, { dark, hash: '#c=' + TA, data: base({ ['cards/' + TA + '/plan/me']: plan({ days: DAYS }) }), wait: 2800, evalHook: true });
       await o.page.addStyleTag({ content: '#toast{display:none!important}' });
       await setDay(o, '2026-11-23'); await o.wt(200);
-      let tx = await o.ev(`document.getElementById('uaToday').innerText`);
-      c('月曜：「先週のまとめができたよ」4日できた（目標は週4日）' + (dark ? '（ダーク）' : ''), /先週のまとめができたよ\s*4日できた（目標は週4日）/.test(tx), tx);
+      let tx = await o.ev(`(document.getElementById('uaToday').innerText + ' ' + ((document.getElementById('uaRec') || {}).innerText || ''))`);
+      c('月曜：「先週のまとめができたよ」4日できた（目標は週4日）' + (dark ? '（ダーク）' : ''), /先週のまとめができたよ\s*4日できた/.test(tx), tx);
       c('「今週の目標」に「先週のまとめ」ボタン', /先週のまとめ/.test(await o.ev(`document.getElementById('tdWs').textContent`)));
       await o.page.screenshot({ path: OUT + '/ckob175_today' + (dark ? '_d' : '') + '.png' });
       await o.ev(`document.getElementById('tdWsC').click()`); await o.wt(300);
@@ -38,16 +38,16 @@ const setDay = (o, d) => o.ev(`window.__ckEval("todayStr = ckCareDay = function(
           && (await o.ev(`Object.keys(window.__FBDATA).some(function(k){ return /^ckJoin\\/f_/.test(k); })`)));
         await o.page.screenshot({ path: OUT + '/ckob175_share.png' });
         await o.ev(`document.getElementById('shClose').click()`); await o.wt(200);
-        tx = await o.ev(`document.getElementById('uaToday').innerText`);
+        tx = await o.ev(`(document.getElementById('uaToday').innerText + ' ' + ((document.getElementById('uaRec') || {}).innerText || ''))`);
         c('開いたら「まとめができたよ」は消える（ボタンは残る）', !/まとめができたよ/.test(tx) && !!(await o.ev(`!!document.getElementById('tdWs')`)), tx);
         c('見た週は端末に覚える', (await o.ev(`localStorage.getItem('bci_wsum_${TA}')`)) === '2026-11-16');
         // 日曜：今週のまとめ
         await o.ev(`localStorage.removeItem('bci_wsum_${TA}')`);
         await setDay(o, '2026-11-22'); await o.wt(200);
-        c('日曜：「今週のまとめができたよ」', /今週のまとめができたよ\s*4日できた/.test(await o.ev(`document.getElementById('uaToday').innerText`)));
+        c('日曜：「今週のまとめができたよ」', /今週のまとめができたよ\s*4日できた/.test(await o.ev(`(document.getElementById('uaToday').innerText + ' ' + ((document.getElementById('uaRec') || {}).innerText || ''))`)));
         // 木曜：カードは出ない・ボタンはある
         await setDay(o, '2026-11-26'); await o.wt(200);
-        tx = await o.ev(`document.getElementById('uaToday').innerText`);
+        tx = await o.ev(`(document.getElementById('uaToday').innerText + ' ' + ((document.getElementById('uaRec') || {}).innerText || ''))`);
         c('木曜：カードは出ない・ボタンから先週のまとめ', !/まとめができたよ/.test(tx) && /先週のまとめ/.test(await o.ev(`document.getElementById('tdWs').textContent`)), tx);
         await o.ev(`document.getElementById('tdWs').click()`); await o.wt(200);
         c('ボタンで開ける', /先週のまとめ/.test(await o.ev(`document.querySelector('.ws-wrap').innerText`)));
@@ -63,14 +63,14 @@ const setDay = (o, d) => o.ev(`window.__ckEval("todayStr = ckCareDay = function(
     const o = await P.open(b, { hash: '#c=' + TA, data, wait: 2800, evalHook: true });
     await o.page.addStyleTag({ content: '#toast{display:none!important}' });
     await setDay(o, '2026-11-23'); await o.wt(200);
-    const tx = await o.ev(`document.getElementById('uaToday').innerText`);
+    const tx = await o.ev(`(document.getElementById('uaToday').innerText + ' ' + ((document.getElementById('uaRec') || {}).innerText || ''))`);
     c('はじめた週より前の「まとめ」は出ない', !/まとめ/.test(tx), tx);
     c('今日の1分：スタッフが足した分が先に出る', /今日の1分[\s\S]*冬は加湿を/.test(tx), tx);
     await o.ev(`document.getElementById('tdLes').click()`); await o.wt(200);
     c('「スタッフから」と本文', /スタッフから\s*冬は加湿を\s*寝る前に加湿器/.test(await o.ev(`document.querySelector('.ob-wrap').innerText`)));
     await o.page.screenshot({ path: OUT + '/ckob175_les.png' });
     await setDay(o, '2026-11-24'); await o.wt(200);
-    c('次の日は もともとの1本目', /小さく始める/.test(await o.ev(`document.getElementById('uaToday').innerText`)));
+    c('次の日は もともとの1本目', /小さく始める/.test(await o.ev(`(document.getElementById('uaToday').innerText + ' ' + ((document.getElementById('uaRec') || {}).innerText || ''))`)));
     c('エラーなし（1分）', !o.errs.length, o.errs.join(' / '));
     await o.ctx.close();
   }

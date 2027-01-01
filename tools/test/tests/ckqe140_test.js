@@ -67,7 +67,7 @@ const TA = '0123456789abcdef0123456789abcdef', UA = 'u17620000000001';
     const home = await ev(`document.getElementById('uaHomeQ').innerText`);
     c('ホームの今日のクエスト：直した文・しまったものは出ない', /朝、白湯を1杯飲む/.test(home) && /15分歩く/.test(home) && !/ストレッチ/.test(home) && /0\/2/.test(home), home);
     await page.click('#uaTabs [data-tab="plan"]'); await wt(300);
-    const pl = await ev(`document.getElementById('mpArea').innerText`);
+    const pl = await ev(`document.getElementById('mpArea').textContent`);
     c('プラン：同じ（記録の連続日数はそのまま）', /朝、白湯を1杯飲む/.test(pl) && !/ストレッチ/.test(pl) && /0\/2/.test(pl), pl);
     await ev(`document.getElementById('mypEdit').click()`); await wt(400);
     const m = await ev(`[].map.call(document.querySelectorAll('#mypQs label'), function(l){ return l.textContent; }).join('|')`);

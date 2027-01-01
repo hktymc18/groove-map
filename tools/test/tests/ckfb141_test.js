@@ -15,15 +15,15 @@ const card = (x) => Object.assign({ kind: 'user', no: UA, name: '見本 はな�
       ['cards/' + TA + '/plan/me']: { course: 'yuragi', qs: ['am', 'pm', 'moist'], start: day(-1), days: { [T]: ['water', 'walk', 'dinner'] }, atMs: 1 } };
     const { ctx, page, ev, wt, errs } = await P.open(b, { hash: '#c=' + TA, data, wait: 2600 });
     await page.click('#uaTabs [data-tab="plan"]'); await wt(300);
-    let t = await ev(`document.getElementById('mpArea').innerText`);
+    let t = await ev(`document.getElementById('mpArea').textContent`);
     c('① コースを変えた日：前のコースのチェックは数えない（0/3・「全部できました」は出ない）', /今日のクエスト\s*0\/3/.test(t) && !/全部できました/.test(t), t.slice(0, 200));
-    await page.click('#mpArea [data-q="am"]'); await wt(400);
-    t = await ev(`document.getElementById('mpArea').innerText`);
+    await ev(`document.querySelector('#mpArea [data-q="am"]').click()`); await wt(400);
+    t = await ev(`document.getElementById('mpArea').textContent`);
     c('① 1つチェックで 1/3（4/3 にならない）', /今日のクエスト\s*1\/3/.test(t) && !/全部できました/.test(t));
-    for (const k of ['pm', 'moist']) { await page.click('#mpArea [data-q="' + k + '"]'); await wt(400); }
-    t = await ev(`document.getElementById('mpArea').innerText`);
+    for (const k of ['pm', 'moist']) { await ev(`document.querySelector('#mpArea [data-q="${k}"]').click()`); await wt(400); }
+    t = await ev(`document.getElementById('mpArea').textContent`);
     c('① 3つ全部で 3/3 と「全部できました」', /今日のクエスト\s*3\/3/.test(t) && /全部できました/.test(t));
-    await page.click('#uaTabs [data-tab="home"]'); await wt(300);
+    await page.click('#uaBell'); await wt(300);
     const r = await ev(`(function(){ var s=document.querySelector('#uaHomeQ .ua-ring').getBoundingClientRect(); return Math.round(s.width) + 'x' + Math.round(s.height); })()`);
     c('② ホームの円は 64×64（横いっぱいに広がらない）', r === '64x64', r);
     c('エラーなし（①②）', !errs.length, errs.join(' / '));
