@@ -83,7 +83,7 @@ const c = (n, ok) => { console.log((ok ? 'PASS' : 'FAIL') + ': ' + n); if (!ok) 
   c('聞き取った言葉が吹き出しに出て、返事が声になる', (await pg.locator('.b.u').last().textContent()) === '声で話した言葉です' && await pg.evaluate(() => window.__CALLS.filter((x) => x.op === 'turn').length === 2 && !window.__CALLS.some((x) => x.op === 'hear' || x.op === 'talk' || x.op === 'speak')));
   c('先に流した相づちの番号を伝える', await pg.evaluate(() => { const x = window.__CALLS.filter((y) => y.op === 'turn').pop(); return x.voice === true && x.nod >= 0 && x.nod < 3; }));
   await pg.waitForFunction(() => /聞き取り/.test([].slice.call(document.querySelectorAll('.spd')).pop().textContent));
-  c('運ぶ人には、声が出るまでの秒数が出る', /^声まで [\d.]+秒（読む 0\.2秒 ・ 聞き取り 0\.7秒 ・ 考える 0\.9秒 ・ 声 0\.5秒）アメリカ$/.test(await pg.locator('.spd').last().textContent()));
+  c('運ぶ人には、声が出るまでの秒数が出る', /^声まで [\d.]+秒（読む 0\.2秒 ・ 聞き取り 0\.7秒 ・ 考える 0\.9秒 ・ 声 0\.5秒）アメリカ ・ いつもの$/.test(await pg.locator('.spd').last().textContent()));
   c('流れている間は「止める」', (await pg.textContent('.again')).includes('止める'));
   await pg.waitForFunction(() => /もう一度聞く/.test(document.querySelector('.again').textContent));
   c('鳴り終わると「もう一度聞く」', true);
@@ -112,10 +112,11 @@ const c = (n, ok) => { console.log((ok ? 'PASS' : 'FAIL') + ': ' + n); if (!ok) 
   c('関数がまだ無い時は、前の呼び方で返事と声が出る', await pg.evaluate(() => window.__CALLS.slice(-2).map((x) => x.op).join() === 'talk,speak') && (await pg.textContent('.spd')).includes('前の呼び方'));
   await pg.evaluate(() => { window.__TURN = ''; });
   await pg.goto(base + '#/'); await pg.waitForSelector('[data-act=region]'); await pg.click('[data-act=region]'); await pg.click('[data-act=nod]');
+  await pg.click('[data-act=brain]'); c('運ぶ人は頭を切り替えられる', (await pg.textContent('[data-act=brain]')).includes('速いモード'));
   c('運ぶ人は場所を東京に、だれでも相づちをオフにできる', (await pg.textContent('[data-act=region]')).includes('東京') && (await pg.textContent('[data-act=nod]')).includes('オフ'));
   await shot(pg, 'home_set', true);
   await pg.goto(base + '#/talk/c1'); await pg.waitForSelector('#say'); await pg.fill('#say', '東京で'); await pg.click('#sendBtn'); await pg.waitForSelector('.spd');
-  c('東京の関数を呼ぶ', await pg.evaluate(() => /^https:\/\/asia-northeast1-/.test(window.__CALLS.filter((x) => x.op === 'turn').pop().url)) && (await pg.textContent('.spd')).includes('東京'));
+  c('東京の関数を呼ぶ', await pg.evaluate(() => /^https:\/\/asia-northeast1-/.test(window.__CALLS.filter((x) => x.op === 'turn').pop().url)) && (await pg.textContent('.spd')).includes('東京 ・ 速いモード') && await pg.evaluate(() => window.__CALLS.filter((x) => x.op === 'turn').pop().brain === 'fast'));
   // 台本モード
   await pg.goto(base + '#/talk/c1'); await pg.waitForSelector('#micBtn');
   c('【セリフ】の無いキャラには台本のボタンを出さない', (await pg.locator('a[href^="#/stage/"]').count()) === 0);

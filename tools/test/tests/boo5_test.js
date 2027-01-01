@@ -30,6 +30,8 @@ const go = async (db, uid, data, d) => { const out = []; await B.turn(db, uid, d
   c('かっこ・「！？」の途中で切らない', eq(feed('「本当ですか！？」と聞いたんです。そうしたら笑って。'.split('')).out, ['「本当ですか！？」', 'と聞いたんです。', 'そうしたら笑って。']), feed('「本当ですか！？」と聞いたんです。そうしたら笑って。'.split('')).out);
   c('2つめからは、短い文を次とくっつける', eq(feed(['はい。ええ。そうなんですね、わかります。']).out, ['はい。', 'ええ。そうなんですね、わかります。']));
   c('句点が無くても最後に出す・記号だけは出さない', eq(feed(['気になります']).out, ['気になります']) && eq(feed(['…😊']).out, []));
+  c('最初が長い時は「、」で切って、先に声にする（1文字ずつでも同じ）', eq(feed('それやったら、ニュースを見るのが早いで。あとは検索やね、たぶん。'.split('')).out, ['それやったら、', 'ニュースを見るのが早いで。', 'あとは検索やね、たぶん。']), feed('それやったら、ニュースを見るのが早いで。あとは検索やね、たぶん。'.split('')).out);
+  c('Yahoo! とかっこの中では切らない', eq(feed('ニュースアプリ（Yahoo!ニュース、NHKなど）を開いて、上から見ます。'.split('')).out, ['ニュースアプリ（Yahoo!ニュース、NHKなど）を開いて、', '上から見ます。']), feed('ニュースアプリ（Yahoo!ニュース、NHKなど）を開いて、上から見ます。'.split('')).out);
   const long = feed(['これは長い架空の文です。'.repeat(200)]);
   c('8つ・' + V.SAY_MAX + '字まで', long.out.length <= 8 && long.e.chars <= V.SAY_MAX && long.out.join('').length === long.e.chars);
 
@@ -45,6 +47,12 @@ const go = async (db, uid, data, d) => { const out = []; await B.turn(db, uid, d
   c('回数・秒・文字数を数える', db.d['booUse/me_' + DAY].n === 1 && db.d['booUse/me_' + DAY].inTok === 10 && eq([db.d[VP].hear, db.d[VP].speak, db.d[VP].sec, db.d[VP].chars], [1, 1, 3, 29]) && done.left === B.DAILY_MAX - 1, db.d[VP]);
   c('打った相づちを Claude に伝える（決まりと役の文は変えない）', /うーん。/.test(d.log.claude[0].system.slice(-1)[0].text) && eq(d.log.claude[0].system.slice(0, 2), C.systemFor({ name: '架空', prompt: 'x' }, '', '見本').slice(0, 2)));
   c('かかった時間がわかる', ['read', 'hear', 'first', 'voice', 'think', 'all'].every((k) => typeof done.ms[k] === 'number'), done.ms);
+
+  c('声の時は、最初のひとことを短くと頼む', /最初の一文は10字くらい/.test(d.log.claude[0].system.slice(-1)[0].text));
+  // 頭の種類
+  const br = async (uid, brain) => { const x = mkdeps(); await go(mk({ 'users/mgr': { name: '見本2', status: 'active' }, 'booAccess/mgr': { mgr: true } }), uid, { cid: 'c1', text: 'あ', brain }, x); const p = x.log.claude[0]; return [p.model, p.speed, p.thinking && p.thinking.type]; };
+  c('運ぶ人は頭を選べる', eq(await br('mgr', 'fast'), [C.MODEL, 'fast', undefined]) && eq(await br('mgr', 'light'), ['claude-haiku-5-5', undefined, 'disabled']) && eq(await br('mgr'), [C.MODEL, undefined, undefined]) && eq(await br('mgr', 'constructor'), [C.MODEL, undefined, undefined]));
+  c('会員が指定しても、いつもの頭のまま', eq(await br('me', 'fast'), [C.MODEL, undefined, undefined]));
 
   // 文字の1往復
   db = mk(); d = mkdeps(); ev = await go(db, 'me', { cid: 'c1', text: ' こんにちは ', nod: 1 }, d);

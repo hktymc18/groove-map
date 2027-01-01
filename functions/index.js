@@ -316,9 +316,18 @@ function booClaude(params) {
 function booClaudeStream(params, onText) {
   if (!onText) return booClaude(params);
   if (!booClient) { const m = require('@anthropic-ai/sdk'); const Anthropic = m.default || m; booClient = new Anthropic({ apiKey: ANTHROPIC_API_KEY.value() }); }
-  const s = booClient.beta.messages.stream(Object.assign({ betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }, params));
-  s.on('text', (d) => onText(d));
-  return s.finalMessage();
+  const fb = { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' };
+  let sent = false;
+  const run = (p, opt) => { const s = booClient.beta.messages.stream(p, opt); s.on('text', (d) => { sent = true; onText(d); }); return s.finalMessage(); };
+  if (/haiku/.test(params.model)) return run(params);                 // 軽いモデルには、別のモデルで答え直す仕組みが無い
+  if (!params.speed) return run(Object.assign(fb, params));
+  // 速いモードは混んでいると断られる。待たずに、ふつうの速さで送り直す
+  return run(params, { maxRetries: 0 }).catch((e) => {
+    if (sent) throw e;
+    console.log('boo fast -> standard ' + ((e && e.status) || e));
+    const p = Object.assign(fb, params); delete p.speed;
+    return run(p);
+  });
 }
 // 声（boo-voice.js）。Google の文字起こしと読み上げを、関数のサービスアカウントで呼ぶ（新しい鍵は要らない）
 const booVoice = require('./boo-voice');

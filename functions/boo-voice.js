@@ -45,7 +45,7 @@ function sentences(text) {
   return out;
 }
 
-// 少しずつ届く文字を、文ができるたびに onPart(文) へ渡す。最初の一文は短くても出す（早く話し始めるため）。分け方と上限は sentences と同じ
+// 少しずつ届く文字を、文ができるたびに onPart(文) へ渡す。最初の一文は短くても出し、長い時は「、」で切って出す（早く話し始めるため）。分け方と上限は sentences と同じ
 function feeder(onPart) {
   let buf = '', cur = '', n = 0, chars = 0;
   const flush = () => {
@@ -53,12 +53,20 @@ function feeder(onPart) {
     if (!/[\p{L}\p{N}]/u.test(t)) return;
     n++; chars += t.length; onPart(t);
   };
+  // 最初の声だけ：まだ文が終わらなくても、6字を過ぎた「、」まで来たら出す（かっこの中では切らない）
+  const comma = () => {
+    const all = cur + buf;
+    for (let i = all.indexOf('、'); i >= 0 && i < all.length - 1; i = all.indexOf('、', i + 1)) {
+      const t = all.slice(0, i + 1), open = (t.match(/[「『（(]/g) || []).length, shut = (t.match(/[」』）)]/g) || []).length;
+      if (clean(t).length > 6 && open === shut) { cur = t; buf = all.slice(i + 1); flush(); return; }
+    }
+  };
   return {
     push(d) {
       buf += d;
       for (;;) {
-        const m = buf.match(/^[^。！？!?\n]*[。！？!?\n]+[」』）)]*(?=[^。！？!?\n」』）)])/);   // 次の字が来て、文が終わったとわかってから
-        if (!m) return;
+        const m = buf.match(/^(?:[^。！？!?\n]|(?<=[A-Za-z])[!?])*(?:[。！？\n]|(?<![A-Za-z])[!?])+[」』）)]*(?=[^。！？!?\n」』）)])/);   // 次の字が来て、文が終わったとわかってから。Yahoo! の ! では切らない
+        if (!m) { if (!n) comma(); return; }
         buf = buf.slice(m[0].length); cur += m[0];
         const len = clean(cur).length;
         if (n < PART_MAX - 1 && len >= (n ? 8 : 2)) flush();

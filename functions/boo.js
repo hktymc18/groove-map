@@ -202,6 +202,7 @@ async function script(db, uid, a, ch, deps) {
 //   emit({k:'heard',text}) → {k:'t',d}（返事の文字）・{k:'a',i,a}（i番目の文の声。順番どおりとは限らない）→ {k:'done',…}
 // 読むのは同時に、書くのは返事と同時か後に。使える人か・上限は、お金のかかる前に確かめる
 const NODS = ['うーん。', 'なるほど。', 'そうですね。'];   // 相づち（画面が端末に覚えておき、待つ間に流す）
+const SHORT = '（声の会話。すぐ返事が聞こえるように、最初の一文は10字くらいの短いひとことにして、そのあと中身を話す。決まったセリフがある時は、そのまま言う）';
 const VOICE_OVER = '今日の声はここまでです（1日' + VOICE_MAX + '回まで）。文字では続けられます';
 async function turn(db, uid, data, deps, emit) {
   data = data || {};
@@ -240,12 +241,13 @@ async function turn(db, uid, data, deps, emit) {
     jobs.push(run({ voice: id.slice(id.indexOf(':') + 1), text: t }).then((x) => { mark('voice'); emit({ k: 'a', i, a: x }); }, (e) => { sayErr++; console.log('boo voice error ' + e); emit({ k: 'a', i, a: null }); }));
   });
   let seen = '';
-  const onText = (d) => { seen += d; emit({ k: 't', d }); if (say) feed.push(d); };
+  const onText = (d) => { mark('text'); seen += d; emit({ k: 't', d }); if (say) feed.push(d); };
   const ex = await extras(db, uid, a, ch, deps);
   const nod = audio && NODS[data.nod];
   const r = await core.reply({
     claude: deps.claude, character: ch, memo: memo && memo.text, name: a.name, history: th.msgs, text, knowledge: ex.knowledge, tools: ex.tools, onText,
-    note: nod ? '（いま「' + nod + '」と相づちを打ったところ。同じ言葉から始めず、続きから話す）' : ''
+    brain: a.mgr ? data.brain : '',   // 選べるのは運ぶ人だけ
+    note: (nod ? '（いま「' + nod + '」と相づちを打ったところ。同じ言葉から始めず、続きから話す）' : '') + (say ? SHORT : '')
   });
   mark('think');
   if (!seen.trim() || r.reply === core.REFUSED) onText((seen.trim() ? '\n' : '') + r.reply);   // 断られた時・少しずつ届かなかった時

@@ -11,6 +11,12 @@
 'use strict';
 
 const MODEL = 'claude-opus-5-5';
+// 会話の頭の種類（速さと質を比べるため、運ぶ人が画面で選べる）。fast：同じモデルを速く動かす（料金は2倍）。light：軽いモデル（考える時間なし）
+const BRAINS = {
+  usual: { model: MODEL },
+  fast: { model: MODEL, speed: 'fast' },
+  light: { model: 'claude-haiku-5-5', thinking: { type: 'disabled' } }
+};
 const SEND = 20;          // Claude に渡す最近の発言の数
 const MEMO_MAX = 600;     // 覚え書きの長さ（文字）
 const TOOL_TURNS = 4;     // 1回の返事で道具を使ってよい回数
@@ -127,14 +133,15 @@ async function runTool(tools, block) {
   }
 }
 
-// 返事を作る。{ claude, character:{name,prompt}, memo, name, history, text, knowledge, tools, note, onText } → { reply, usage, toolCalls }
+// 返事を作る。{ claude, character:{name,prompt}, memo, name, history, text, knowledge, tools, note, onText, brain } → { reply, usage, toolCalls }
 // note：この1回だけの伝言。onText：できた分から文字を受け取る関数（claude の2つめの引数にそのまま渡す）
 async function reply(o) {
   const tools = Array.isArray(o.tools) ? o.tools.filter((t) => t && t.name && typeof t.run === 'function') : [];
   const base = {
-    model: MODEL, max_tokens: 16000, output_config: { effort: 'low' },
+    max_tokens: 16000, output_config: { effort: 'low' },
     system: systemFor(o.character, o.memo, o.name, o.knowledge, o.note)
   };
+  Object.assign(base, Object.prototype.hasOwnProperty.call(BRAINS, o.brain) ? BRAINS[o.brain] : BRAINS.usual);
   if (tools.length) base.tools = toolDefs(tools);
   const messages = recent(o.history).concat([{ role: 'user', content: String(o.text) }]);
   const usage = {};
@@ -187,6 +194,6 @@ async function review(o) {
 module.exports = {
   reply, rewriteMemo, review,
   recent, transcript, textOf, systemFor,
-  MODEL, SEND, MEMO_MAX, TOOL_TURNS, TOOL_OUT_MAX, KNOW_MAX,
+  MODEL, BRAINS, SEND, MEMO_MAX, TOOL_TURNS, TOOL_OUT_MAX, KNOW_MAX,
   BASE_RULES, MEMO_RULES, REVIEW_RULES, REVIEW_SCHEMA, REFUSED
 };

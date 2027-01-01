@@ -7,7 +7,7 @@
  * ・画面：#/（キャラを選ぶ）・#/talk/{cid}（会話）・#/review/{cid}（振り返り）・#/memo（覚えていること）・#/admin（キャラを作る。運ぶ人だけ）
  */
 'use strict';
-const APP_VER = 'myboo v6';
+const APP_VER = 'myboo v7';
 const OWNERS = ['j2DPDAccCygHmR9i5K3bTvHnH0V2', 'E4WT7EHai5c6WANUgASz42Euu1y1']; // firestore.rules の isOwnerUid と同じ
 const ROLES = { partner: '相手役', coach: '指導役', guide: '案内役' };
 const TEXT_MAX = 1000;     // functions/boo.js と同じ
@@ -144,7 +144,7 @@ function viewHome() {
     + (st.mgr ? '<a class="btn3" href="#/admin" style="align-self:flex-end;display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--ink)">' + IC.gear.replace('<svg', '<svg style="width:16px;height:16px"') + 'キャラを作る</a>' : '')
     + '<div class="sp"></div><div class="note">練習は作った人物で行います。本物のお客さんの名前や連絡先は入れないでください。会話は練習のために保存されます。声は文字にするために使い、録音は残しません。</div>'
     + '<div class="row" style="justify-content:center;flex-wrap:wrap"><button class="btn3" data-act="nod" aria-pressed="' + nodOn() + '">待つ間の相づち：' + (nodOn() ? 'オン' : 'オフ') + '</button>'
-    + (st.mgr ? '<button class="btn3" data-act="region">返事を作る場所：' + REGIONS[region()] + '</button>' : '') + '</div>'
+    + (st.mgr ? '<button class="btn3" data-act="region">返事を作る場所：' + REGIONS[region()] + '</button><button class="btn3" data-act="brain">頭：' + BRAINS[brain()] + '</button>' : '') + '</div>'
     + '<p class="center xs muted" style="margin:0">' + esc(st.user.email || '') + ' ・ <button class="btn3" data-act="logout" style="height:32px;font-size:12px">ログアウト</button></p></main>');
 }
 
@@ -271,6 +271,9 @@ function heardUi(log, text) {
 // ---------- 1往復をまとめて（関数 booTurn。できた分から届く。docs/myboo.md「速く返す」） ----------
 const REGIONS = { 'us-central1': 'アメリカ', 'asia-northeast1': '東京' };
 function region() { let r = ''; try { r = localStorage.getItem('boo_region') || ''; } catch (e) {} return st.mgr && REGIONS[r] ? r : 'us-central1'; }
+// 会話の頭（functions/boo-core.js の BRAINS と同じ）。運ぶ人だけが選べる
+const BRAINS = { usual: 'いつもの', fast: '速いモード（料金2倍）', light: '軽いモデル' };
+function brain() { let b = ''; try { b = localStorage.getItem('boo_brain') || ''; } catch (e) {} return st.mgr && Object.prototype.hasOwnProperty.call(BRAINS, b) ? b : 'usual'; }
 function turnUrl() { return EMU ? 'http://127.0.0.1:5001/demo-boo/' + region() + '/booTurn' : 'https://' + region() + '-hotlist-21865.cloudfunctions.net/booTurn'; }
 // 1行に1つの JSON を、届いた順に on へ渡す。関数までたどり着けなかった時は e.away が立つ
 async function stream(data, on) {
@@ -309,6 +312,7 @@ async function turn(cid, log, o) {
   const data = { cid, voice: !!o.q };
   if (o.audio) data.audio = o.audio; else data.text = o.text;
   if (o.nod != null) data.nod = o.nod;
+  o.brain = brain(); if (o.brain !== 'usual') data.brain = o.brain;
   try {
     await stream(data, (m) => {
       got = true;
@@ -347,7 +351,7 @@ function speedLine(log, o) {
   if (!st.mgr || !o.ms || (o.q && !o.first) || o.shown) return;
   o.shown = true; const m = o.ms, s = (x) => (Math.max(0, x) / 1000).toFixed(1) + '秒';
   const sum = o.first ? '声まで ' + s(o.first - o.t0) : '返事まで ' + s(Date.now() - o.t0);
-  log.insertAdjacentHTML('beforeend', '<div class="xs muted spd">' + sum + '（読む ' + s(m.read) + (o.audio ? ' ・ 聞き取り ' + s(m.hear - m.read) : '') + (m.first ? ' ・ 考える ' + s(m.first - m.hear) : '') + (m.voice ? ' ・ 声 ' + s(m.voice - m.first) : '') + '）' + REGIONS[region()] + '</div>');
+  log.insertAdjacentHTML('beforeend', '<div class="xs muted spd">' + sum + '（読む ' + s(m.read) + (o.audio ? ' ・ 聞き取り ' + s(m.hear - m.read) : '') + (m.first ? ' ・ 考える ' + s(m.first - m.hear) : '') + (m.voice ? ' ・ 声 ' + s(m.voice - m.first) : '') + '）' + REGIONS[region()] + ' ・ ' + BRAINS[o.brain].replace(/（.*/, '') + '</div>');
   if (log.isConnected) scrollEnd();
 }
 // 声の列を用意する。返事の声が鳴り始めたら「止める」を出す
@@ -691,6 +695,7 @@ document.addEventListener('click', async (ev) => {
   else if (act === 'voice') { BooVoice.unlock(); setVoice(!voiceOn()); toast(voiceOn() ? '返事を声で流します' : '声を止めました'); }
   else if (act === 'nod') { try { localStorage.setItem('boo_nod', nodOn() ? '0' : '1'); } catch (e) {} b.textContent = '待つ間の相づち：' + (nodOn() ? 'オン' : 'オフ'); b.setAttribute('aria-pressed', String(nodOn())); }
   else if (act === 'region') { try { localStorage.setItem('boo_region', region() === 'us-central1' ? 'asia-northeast1' : 'us-central1'); } catch (e) {} st.warmAt = 0; b.textContent = '返事を作る場所：' + REGIONS[region()]; }
+  else if (act === 'brain') { const k = Object.keys(BRAINS); try { localStorage.setItem('boo_brain', k[(k.indexOf(brain()) + 1) % k.length]); } catch (e) {} b.textContent = '頭：' + BRAINS[brain()]; }
   else if (act === 'sample') sampleVoice(b);
   else if (act === 'sgGo') { if (st.stage) stagePlay(st.stage.i); }
   else if (act === 'sgAgain') { if (st.stage && st.stage.i) stagePlay(st.stage.i - 1, true); }
