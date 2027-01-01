@@ -60,10 +60,10 @@ async function navGo(page, url) {
   const it = await ev(() => _hw.items.map(x => ({ d: x.date, ed: x.endDate, t: x.time, e: x.end, ti: x.title, pl: x.place, m: x.memo, on: x.on, st: x.st })));
   const at = (d) => it.find(x => x.d === d) || {};
   c('ページ全体のコピーから読める：9件（空の日は出さない・3日続く予定は1つ）', it.length === 9, it.length + ' ' + it.map(x => x.d).join());
-  c('名前・時間（終わりは2時間後）・会場・メモ', at('2027-01-05').ti === '【EARLY LANDING】日程の使い方①・日程の使い方②' && at('2027-01-05').t === '20:00' && at('2027-01-05').e === '22:00' && at('2027-01-05').pl === '見本スペース' && /SP：架空 花子BD\nMC\/AC：見本\nオンライン：あり/.test(at('2027-01-05').m), JSON.stringify(at('2027-01-05')));
+  c('名前・時間（略称・終わりは2時間半後）・会場・メモ', at('2027-01-05').ti === '日程' && at('2027-01-05').t === '20:00' && at('2027-01-05').e === '22:30' && at('2027-01-05').pl === '見本スペース' && /SP：架空 花子BD\nMC\/AC：見本\nオンライン：あり/.test(at('2027-01-05').m), JSON.stringify(at('2027-01-05')));
   c('3日続く予定は 1/21〜1/23 の1つ・時間なしは終日で入れる', at('2027-01-21').ed === '2027-01-23' && !at('2027-01-21').t && at('2027-01-21').on);
   c('(BR-T) は仮なので、最初はチェックなし・「(STAR FORMATION)・【TIARA】」は仮にしない', at('2027-01-04').on === false && at('2027-01-09').on === true && at('2027-01-09').ti === '(STAR FORMATION)・【TIARA】');
-  c('点線は「／」で区切る', at('2027-01-25').ti === '【EARLY LANDING】日程の使い方①／フレッシュEXP・※要予約', at('2027-01-25').ti);
+  c('点線は「／」で区切る', at('2027-01-25').ti === '日程／フレッシュEXP・※要予約', at('2027-01-25').ti);
   c('最初から「全員」が選ばれている・全部「新しい」', await ev(() => _hw.to === 'union' && /の全員/.test(document.querySelector('.hw-seg .on').textContent) && _hw.items.every(x => x.st === 'new')));
   await pg.screenshot({ path: OUT + '/hw957_new.png' });
   // 直してから入れる（1/11 の時間を 14:30 に）
@@ -72,7 +72,7 @@ async function navGo(page, url) {
   const ud = () => ev(() => Object.keys(window.__FBDATA).filter(k => /^unions\/GRANT\/events\/ue_/.test(k)).map(k => window.__FBDATA[k]).sort((a, z) => a.date < z.date ? -1 : 1));
   let U = await ud(); const u = (d) => U.find(x => x.date === d) || {};
   c('全員のカレンダーに8件（仮はのぞく）・入れる前に確かめる', U.length === 8 && /「GRANT」の全員のカレンダーで、8件を入れる/.test(await ev(() => window.__CF)), U.length);
-  c('入った中身：続く予定は終日・直した時間・日程表に書いてあった時間も覚えている', u('2027-01-21').allDay === true && u('2027-01-21').endDate === '2027-01-23' && u('2027-01-11').time === '14:30' && u('2027-01-11').endTime === '16:30' && u('2027-01-11').hwSrc.t === '15:00');
+  c('入った中身：続く予定は終日・直した時間・日程表に書いてあった時間も覚えている', u('2027-01-21').allDay === true && u('2027-01-21').endDate === '2027-01-23' && u('2027-01-11').time === '14:30' && u('2027-01-11').endTime === '19:00' && u('2027-01-11').hwSrc.t === '15:00');
   c('自分のカレンダーにもすぐ出る', await ev(() => state.events.some(e => e._union && e.title === 'SEED-T')));
   // 同じ日程表をもう一度
   await paste(cp);
@@ -91,7 +91,7 @@ async function navGo(page, url) {
   c('無くなった物は、最初はチェックなし（まちがって消さない）', D.btn === '入れる 1・直す 2', D.btn);
   await ev(() => hwGn(0)); await wt(); await ev(() => { document.querySelector('.hw-sh').scrollTop = 0; }); await pg.screenshot({ path: OUT + '/hw957_diff.png' });
   await ev(() => hwSave()); await wt(400); U = await ud();
-  c('変わった所だけ直る（長さはそのまま・書き足したメモは残る・SP は入る）', u('2027-01-07').time === '19:30' && u('2027-01-07').endTime === '21:30' && u('2027-01-07').place === '見本ホール' && u('2027-01-10').title === '【EARLY LANDING】T＆T①' && /^SP：架空 次郎氏\n/.test(u('2027-01-10').memo) && /駐車場は裏です/.test(u('2027-01-10').memo), JSON.stringify(u('2027-01-10')));
+  c('変わった所だけ直る（終わりも動く・書き足したメモは残る・SP は入る）', u('2027-01-07').time === '19:30' && u('2027-01-07').endTime === '22:00' && u('2027-01-07').place === '見本ホール' && u('2027-01-10').title === 'T&T①' && /^SP：架空 次郎氏\n/.test(u('2027-01-10').memo) && /駐車場は裏です/.test(u('2027-01-10').memo), JSON.stringify(u('2027-01-10')));
   c('無くなった予定が消え、新しい予定が入る（2つにならない）', U.length === 8 && !U.some(x => x.date === '2027-01-11') && !!u('2027-01-29').id);
   // Claude から届いた下書き（月の途中までの画像）
   await ev(() => { window.__FBDATA['maps/' + currentUser.uid + '/meta/hwDraft'] = { v: 1, ym: '2027-01', src: 'claude', from: '2027-01-01', to: '2027-01-10', at: '2026-12-25T00:00:00Z', rows: [{ d: '1.3', c: '見本の部屋', t: '', sp: '', mc: '', pl: '見本スペース', on: '' }, { d: '1.5', c: '【EARLY LANDING】\n日程の使い方①\n日程の使い方②', t: '20:00-', sp: '架空 花子BD', mc: '見本', pl: '見本スペース', on: '利用する' }, { d: '1.8', c: '見本の新しい会', t: '20:00-', sp: '', mc: '', pl: '', on: '' }] }; _hwDrAt = 0; hwDraftLoad(); }); await wt(300);
@@ -107,6 +107,21 @@ async function navGo(page, url) {
   await paste({ html: page0([['1.12', '見本の自分の会', '10:00-12:30']]) }); await ev(() => hwTo('me')); await wt(300); await ev(() => hwSave()); await wt(300);
   const me = await ev(() => state.events.filter(e => !e._union && e.hwKey));
   c('「自分だけ」なら自分の予定に（種類はその他・終わりの時間も読む）', me.length === 1 && me[0].endTime === '12:30' && me[0].kind === 'その他' && (await ud()).length === 9);
+  // v959: 略称・終わりの時刻・水色（1月の日程表に出てくる形で）
+  const ab = await ev(() => { var R = function(d, c, t) { return { d: d, c: c, t: t || '' }; };
+    return _hwItems({ ym: '2027-01', rows: [R('1.5', '【EARLY LANDING】\n日程の使い方①\n日程の使い方②', '20:00-'), R('1.7', 'P＆P①\nP＆P②', '20:00-'), R('1.9', '(STAR FORMATION)\n【TIARA】', '16:00-'), R('1.10', '【EARLY LANDING】', '18:30-'), R('1.11', 'SEED-T', '15:00-'),
+      R('1.13', '【EARLY LANDING】\nT＆T①\nT＆T②', '20:00-'), R('1.16', '【SOCIALGOOD】DAY', '14:00-'), R('1.17', '【GROWTH LANDING】\nUNIVERSE RIDE', '13:00-'), R('1.24', '【GROWTH LANDING】\nTEAM RIDE', '13:00-'), R('1.25', '【GROWTH LANDING】\nTEAM RIDE', '13:00-15:00'), R('1.26', 'NSE-T②', '10:00-')] }).map(x => x.title + ' ' + x.time + '-' + x.end); });
+  c('略称と終わり：日程・P&P・DAY・UR は19時・TR は20時・SEED-T は19時・ほかは2時間半後・表に終わりがあればそれ', ab.join(' | ') === '日程 20:00-22:30 | P&P 20:00-22:30 | (STAR FORMATION)・【TIARA】 16:00-18:30 | EARLY LANDING 18:30-21:00 | SEED-T 15:00-19:00 | T&T 20:00-22:30 | DAY 14:00-16:30 | UR 13:00-19:00 | TR 13:00-20:00 | TR 13:00-15:00 | NSE-T② 10:00-12:30', ab.join(' | '));
+  c('入れた予定は全部水色', U.filter(x => x.hwKey).every(x => x.color === '#5AD7FF') && me[0].color === '#5AD7FF');
+  // 前の版で入れた予定（元の名前・2時間・色なし）を読み直す
+  const mg = await ev(() => {
+    var raw = '【EARLY LANDING】日程の使い方①・日程の使い方②', o = (id, d, x) => Object.assign({ id: id, date: d, title: raw, time: '20:00', endTime: '22:00', color: '', place: '', memo: '', hwKey: _hwKey(d, raw), hwSrc: { ti: raw, t: '20:00', e: '', p: '', sp: '', mc: '', on: '', n: '', ed: '' } }, x || {});
+    var row = (d) => ({ d: d, c: '【EARLY LANDING】\n日程の使い方①\n日程の使い方②', t: '20:00-' }), its = _hwItems({ ym: '2027-01', rows: [row('1.5'), row('1.6'), row('1.8')] });
+    _hwDiff(its, [o('a', '2027-01-05'), o('b', '2027-01-06', { title: '自分で付けた名前', endTime: '21:00', color: '#111111' }), { id: 'h', date: '2027-01-08', title: '日程' }]);
+    var p = _hwPatch(its[0]), e2 = Object.assign({}, o('a', '2027-01-05'), p), again = _hwItems({ ym: '2027-01', rows: [row('1.5')] }); _hwDiff(again, [e2]);
+    return { st: its.map(x => x.st).join(), ch: its[0].ch.map(x => x[0]).join(), p: [p.title, p.endTime, p.color].join(), again: again[0].st };
+  });
+  c('前に入れた予定は「変わった」に出て直せる・人が直した物と手で入れた「日程」はさわらない・直した後は出ない', mg.st === 'chg,same,same' && mg.ch === 'nm,en,cl' && mg.p === '日程,22:30,#5AD7FF' && mg.again === 'same', JSON.stringify(mg));
   // 見比べられない時
   await ev(() => { window.__OB = _hwBase; _hwBase = () => Promise.reject(new Error('offline')); }); await paste(cp);
   c('今の予定を読めない時は、入れるボタンを出さない（2つ入るのを防ぐ）', await ev(() => _hw.st === 'err' && !document.getElementById('hwGoBtn') && /見比べられませんでした/.test(document.getElementById('hwOv').textContent)));

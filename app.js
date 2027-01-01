@@ -1,5 +1,5 @@
 // v512: アプリ本体（index.htmlから分離。ブラウザがコンパイル結果を保存でき、2回目以降の起動が速くなる）
-var APP_JS_VERSION = 'v958';
+var APP_JS_VERSION = 'v959';
 // index.htmlとapp.jsの版ズレ検知：アップロード途中や古いキャッシュで組み合わせが食い違ったら
 // app.jsのキャッシュを捨てて1回だけ読み直す。それでも合わなければ案内を出して起動を止める（壊れた組み合わせで保存させない）
 (function() {
@@ -5721,7 +5721,7 @@ function _evMarkIc(e) {
 
 // ── INIT ──
 function init() {
-  var DATA_VERSION = 'v957';
+  var DATA_VERSION = 'v959';
   populateUnionSelects(); // 登録フォームのユニオン選択肢を流し込む
   _unionCfgLoad(); // v838: オーナーが設定したユニオンとUPBD
   // localStorageを完全クリア（旧キャッシュ対策）
@@ -7903,6 +7903,7 @@ function gameRankPaint() {
 }
 // ── お知らせ（リリースノート）：新バージョンを出したらここに追記 ──
 var RELEASE_NOTES = [
+  { v:'v959', d:'2027-01-01', items:['（テスト中・先に見られる人だけ）COM の日程表から入れる予定を、略称（日程・P&P・UR・TR など）と水色で入れるようにしました。終わりの時刻は2時間半後（SEED-T と UR は19時、TR は20時）です'] },
   { v:'v958', d:'2026-12-26', items:['🛠 細かい修正をしました'] },
   { v:'v957', d:'2026-12-25', items:['（テスト中・先に見られる人だけ）COM の日程表を、ユニオン全員のカレンダーにまとめて入れられるように作り直しました。スマホはスクショを Claude に送るだけ、パソコンはページを貼り付けるだけです。日程が変わった時も、もう一度読めば、変わった所だけ直せます（「＋ 予定」から）'] },
   { v:'v956', d:'2026-12-24', items:['（テスト中・先に見られる人だけ）設定に「Claude との接続」を足しました。Claude（AI）から自分の予定と ToDo を見る・足す・変える・空いている時間を出すことができます。つなぎ方の案内と、接続を切るボタンもここにあります', '（オーナー）アカウント管理の「ユニオンとUPBD」から、新しいユニオンを NAVIGATOR と受付の両方にまとめて足せるようにしました。ユニオンごとの準備の状態と、管理者もここで決められます'] },
@@ -40128,7 +40129,7 @@ function _saveEventBody() {
   e.asan = _evMemberIds.length ? (String(_evAsan || '').trim() || _evSelfName()) : '';
   e.categoryId = _evCategoryId || '';
   // v329: 色は保存時点のカテゴリ色を予定自体に焼き付ける（後からカテゴリ/テンプレの色を変えても既存の予定の色は変わらない）
-  e.color = '';
+  if (!e.hwKey || e.categoryId) e.color = ''; // v959: 日程表から入れた予定の水色は、カテゴリを選ばないかぎり残す
   if (e.categoryId) { var _cc = findCategory(e.categoryId); if (_cc) e.color = _cc.color; }
   e.place = ((document.getElementById('evPlace') || {}).value || '').trim();
   e.priority = (_evType === 'task') ? _evPrio : 'normal';
@@ -46497,6 +46498,29 @@ function _hwTitle(c) {
   });
   return out.replace(/／$/, '').trim();
 }
+// v959: カレンダーに出す名前は略称にする（日程表のままの名前は hwSrc.ti に残す）。【EARLY LANDING】などの見出しは出さない
+var HW_COLOR = '#5AD7FF', HW_LEN = 150; // 水色・終わりは始まりの2時間半後
+var HW_CUT = /【\s*(EARLY\s*LANDING|SOCIAL\s*GOOD|GROWTH\s*LANDING)\s*】/gi;
+var HW_AB = [[/^日程の使い方$/, '日程'], [/^P&P$/i, 'P&P'], [/^UNIVERSE\s*RIDE$/i, 'UR'], [/^TEAM\s*RIDE$/i, 'TR']];
+var HW_END = { 'SEED-T': '19:00', UR: '19:00', TR: '20:00' }; // 終わりの時刻が決まっている物
+function _hwShort(title) {
+  var t = String(title || ''), cut = t.replace(HW_CUT, '').replace(/^[・／\s]+|[・／\s]+$/g, '');
+  if (!cut) return t.replace(HW_CUT, '$1').trim(); // 見出しだけでテーマがまだ無い日：かっこを外して出す（名前が空だと入れられない）
+  return cut.split('／').map(function(g) {
+    var out = [], sg = g.split('・'), bs = sg.map(function(x) { return x.trim().replace(/\s*[①-⑳]+$/, ''); });
+    sg.forEach(function(x, i) {
+      var b = bs[i], ab = HW_AB.filter(function(a) { return a[0].test(_hwNk(b)); })[0];
+      var nm = ab ? ab[1] : bs.filter(function(y) { return y === b; }).length > 1 ? b : x.trim(); // 「T＆T①・T＆T②」のように番号だけ違う物は1つに
+      nm = nm.replace(/＆/g, '&'); if (nm && out.indexOf(nm) < 0) out.push(nm);
+    });
+    return out.join('・');
+  }).filter(Boolean).join('／');
+}
+// 日程表に終わりが書いていない時の、終わりの時刻
+function _hwEndOf(title, time) {
+  var fx = _hwShort(title).split(/[・／]/).map(function(x) { return HW_END[_hwNk(x).trim().toUpperCase()]; }).filter(Boolean)[0];
+  return fx && _hwMin(fx) > _hwMin(time) ? fx : _hwAddMin(time, HW_LEN);
+}
 function _hwAddMin(hm, min) {
   var p = hm.split(':'), t = (+p[0]) * 60 + (+p[1]) + min;
   t = Math.min(t, 29 * 60 + 59);
@@ -46523,11 +46547,11 @@ function _hwItems(P) {
     var time = tm[0] ? nh(tm[0]) : '', end = tm[1] ? nh(tm[1]) : '';
     if (end && end <= time) end = '';
     var note = tt.replace(/[0-2]?\d[:：][0-5]\d/g, '').replace(/[-〜~～－]/g, ' ').replace(/\s+/g, ' ').trim();
-    var src = { ti: title, t: time, e: end, p: line(r.pl), sp: line(r.sp), mc: line(r.mc), on: line(r.on) ? (/利用/.test(r.on) ? 'あり' : line(r.on)) : '', n: note, ed: '' };
+    var src = { ti: title, t: time, e: end, p: line(r.pl), sp: line(r.sp), mc: line(r.mc), on: line(r.on) ? (/利用/.test(r.on) ? 'あり' : line(r.on)) : '', n: note, ed: '', v: 2 };
     var tent = /^[\(（][^()（）]*[\)）]$/.test(title), last = out[out.length - 1];
     // 時間の無い同じ予定が続く日は、1つの「何日も続く予定」に（例：旅行）
-    if (last && !time && !tent && !last.time && !last.tent && last.title === title && last.place === src.p && _hwNextDay(last.endDate || last.date) === date) { last.endDate = last.src.ed = date; return; }
-    out.push({ i: out.length, date: date, endDate: '', time: time, end: time ? (end || _hwAddMin(time, 120)) : '', title: title, place: src.p, memo: _hwMemoL(src).concat('（日程表から入れた予定）').join('\n'), key: _hwKey(date, title), src: src, tent: tent, st: 'new', on: !tent });
+    if (last && !time && !tent && !last.time && !last.tent && last.src.ti === title && last.place === src.p && _hwNextDay(last.endDate || last.date) === date) { last.endDate = last.src.ed = date; return; }
+    out.push({ i: out.length, date: date, endDate: '', time: time, end: time ? (end || _hwEndOf(title, time)) : '', title: _hwShort(title), place: src.p, memo: _hwMemoL(src).concat('（日程表から入れた予定）').join('\n'), key: _hwKey(date, title), src: src, tent: tent, st: 'new', on: !tent });
   });
   days.sort();
   out.from = P.from || days[0] || ''; out.to = P.to || days[days.length - 1] || ''; // 日程表に写っていた範囲（「無くなった」はこの中だけで見る）
@@ -46539,7 +46563,8 @@ function _hwSrcOf(e) {
   var g = function(k) { var m = new RegExp('^' + k + '：(.*)$', 'm').exec(e.memo || ''); return m ? m[1].trim() : ''; };
   return { ti: e.title || '', t: e.allDay ? '' : (e.time || ''), e: '', p: e.place || '', sp: g('SP'), mc: g('MC/AC'), on: g('オンライン'), n: null, ed: e.endDate || '' };
 }
-var HW_LB = { ti: '内容', t: '時間', e: '終わり', p: '会場', sp: 'SP', mc: 'MC/AC', on: 'オンライン', n: '注意', ed: '最後の日' };
+var HW_LB = { ti: '内容', t: '時間', e: '終わり', p: '会場', sp: 'SP', mc: 'MC/AC', on: 'オンライン', n: '注意', ed: '最後の日', nm: '名前', en: '終わり', cl: '色' };
+var HW_SK = ['ti', 't', 'e', 'p', 'sp', 'mc', 'on', 'n', 'ed']; // 日程表の中身として見比べる欄（nm・en・cl は、前の版で入れた予定の入れ方をそろえる時だけ）
 // 今カレンダーに入っている予定（base）と見比べて、新しい・変わった・同じ・無くなった に分ける
 //   変わった：日程表の方が変わった欄だけ（人が NAVIGATOR で直した所は、日程表が変わらないかぎりそのまま）
 function _hwDiff(items, base) {
@@ -46549,15 +46574,21 @@ function _hwDiff(items, base) {
     used[e.id] = 1; x.ref = e; x.st = 'same'; x.on = false; x.ch = [];
     if (!e.hwKey) return; // 手で入れた予定：さわらない
     var S = _hwSrcOf(e);
-    Object.keys(HW_LB).forEach(function(k) {
+    HW_SK.forEach(function(k) {
       var a = S[k], b = x.src[k] || ''; if (a === null || a === undefined || (k === 'e' && !e.hwSrc)) return;
       if (_hwNk(a).replace(/\s+/g, '') !== _hwNk(b).replace(/\s+/g, '')) x.ch.push([k, a, b]);
     });
+    if (S.v !== 2) { // v959 より前に入れた予定：略称・終わり・水色にそろえる（人が直した所はそのまま）
+      var tc = x.ch.some(function(c) { return c[0] === 't' || c[0] === 'e'; });
+      if (!x.ch.some(function(c) { return c[0] === 'ti'; }) && e.title === S.ti && e.title !== x.title) x.ch.push(['nm', e.title, x.title]);
+      if (!tc && x.time && !x.src.e && e.time === x.time && e.endTime === _hwAddMin(e.time, 120) && e.endTime !== x.end) x.ch.push(['en', e.endTime, x.end]);
+      if (!e.color) x.ch.push(['cl', 'なし', '水色']);
+    }
     if (x.ch.length) { x.st = 'chg'; x.on = true; }
   };
   items.forEach(function(x) { x.st = 'new'; x.ref = null; x.on = !x.tent; x.ch = []; });
   items.forEach(function(x) {
-    var e = base.filter(function(b) { return !used[b.id] && (b.hwKey === x.key || _hwKey(b.date, b.title) === x.key); })[0];
+    var e = base.filter(function(b) { return !used[b.id] && (b.hwKey === x.key || _hwKey(b.date, b.title) === x.key || _hwKey(b.date, b.title) === _hwKey(x.date, x.title)); })[0];
     if (e) hit(x, e);
   });
   // 名前が変わった（テーマが後から決まった など）：同じ日の、日程表から入れた予定で、時間か【 】が同じ物
@@ -46565,8 +46596,8 @@ function _hwDiff(items, base) {
     if (x.st !== 'new') return;
     var e = base.filter(function(b) {
       if (used[b.id] || !b.hwKey || b.date !== x.date) return false;
-      var S = _hwSrcOf(b), a = nk(S.ti), t = nk(x.title);
-      return (br(S.ti) && br(S.ti) === br(x.title)) || (S.t && S.t === x.src.t) || (a && t && (a.indexOf(t) >= 0 || t.indexOf(a) >= 0));
+      var S = _hwSrcOf(b), a = nk(S.ti), t = nk(x.src.ti);
+      return (br(S.ti) && br(S.ti) === br(x.src.ti)) || (S.t && S.t === x.src.t) || (a && t && (a.indexOf(t) >= 0 || t.indexOf(a) >= 0));
     })[0];
     if (e) hit(x, e);
   });
@@ -46577,12 +46608,15 @@ function _hwDiff(items, base) {
 function _hwPatch(x) {
   var e = x.ref, S = _hwSrcOf(e), p = { hwKey: x.key, hwSrc: x.src }, ch = {}, memo = false;
   x.ch.forEach(function(c) { ch[c[0]] = 1; });
-  if (ch.ti) p.title = x.title;
+  if (ch.ti || ch.nm) p.title = x.title;
+  if (ch.en) p.endTime = x.end;
+  if (ch.cl) p.color = HW_COLOR;
   if (ch.p) p.place = x.place;
   if (ch.ed) p.endDate = x.endDate;
   if (ch.t || ch.e) {
     p.time = x.time; p.allDay = !x.time;
-    p.endTime = !x.time ? '' : x.src.e ? x.end : _hwAddMin(x.time, (e.time && e.endTime && _hwMin(e.endTime) > _hwMin(e.time)) ? _hwMin(e.endTime) - _hwMin(e.time) : 120); // 長さはそのまま
+    var au = e.time && e.endTime && (e.endTime === _hwEndOf(S.ti, e.time) || (S.v !== 2 && e.endTime === _hwAddMin(e.time, 120))); // 自動で入れた終わりのまま
+    p.endTime = !x.time ? '' : (x.src.e || au) ? x.end : _hwAddMin(x.time, (e.time && e.endTime && _hwMin(e.endTime) > _hwMin(e.time)) ? _hwMin(e.endTime) - _hwMin(e.time) : HW_LEN); // 人が直した長さはそのまま
   }
   ['sp', 'mc', 'on', 'n'].forEach(function(k) { if (ch[k]) memo = true; });
   if (memo) { // 日程表から来た行だけ入れかえる（人が書いたメモは残す）
@@ -46712,7 +46746,7 @@ function _hwRow(x) {
   var r = '<div class="hw-r' + (x.on ? ' on' : '') + '"><span class="ck" onclick="hwTg(' + x.i + ')">' + (x.on ? '✓' : '') + '</span><div class="bd" onclick="' + (x.st === 'new' ? 'hwEd' : 'hwTg') + '(' + x.i + ')">';
   if (x.st === 'chg') {
     r += '<div class="d">' + _hwDLb(x.date) + '</div><div class="t">' + evEsc(x.ref.title || x.title) + '</div>'
-      + x.ch.map(function(c) { return '<div class="c">' + HW_LB[c[0]] + '：<s>' + evEsc(c[1] || '（空）') + '</s> → ' + evEsc(c[2] || '（空）') + '</div>'; }).join('');
+      + x.ch.map(function(c) { if (c[0] === 'ti' && _hwShort(c[1]) !== _hwShort(c[2])) c = ['ti', _hwShort(c[1]), _hwShort(c[2])]; return '<div class="c">' + HW_LB[c[0]] + '：<s>' + evEsc(c[1] || '（空）') + '</s> → ' + evEsc(c[2] || '（空）') + '</div>'; }).join('');
   } else {
     r += '<div class="d">' + _hwWhen(x) + tg + '</div><div class="t">' + evEsc(x.title) + '</div>' + (x.place ? '<div class="p">' + evEsc(x.place) + '</div>' : '')
       + '<div class="m">' + evEsc(x.memo.split('\n').filter(function(m) { return !/日程表から入れた/.test(m); }).join('・')) + '</div>';
@@ -46766,7 +46800,7 @@ function hwSet(i, k, v) { // 新しい予定を直す。key と src は日程表
   var t0 = x.time, e0 = x.end;
   x[k] = v;
   if (k === 'date' && x.endDate && x.endDate <= v) x.endDate = '';
-  if (k === 'time' && v) x.end = _hwAddMin(v, (t0 && e0 && _hwMin(e0) > _hwMin(t0)) ? _hwMin(e0) - _hwMin(t0) : 120); // 始まりを変えたら、長さはそのままで終わりも動かす
+  if (k === 'time' && v) x.end = (!t0 || !e0 || e0 === _hwEndOf(x.src.ti, t0)) ? _hwEndOf(x.src.ti, v) : _hwAddMin(v, _hwMin(e0) > _hwMin(t0) ? _hwMin(e0) - _hwMin(t0) : HW_LEN); // 始まりを変えたら、長さはそのままで終わりも動かす
   if (k === 'time' && !v) x.end = '';
   if (k === 'end' && v && x.time && v <= x.time) x.end = e0;
   _hwRender();
@@ -46776,7 +46810,7 @@ function hwSave() {
   var H = _hw, on = function(x) { return x.on; }, N = H.items.filter(function(x) { return x.on && x.st === 'new'; }), C = H.items.filter(function(x) { return x.on && x.st === 'chg'; }), G = H.gone.filter(on);
   if (!N.length && !C.length && !G.length) { toast('入れる予定にチェックしてください'); return; }
   var now = new Date().toISOString(), un = currentUser.union, msg = [N.length ? N.length + '件を入れる' : '', C.length ? C.length + '件を直す' : '', G.length ? G.length + '件を消す' : ''].filter(Boolean).join('・');
-  var doc = function(x) { return { title: x.title, date: x.date, endDate: x.endDate || '', time: x.time || '', endTime: x.time ? (x.end || '') : '', allDay: !x.time, place: x.place || '', memo: x.memo || '', color: '', hwKey: x.key, hwSrc: x.src, createdAt: now, updatedAt: now }; };
+  var doc = function(x) { return { title: x.title, date: x.date, endDate: x.endDate || '', time: x.time || '', endTime: x.time ? (x.end || '') : '', allDay: !x.time, place: x.place || '', memo: x.memo || '', color: HW_COLOR, hwKey: x.key, hwSrc: x.src, createdAt: now, updatedAt: now }; };
   var done = function() {
     if (H.draft) { _hwDr = null; try { _hwDrRef().delete().catch(function() {}); } catch (eD) {} }
     if (_hw === H) hwClose();
