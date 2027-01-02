@@ -14,7 +14,7 @@
  *   回ごとの問題づくり・問題CSV（任意）・公開・聞ける人・記録
  */
 'use strict';
-const APP_VER = 'pod v15';
+const APP_VER = 'pod v16';
 const OWNERS = ['j2DPDAccCygHmR9i5K3bTvHnH0V2', 'E4WT7EHai5c6WANUgASz42Euu1y1'];
 const HEARD_RATIO = 0.9;      // 9割聞いたら聞き終わり
 const SAVE_EVERY = 60000;     // 再生中、記録を書く間隔（ミリ秒）
@@ -677,6 +677,10 @@ function parseName(fname) {
   //   タイトルの中の「_」は空白にする。回の番号は、シリーズの中で数え直す（numberRows）
   const m1 = base.match(/^(\d{1,3})\s*[_＿]\s*([^_＿]+?)\s*[_＿]\s*(.+)$/);
   if (m1) return { ser: tx(m1[2]), gno: parseInt(m1[1], 10), no: 0, title: tx(m1[3].replace(/\s*[_＿]\s*/g, ' ')) };
+  // 形3（2027/1〜）：シリーズ_タイトル（番号なし。例：製品_アールスクエア）。同じタイトルの回があれば差し替え、無ければシリーズの最後に足す
+  //   最初の区切りまでに数字が無い時だけ（「伝え方01_…」は形2）。タイトルの中の「_」は空白にする
+  const m3 = base.match(/^([^_＿0-9]+?)\s*[_＿]\s*(.+)$/);
+  if (m3) return { ser: tx(m3[1]), no: 0, auto: true, title: tx(m3[2].replace(/\s*[_＿]\s*/g, ' ')) };
   // 形2（前から）：シリーズ番号_タイトル（例：伝え方01_何を言うかより誰が言うか）
   const m = base.match(/^(.+?)\s*(\d{1,3})\s*[_＿\-－ー・.．。 　]+\s*(.+)$/);
   return m ? { ser: tx(m[1]), no: parseInt(m[2], 10), title: tx(m[3]) } : { ser: '', no: 0, title: base };
@@ -689,6 +693,19 @@ function numberRows(rows) {
     const L = by[k].sort((a, b) => a.gno - b.gno), sr = serByName(L[0].ser);
     let top = sr ? epsOf(sr.id).reduce((m, e) => Math.max(m, e.no), 0) : 0;
     L.forEach((r) => { const ex = sr && epByTitle(sr.id, r.title); r.no = ex ? ex.no : ++top; });
+  });
+  // 番号の無い行（形3・番号を入れていない行）：同じタイトルの回があればその番号、無ければシリーズの最後に続ける
+  const auto = rows.filter((r) => r.gno == null && (r.auto || !(r.no > 0)) && nm(r.ser) && nm(r.title) && !r.done);
+  const tops = {};
+  auto.forEach((r) => {
+    const k = nm(r.ser), sr = serByName(r.ser);
+    if (tops[k] == null) {
+      tops[k] = Math.max(sr ? epsOf(sr.id).reduce((m, e) => Math.max(m, e.no), 0) : 0,
+        ...rows.filter((x) => !auto.includes(x) && nm(x.ser) === k).map((x) => x.no || 0));
+    }
+    const ex = sr && epByTitle(sr.id, r.title);
+    r.auto = true;
+    r.no = ex ? ex.no : ++tops[k];
   });
   return rows;
 }
@@ -729,7 +746,7 @@ function viewAdmin(tab) {
 function admEps() {
   const A = st.adm, U = A.up;
   let html = '<div class="card"><b>音声を入れる</b>'
-    + '<p class="muted" style="margin:4px 0 8px">m4a を何本でも選べます。ファイル名（例：<b>04_BR_SFの重要性_商売人の自覚.m4a</b> や <b>伝え方01_何を言うかより誰が言うか.m4a</b>）から、シリーズ・回・タイトルを読み取ります。入れる前に直せます。<br>先頭の通し番号の順に、シリーズの中で第1回から並べます。同じシリーズに同じタイトルの回がもうあれば、音声を差し替えます（聞いた記録は残ります）。番号だけ同じ回は、差し替えるか選べます。<br>新しいシリーズは、名前に「BR」があれば BR 以上、「ルビー」があればルビー以上の人だけが聞ける形で作ります。</p>'
+    + '<p class="muted" style="margin:4px 0 8px">m4a を何本でも選べます。ファイル名（例：<b>04_BR_SFの重要性_商売人の自覚.m4a</b> や <b>伝え方01_何を言うかより誰が言うか.m4a</b>）から、シリーズ・回・タイトルを読み取ります。入れる前に直せます。<br>先頭の通し番号の順に、シリーズの中で第1回から並べます。同じシリーズに同じタイトルの回がもうあれば、音声を差し替えます（聞いた記録は残ります）。番号の無いファイル名（例：<b>製品_アールスクエア.m4a</b>）も入れられます。番号だけ同じ回は、差し替えるか選べます。<br>新しいシリーズは、名前に「BR」があれば BR 以上、「ルビー」があればルビー以上の人だけが聞ける形で作ります。</p>'
     + '<input type="file" id="aufiles" accept="audio/*,.m4a,.mp3" multiple ' + (U && U.busy ? 'disabled' : '') + '>';
   if (U && U.rows.length) {
     const info = U.rows.map(upInfo), ok = info.filter((x, i) => !x.err && !U.rows[i].done).length;
@@ -740,6 +757,7 @@ function admEps() {
         const x = info[i], dis = U.busy || r.done ? 'disabled' : '';
         return '<div class="uprow"><div class="row2" style="gap:8px"><span class="muted" style="flex:1;word-break:break-all;font-size:12px">' + esc(r.file.name) + '</span>'
           + '<span style="font-size:12px;white-space:nowrap" data-st="' + i + '">' + (r.st ? esc(r.st) : (x.err ? '<span style="color:var(--ng)">' + esc(x.err) + '</span>' : (x.ex ? '<span class="tag heard">差し替え</span>' : '<span class="tag new">新しい回</span>'))) + '</span></div>'
+          + (!x.err && !x.ex && r.auto && !r.done ? '<div class="muted" style="font-size:12px;margin-top:4px">ファイル名に番号が無いので、シリーズの最後（第' + r.no + '回）に足します。今ある回を差し替えたい時は、タイトルを今の回と同じ字にしてください</div>' : '')
           + (x.ex && !x.clash && !r.done ? '<div class="muted" style="font-size:12px;margin-top:4px">「' + esc(x.ex.title) + '」の音声を入れ替えます。聞いた記録・問題・公開はそのまま残ります</div>' : '')
           + (x.clash && !r.done ? '<div class="clash"><b>⚠ 第' + x.clash.no + '回「' + esc(x.clash.title) + '」と番号が同じです。</b>タイトルがちがうので、どちらか選んでください。'
             + '<div class="row2" style="gap:6px;margin-top:6px"><button class="btn sm' + (r.pick === 'rep' ? '' : ' sub') + '" data-act="uppick" data-v="rep" data-i="' + i + '" ' + dis + '>この回を差し替える（タイトルも変わる）</button>'
@@ -1288,7 +1306,7 @@ document.addEventListener('click', async (ev) => {
 // 入力：音声の下見の表・問題の入力欄（打つたびに描き直さない）
 document.addEventListener('input', (ev) => {
   const t = ev.target, d = t.dataset || {};
-  if (d.up && st.adm.up) { const r = st.adm.up.rows[Number(d.i)]; if (d.up === 'no') r.no = parseInt(t.value, 10) || 0; else r[d.up] = t.value; delete r.pick; return; }
+  if (d.up && st.adm.up) { const r = st.adm.up.rows[Number(d.i)]; if (d.up === 'no') { r.no = parseInt(t.value, 10) || 0; r.auto = false; delete r.gno; } else r[d.up] = t.value; delete r.pick; return; }
   if (d.qf && st.adm.qed) { const q = st.adm.qed.qs[Number(d.i)]; if (d.qf === 'q') q.q = t.value; else if (d.qf === 'c') q.c[Number(d.j)] = t.value; return; }
 });
 document.addEventListener('change', async (ev) => {
@@ -1297,7 +1315,7 @@ document.addEventListener('change', async (ev) => {
   if (t.id === 'aufiles' && t.files.length) { onAuFiles(t.files); return; }
   if (t.id === 'up-pub' && st.adm.up) { st.adm.up.pub = t.checked; return; }
   if (d.act === 'slv') { setSeriesLv(d.id, Number(t.value)); return; }
-  if (d.up && st.adm.up) { admEps(); return; }   // 欄を離れたら、新しい回／差し替えの表示を直す
+  if (d.up && st.adm.up) { if (d.up !== 'no') numberRows(st.adm.up.rows); admEps(); return; }   // 欄を離れたら、番号の無い行の番号と、新しい回／差し替えの表示を直す
   if (d.qf === 'a' && st.adm.qed) { st.adm.qed.qs[Number(d.i)].a = Number(t.value); return; }
   if (d.act === 'au1' && t.files[0]) {
     const lab = t.closest('label'); if (lab) lab.firstChild.textContent = 'アップロード中…';

@@ -504,6 +504,22 @@ async function signUp(email) {
   await pg.click('[data-act=upgo]');
   await pg.waitForFunction(() => /1本 入れました/.test(document.getElementById('toast').textContent), null, { timeout: 30000 });
   c('形1：差し替えても回は増えない', (await eps()).length === EE.length);
+  // 形3：番号の無いファイル名（シリーズ_タイトル）。同じタイトルは差し替え、無ければシリーズの最後に足す
+  await pg.setInputFiles('#aufiles', [mp3(1, 'BR_SFの重要性_商売人の自覚.mp3'), mp3(2, 'BR_ばんごうのない回.mp3'), mp3(3, 'ばんごうもシリーズもない.mp3')]);
+  await pg.waitForSelector('[data-up=ser]');
+  const f3 = await pg.$$eval('.uprow', (L) => L.map((x) => x.textContent));
+  const v3 = await pg.$$eval('[data-up]', (L) => L.map((x) => x.value));
+  const brNo = EE.find((e) => e.title === 'SFの重要性 商売人の自覚').no, brTop = Math.max(...EE.filter((e) => e.sid === EE.find((x) => x.title === 'SFの重要性 商売人の自覚').sid).map((e) => e.no));
+  c('形3：番号の無いファイル名でも、同じタイトルの回は「差し替え」（その回の番号）', /差し替え/.test(f3[0]) && v3[0] === 'BR' && Number(v3[1]) === brNo);
+  c('形3：同じタイトルが無ければ「新しい回」で、シリーズの最後の番号', /新しい回/.test(f3[1]) && /シリーズの最後（第/.test(f3[1]) && Number(v3[4]) === brTop + 1);
+  c('シリーズも番号も無いファイルは「シリーズ・回・タイトルを入れてください」', /シリーズ・回・タイトルを入れてください/.test(f3[2]));
+  await pg.fill('[data-up=ser][data-i="2"]', 'BR');
+  await pg.locator('[data-up=ser][data-i="2"]').blur();
+  await pg.waitForFunction(() => !/シリーズ・回・タイトルを入れてください/.test(document.querySelectorAll('.uprow')[2].textContent), null, { timeout: 3000 }).catch(() => {});
+  const n3 = await pg.$$eval('[data-up=no]', (L) => L.map((x) => Number(x.value)));
+  c('シリーズを入れると、番号が自動で付く（最後に足す・同じ時に足す回と重ならない）', await pg.evaluate(() => !/入れてください/.test(document.querySelectorAll('.uprow')[2].textContent)) && n3[2] === brTop + 2);
+  await shot(pg, '19b_admin_nonum');
+  await pg.click('[data-act=upclear]');
   await pg.close();
 
   // 開いた時の先読み：続きの回を1本だけ裏で読み込み、再生を押した時はもう取りに行かない
