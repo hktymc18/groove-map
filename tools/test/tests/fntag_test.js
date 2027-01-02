@@ -20,7 +20,7 @@ const col = (p, fs) => { fs = fs || []; const q = { id: p.split('/').pop(), get 
 const db = { collection: (n) => col(n), collectionGroup: (n) => ({ get: async () => res(Object.keys(store).filter((k) => k.split('/').slice(-2)[0] === n)) }) };
 const firestore = () => db; firestore.FieldValue = {};
 const admin = { initializeApp() {}, firestore, messaging: () => ({ sendEachForMulticast: async (m) => { sent.push(m); return { successCount: m.tokens.length, failureCount: 0, responses: m.tokens.map(() => ({ success: true })) }; } }) };
-const pass = (o, f) => f || o, fn = { onSchedule: pass, onRequest: pass, onCall: pass, onDocumentCreated: pass, onDocumentWritten: pass, onDocumentUpdated: pass, defineSecret: () => ({ value: () => '' }), HttpsError: Error, setGlobalOptions() {} };
+const pass = (o, f) => f || o, fn = { onSchedule: pass, onRequest: pass, onCall: pass, onDocumentCreated: pass, onDocumentDeleted: pass, onDocumentWritten: pass, onDocumentUpdated: pass, defineSecret: () => ({ value: () => '' }), HttpsError: Error, setGlobalOptions() {} };
 const load = Module._load;
 Module._load = function (n, ...a) {
   if (n === 'firebase-admin') return admin;

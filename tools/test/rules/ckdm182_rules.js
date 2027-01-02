@@ -3,7 +3,7 @@
 //   準備・実行は ckpf109_rules.js と同じ
 const fs = require('fs'), path = require('path');
 const { initializeTestEnvironment } = require('@firebase/rules-unit-testing');
-const { doc, setDoc, getDoc, getDocs, updateDoc, collection, query, where } = require('firebase/firestore');
+const { doc, setDoc, getDoc, getDocs, updateDoc, collection, query, where, serverTimestamp } = require('firebase/firestore');
 let fails = 0;
 const c = (n, ok) => { console.log((ok ? 'PASS' : 'FAIL') + ': ' + n); if (!ok) fails++; };
 const ok = p => p.then(() => true, () => false);
@@ -25,7 +25,7 @@ const _e = console.error; console.error = (...a) => { if (!/PERMISSION_DENIED|ev
   const OW = env.authenticatedContext(OWN).firestore(), S1 = env.authenticatedContext('st1').firestore(), M1 = env.authenticatedContext('mem1').firestore(), H1 = env.authenticatedContext('host1').firestore();
   const AN = env.authenticatedContext('dev1', { firebase: { sign_in_provider: 'anonymous' } }).firestore(), NO = env.unauthenticatedContext().firestore();
   c('オーナーはユニオンのすべての相談を一覧で読める', await ok(getDocs(query(collection(OW, 'ckDm'), where('un', '==', 'REVE')))));
-  c('オーナーは報告のない相談のメッセージも読める', await ok(getDocs(collection(OW, 'ckDm/n1/m'))));
+  c('（v216）オーナーは、読んだ記録を残すと、報告のない相談のメッセージも読める', !(await ok(getDocs(collection(OW, 'ckDm/n1/m')))) && await ok(setDoc(doc(OW, 'ckDm/n1/olog/' + OWN), { at: serverTimestamp() })) && await ok(getDocs(collection(OW, 'ckDm/n1/m'))));
   c('一般メンバー・DAY HOST は一覧を読めない', !(await ok(getDocs(query(collection(M1, 'ckDm'), where('un', '==', 'REVE'))))) && !(await ok(getDocs(query(collection(H1, 'ckDm'), where('un', '==', 'REVE'))))));
   c('スタッフは、ほかの人あての相談を一覧で読めない', !(await ok(getDocs(query(collection(S1, 'ckDm'), where('un', '==', 'REVE'))))));
   c('匿名の端末・未ログインは一覧を読めない', !(await ok(getDocs(query(collection(AN, 'ckDm'), where('un', '==', 'REVE'))))) && !(await ok(getDocs(query(collection(NO, 'ckDm'), where('un', '==', 'REVE'))))));

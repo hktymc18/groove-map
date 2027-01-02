@@ -652,6 +652,17 @@ service cloud.firestore {
       let f = get(/databases/$(database)/documents/appConfig/features).data.get('flags', {}).get('bxall', {});
       return f.get('on', false) == true || f.get('testers', []).hasAny([request.auth.uid]);
     }
+    // 💜 受付v216: ユーザーの名簿を全員分見られる人（1回の読み取りでまとめて判定＝式の数の上限にかからないように）
+    function ckUsrMgr(un) {
+      return isOwnerUid()
+        || (signedIn() && un is string && un != '' && notDisabled(request.auth.uid)
+            && exists(/databases/$(database)/documents/checkinUnions/$(un))
+            && ckUsrMgrIn(get(/databases/$(database)/documents/checkinUnions/$(un)).data));
+    }
+    function ckUsrMgrIn(u) {
+      return request.auth.uid in u.get('unionAdmins', []) || request.auth.uid in u.get('leaders', [])
+        || request.auth.uid in u.get('dayStaff', []) || request.auth.uid in u.get('admins', []);
+    }
     function ckMyUnion() {
       return profileExists(request.auth.uid)
         ? profile(request.auth.uid).get('union','') : '';
@@ -835,16 +846,18 @@ service cloud.firestore {
       //   確認メンバー・「Beauty を使う」がオンのユニオンの人・「NAVIGATOR Beauty のユーザー台帳」を使える人（機能のテスト）。
       //   ルールは1回の判定で使える式の数に上限（1000）があり、本番の大きさのデータだと下の重い判定（DAY HOST・管理者）で
       //   上限を超えて、確認メンバーでも読めなかった。軽い判定にして、いちばん先に置く
-      allow get, list: if signedIn() && ckMyUnion() == resource.data.get('union', '') && notDisabled(request.auth.uid)
+      // 💜 受付v216: 全員分を読めるのは、オーナー・ユニオン管理者・受付管理者・リーダー・DAY HOST だけ（オーナーの決定 2027-01-02）。
+      //   ほかの人（確認メンバーも）は、自分が紹介したユーザー（referrerNo＝自分の受付番号 users/{uid}.ckNo・本人は変えられない）だけ。
+      //   一覧は where('union'…).where('referrerNo'…) で絞った検索のみ。軽い判定を先に置く
+      allow get, list: if ckUsrMgr(resource.data.get('union', ''));
+      allow get, list: if signedIn() && notDisabled(request.auth.uid) && ckMyUnion() == resource.data.get('union', '')
+                    && profile(request.auth.uid).get('ckNo', '') != '' && resource.data.get('referrerNo', '') == profile(request.auth.uid).get('ckNo', '_')
                     && (ckBeautyTester() || ckBeautyUnOn(resource.data.get('union', ''))
                         || (exists(/databases/$(database)/documents/appConfig/features) && ckBxFeat()));
-      // 💜 受付v145: DAY HOST（とオーナー・ユニオン管理者）は、そのユニオンのユーザーを読める（DAYの体感の参加者を名簿から選ぶ）
-      allow get, list: if ckLoungeStaff(resource.data.get('union', ''));
-      allow get, list: if isCkAdmin(resource.data.get('union', ''));
-      // 💜 受付v119: 準備中は、オーナーが指定した確認メンバーも、自分が関わるユニオンのユーザーを見て・直して・消せる
-      allow get, list, update, delete: if ckBeautyTester() && ckCanSee(resource.data.get('union', ''))
-                    && (request.method in ['get', 'list', 'delete']
-                        || request.resource.data.get('union', '') == resource.data.get('union', ''));
+      // 💜 受付v119→v216: 確認メンバーの「直す・消す」は、全員分を見られる人（上の ckUsrMgr）だけにした
+      allow update: if ckBeautyTester() && ckUsrMgr(resource.data.get('union', ''))
+                    && request.resource.data.get('union', '') == resource.data.get('union', '');
+      allow delete: if ckBeautyTester() && ckUsrMgr(resource.data.get('union', ''));
       allow create: if request.resource.data.get('uid', '') == uid
                     && request.resource.data.keys().hasOnly(['uid', 'name', 'union', 'referrer', 'referrerNo', 'cardToken',
                          'active', 'visits', 'firstEv', 'lastEv', 'lastAt', 'createdAt', 'createdBy', 'byName', 'invUid', 'invName'])
@@ -1325,11 +1338,15 @@ service cloud.firestore {
       allow delete: if ckLoungeStaff(un);
     }
     // 💜 受付v181: DAYスタッフに相談（DM）。ckDm/{相談} と ckDm/{相談}/m/{メッセージ}
-    //   読める：ひもづいた端末のお客さん（ckBind）・相談相手のスタッフ（sUid）。オーナーは報告があった時だけ、olog（読んだ記録）を残してから
+    //   読める：ひもづいた端末のお客さん（ckBind）・相談相手のスタッフ（sUid）。オーナーは、olog（読んだ記録）を残してから
     //   お客さんから始める／スタッフから始める（1人のお客さんに月1回まで＝ckDmCap・止められていたら不可＝ckDmStop）
     function ckDmBound(tk) {
       return ckDevUser() && tk is string && exists(/databases/$(database)/documents/ckBind/$(tk))
         && get(/databases/$(database)/documents/ckBind/$(tk)).data.get('uids', []).hasAny([request.auth.uid]);
+    }
+    // 受付v216: この端末をひもづけた後に始まった相談だけ（端末を付け替えたら、前の端末の相談は出さない）
+    function ckDmMine(d) {
+      return ckDmBound(d.tk) && d.at >= get(/databases/$(database)/documents/ckBind/$(d.tk)).data.at;
     }
     function ckDmStaffOk(un, uid) { return exists(/databases/$(database)/documents/ckCs/$(un)/s/$(uid)); }
     function ckDmNew(d) {
@@ -1344,10 +1361,8 @@ service cloud.firestore {
         && d.uRead is int && d.sRead is int && d.upAt is int && d.at == request.time;
     }
     match /ckDm/{tid} {
-      allow get: if ckDmBound(resource.data.tk) || (signedIn() && resource.data.sUid == request.auth.uid)
-        || isOwnerAdmin();
-      // 受付v182: オーナーはすべての相談を読める（読んだ記録 olog はアプリが残す）
-      allow list: if ckDmBound(resource.data.tk) || (signedIn() && resource.data.sUid == request.auth.uid)
+      // 受付v182: オーナーはすべての相談を読める。v216: 中身（m）は、読んだ記録（olog）がある時だけ
+      allow get, list: if ckDmMine(resource.data) || (signedIn() && resource.data.sUid == request.auth.uid)
         || isOwnerAdmin();
       // 受付v182: オーナーは報告に「対応済み」を付けるだけ
       allow update: if isOwnerAdmin() && resource.data.get('rep', null) != null
@@ -1362,7 +1377,7 @@ service cloud.firestore {
         && !exists(/databases/$(database)/documents/ckDmCap/$(request.resource.data.tk + '_' + request.auth.uid + '_' + string(request.time.year()) + '_' + string(request.time.month())))
         && existsAfter(/databases/$(database)/documents/ckDmCap/$(request.resource.data.tk + '_' + request.auth.uid + '_' + string(request.time.year()) + '_' + string(request.time.month())));
       // お客さん：既読・最後・解決・止める・報告
-      allow update: if ckDmBound(resource.data.tk)
+      allow update: if ckDmMine(resource.data)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['last', 'uRead', 'upAt', 'st', 'stop', 'rep'])
         && request.resource.data.st in ['open', 'done'] && request.resource.data.get('stop', false) in [false, true]
         && (!('last' in request.resource.data.diff(resource.data).affectedKeys()) || request.resource.data.last.by == 'u');
@@ -1373,10 +1388,12 @@ service cloud.firestore {
         && request.resource.data.get('tags', []) is list && request.resource.data.get('tags', []).size() <= 8
         && ckDmStaffOk(resource.data.un, request.resource.data.sUid)
         && (!('last' in request.resource.data.diff(resource.data).affectedKeys()) || (request.resource.data.last.by == 's' && resource.data.get('stop', false) == false));
-      allow delete: if false;
+      // 受付v216: 消せるのはお客さん本人とオーナー。報告があって対応が終わっていない相談は、本人は消せない（確かめるため）
+      allow delete: if isOwnerAdmin() || (ckDmMine(resource.data) && ckDmDelOk(resource.data));
+      function ckDmDelOk(d) { return d.get('rep', null) == null || d.get('repDone', null) != null; }
       match /m/{mid} {
-        allow get, list: if isOwnerAdmin()
-          || ckDmBound(get(/databases/$(database)/documents/ckDm/$(tid)).data.tk)
+        allow get, list: if (isOwnerAdmin() && exists(/databases/$(database)/documents/ckDm/$(tid)/olog/$(request.auth.uid)))
+          || ckDmMine(get(/databases/$(database)/documents/ckDm/$(tid)).data)
           || (signedIn() && get(/databases/$(database)/documents/ckDm/$(tid)).data.sUid == request.auth.uid);
         // 受付v183: 写真（img）も送れる。JPEG の data URL・40万文字（約300KB）まで。写真だけの時は t は空でよい
         allow create: if request.resource.data.keys().hasOnly(['by', 'uid', 't', 'at', 'img'])
@@ -1386,19 +1403,21 @@ service cloud.firestore {
                 && request.resource.data.img.matches('data:image/jpeg;base64,[A-Za-z0-9+/=]+')))
           && request.resource.data.at == request.time
           && ((request.resource.data.by == 'u' && request.resource.data.uid == request.auth.uid
-                && ckDmBound(getAfter(/databases/$(database)/documents/ckDm/$(tid)).data.tk))
+                && ckDmMine(getAfter(/databases/$(database)/documents/ckDm/$(tid)).data))
             || (request.resource.data.by == 's' && signedIn() && request.resource.data.uid == request.auth.uid
                 && (exists(/databases/$(database)/documents/ckDm/$(tid))
                     ? (get(/databases/$(database)/documents/ckDm/$(tid)).data.sUid == request.auth.uid && get(/databases/$(database)/documents/ckDm/$(tid)).data.get('stop', false) == false)
                     : getAfter(/databases/$(database)/documents/ckDm/$(tid)).data.sUid == request.auth.uid)));
-        allow update, delete: if false;
+        allow update: if false;
+        allow delete: if isOwnerAdmin()
+          || (ckDmMine(get(/databases/$(database)/documents/ckDm/$(tid)).data) && ckDmDelOk(get(/databases/$(database)/documents/ckDm/$(tid)).data));
       }
-      // オーナーが報告された相談を読んだ記録（読む前に必ず書く）
+      // オーナーが相談を読んだ記録（読む前に必ず書く。v216: 報告のない相談でも。無いと中身を読めない）
       match /olog/{uid} {
         allow get, list: if isOwnerAdmin();
         allow create: if isOwnerAdmin() && uid == request.auth.uid && request.resource.data.keys().hasOnly(['at'])
           && request.resource.data.at == request.time
-          && get(/databases/$(database)/documents/ckDm/$(tid)).data.get('rep', null) != null;
+          && exists(/databases/$(database)/documents/ckDm/$(tid));
         allow update, delete: if false;
       }
     }

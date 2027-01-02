@@ -3601,10 +3601,11 @@ if(gByMode) setTimeout(function(){ ckEiOn(); }, 0);   // 💜 v211: Beauty ス�
    checkin/index.html を変更したら APP_VER を上げ、CHANGELOG の先頭に
    ユーザー向けの変更点を追記する（CLAUDE.md の規約参照）。
    未読の更新があると📣の横に赤丸が付き、開くと既読になる */
-var APP_VER = 'v215';
+var APP_VER = 'v216';
 // 🙈 お知らせ（更新履歴）の表示を一時停止中（ネタバレ防止・オーナーの指示）。再開するときは false に
 var CHANGELOG_OFF = true;
 var CHANGELOG = [
+  { v: 'v216', d: '2027/01/02', items: ['💜 相談を、お客さんが自分で消せるようになりました（写真もいっしょに消えます）。', '💜 スマホを付け替えた時、前のスマホの相談は新しいスマホに出ないようにしました。', '💜 お客さんの名簿を全員分見られるのは、ユニオン管理者・受付管理者・リーダー・DAY HOST だけになりました。ほかの人は、自分が紹介した人だけです。'] },
   { v: 'v215', d: '2027/01/01', items: ['💜 お客さんのアプリ：下のメニューを少し上にしました（iPhone の下の線にかからないように）。', '💜 スクロールした時や、プランを変える画面で、画面が横にずれることがあったのを直しました。'] },
   { v: 'v214', d: '2027/01/01', items: ['💜 お客さんのアプリを作り直しました：タブは「今日・きろく・なかま・me」の4つ。「今日」は美容ポイント・時間の順のクエスト・今日の1分の3つにまとめました。', '💜 me のいちばん上に「あなたのPRYSMスコア」。きろくに「おやすみ券」の説明と「次のごほうび」、バッジ（14・21・60・100日連続、100点キープ）を足しました。', '💜 ジェッ子ちゃんのことばが増えました（季節・時間帯・DAY など）。ジェッ子ちゃんを押すと、別のことばになります。'] },
   { v: 'v213', d: '2026/12/30', items: ['🪑 DLR のリザーブ席：イベントの編集で「リザーブ席を受け付ける」にした DLR は、研修生の DLR 予約の時に「本人＋紹介者（2席）」か「本人＋紹介者＋B（3席）」の席を取れます', '取られた席は、イベントの「🪑 リザーブ席」で一覧（合計の席数）を見られます。当日の受付と本人の招待チケットにも席数が出ます'] },
@@ -10602,9 +10603,11 @@ $('rosterBody').addEventListener('click', function(e){
     if(!on && !window.confirm(u.name + ' さんを無効にしますか？\nカードのQRで受付できなくなります（記録は残ります）。')) return;
     ckUserSave(u, { active: on }, on ? '有効にしました' : '無効にしました');
   } else if(a === 'del'){
-    if(!window.confirm(u.name + ' さんをユーザーの名簿から削除しますか？\nカードも開けなくなります（今までの出席の記録は残ります）。')) return;
+    if(!window.confirm(u.name + ' さんをユーザーの名簿から削除しますか？\nカードも開けなくなり、目標・毎日の記録・相談・写真も消えます（今までの出席の記録は残ります）。\n元に戻せません。')) return;
     var batch = db.batch();
     batch.delete(db.collection('checkinUsers').doc(u.uid));
+    // 💜 v216: 目標・毎日のチェックはここで消す。相談・写真・ラウンジ・バディなどは、サーバー（functions/gone.js）が続けて消す
+    if(u.cardToken) batch.delete(db.collection('cards').doc(u.cardToken).collection('plan').doc('me'));
     if(u.cardToken) batch.delete(db.collection('cards').doc(u.cardToken));
     batch.delete(db.collection('cardClaims').doc(u.uid));
     batch.commit().then(function(){
@@ -18792,16 +18795,17 @@ function ckDev(){
 // 'mine'＝この端末で使える／'other'＝別の端末にひもづいている／'na'＝確かめられない（匿名ログインが使えない・電波など）
 function ckBindEnsure(token){
   return ckDev().then(function(d){
-    var ref = d.db.collection('ckBind').doc(token), mk = function(){ return ref.set({ uids: [d.uid], by: 'self', at: FV.serverTimestamp() }).then(function(){ return 'mine'; }); };
+    // 💜 v216: gBindFrom＝この端末をひもづけた時刻（それより前の相談は、前の端末のものなので読まない）
+    var ref = d.db.collection('ckBind').doc(token), mk = function(){ return ref.set({ uids: [d.uid], by: 'self', at: FV.serverTimestamp() }).then(function(){ return ref.get(); }).then(function(s){ gBindFrom = (s.data() || {}).at; return 'mine'; }); };
     return ref.get().then(function(s){
       var u = s.exists ? (s.data().uids || []) : null;
-      if(u && u.indexOf(d.uid) >= 0) return 'mine';
+      if(u && u.indexOf(d.uid) >= 0){ gBindFrom = s.data().at; return 'mine'; }
       if(!s.exists || !u.length) return mk();
       return 'other';
     }, function(e){ return e && e.code === 'permission-denied' ? 'other' : 'na'; });
   }).catch(function(){ return 'na'; });
 }
-var gBindAt = 0;
+var gBindAt = 0, gBindFrom = null;
 function ckBindStart(c0, token, again){
   gBindAt = Date.now();
   // 💜 v212: 判定は、その時のいちばん新しいカード（gUa.c）で行う（覚えた古い形のままだと、相談のタブが出なかった・T-017）
@@ -18854,13 +18858,13 @@ function ckCsMount(){
   if(gUa.bind !== 'mine'){ ckCsDraw(); return; }
   var tk = gUa.token;
   ckDev().then(function(d){
-    return d.db.collection('ckDm').where('tk', '==', tk).get().then(function(qs){
+    return d.db.collection('ckDm').where('tk', '==', tk).where('at', '>=', gBindFrom).get().then(function(qs){
       var a = []; qs.forEach(function(x){ var t = x.data() || {}; if(t.tk !== tk) return; t.id = x.id; a.push(t); });
       a.sort(function(x, y){ return (y.upAt || 0) - (x.upAt || 0); });
       gCs = { token: tk, threads: a, staff: gCs && gCs.token === tk ? gCs.staff : null };
       ckCsDraw();
     });
-  }).catch(function(){ gCs = { token: tk, threads: [], staff: null }; ckCsDraw(); });
+  }).catch(function(){ gCs = { token: tk, threads: [], staff: null, fail: true }; ckCsDraw(); });
 }
 function ckCsDraw(){
   var el = $('csArea'); if(!el || !gUa) return;
@@ -18968,6 +18972,18 @@ document.addEventListener('click', function(e){
   var t = e.target;
   if(t && t.classList && t.classList.contains('cs-img')){ var z = document.createElement('div'); z.className = 'cs-zoom'; z.innerHTML = '<img src="' + t.getAttribute('src') + '" alt="写真">'; z.onclick = function(){ z.parentNode && z.parentNode.removeChild(z); }; document.body.appendChild(z); }
 });
+// 💜 v216: 相談を消す（メッセージ・写真を先に消して、最後に相談そのもの）
+function ckDmWipe(dbx, ref){
+  return ref.collection('m').get().then(function(qs){
+    var L = []; qs.forEach(function(x){ L.push(x.id); });
+    var step = function(){
+      if(!L.length) return ref['delete']();
+      var b = dbx.batch(); L.splice(0, 200).forEach(function(id){ b['delete'](ref.collection('m').doc(id)); });
+      return b.commit().then(step);
+    };
+    return step();
+  });
+}
 // やりとり（開いている間は、新しいメッセージがすぐ出る）
 function ckCsOpen(th){
   if(gCs && gCs.unsub){ try{ gCs.unsub(); }catch(e){} gCs.unsub = null; }
@@ -18975,7 +18991,7 @@ function ckCsOpen(th){
     + '<div class="cs-chat" id="csChat"><p class="cs-tm">読み込み中…</p></div>'
     + (th.stop ? '<p class="bt-note">このスタッフを止めています。<button type="button" id="csResume" style="margin-left:6px;">再開する</button></p>' : '<label for="csRe" class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);">メッセージ</label><textarea id="csRe" rows="2" maxlength="1000" placeholder="メッセージを書く"></textarea>' + ckCsPhHtml('cs'))
     // v182: スマホではボタンの帯が下に貼り付くので、解決・止める・報告は帯より前に置く（後ろだと帯の下に隠れる）
-    + '<div class="cs-acts">' + (th.st !== 'done' ? '<button type="button" id="csDone">解決した</button>' : '') + (th.stop ? '' : '<button type="button" id="csStop">このスタッフを止める</button>') + (th.rep ? '' : '<button type="button" id="csRep">報告</button>') + '</div>'
+    + '<div class="cs-acts">' + (th.st !== 'done' ? '<button type="button" id="csDone">解決した</button>' : '') + (th.stop ? '' : '<button type="button" id="csStop">このスタッフを止める</button>') + (th.rep ? '' : '<button type="button" id="csRep">報告</button>') + '<button type="button" id="csDel">この相談を消す</button></div>'
     + '<div class="btns"><button id="csCl">閉じる</button>' + (th.stop ? '' : '<button class="primary" id="csSend">送る</button>') + '</div>', true);
   var close = function(){ if(gCs && gCs.unsub){ try{ gCs.unsub(); }catch(e){} gCs.unsub = null; } closeModal(); ckCsDraw(); };
   $('csCl').onclick = close;
@@ -19014,6 +19030,14 @@ function ckCsOpen(th){
       var b = d.db.batch(), t2 = Date.now();
       b.update(ref, { stop: true, upAt: t2 }); b.set(d.db.collection('ckDmStop').doc(th.tk + '_' + th.sUid), { at: FV.serverTimestamp() });
       b.commit().then(function(){ th.stop = true; toast('止めました'); close(); }).catch(function(e){ toast(permMsg(e, '止められませんでした')); });
+    };
+    // 💜 v216: お客さんが、相談と写真を消す（報告して、運営の対応が終わっていない間は消せない）
+    if($('csDel')) $('csDel').onclick = function(){
+      if(th.rep && !th.repDone){ toast('報告した相談は、運営の確認が終わるまで消せません'); return; }
+      if(!window.confirm('この相談を、写真もいっしょに消しますか？\n' + th.sName + ' さんの画面からも消えます。元に戻せません。')) return;
+      $('csDel').disabled = true;
+      ckDmWipe(d.db, ref).then(function(){ gCs.threads = gCs.threads.filter(function(x){ return x !== th; }); toast('消しました'); close(); })
+        .catch(function(e){ if($('csDel')) $('csDel').disabled = false; toast(permMsg(e, '消せませんでした。電波の良い所で、もう一度押してください')); });
     };
     if($('csRep')) $('csRep').onclick = function(){
       if(!window.confirm('このやりとりを、運営者に報告しますか？\n運営者が、記録を残して中身を確かめます。')) return;
@@ -19245,15 +19269,21 @@ function btDrOpen(th){
   // 読んだ記録（olog）を残す。最初の1回だけ
   ref.collection('olog').doc(gUser.uid).get().then(function(s){
     return s.exists ? null : ref.collection('olog').doc(gUser.uid).set({ at: FV.serverTimestamp() });
-  }).catch(function(){}).then(function(){ return ref.collection('m').get(); }).then(function(qs){
+  }).then(function(){ return ref.collection('m').get(); }).then(function(qs){   // 💜 v216: 記録を残せない時は、中身を読まない（ルールでも止める）
     var a = []; qs.forEach(function(x){ a.push(x.data() || {}); });
     a.sort(function(p, q){ return ckTsMs(p.at) - ckTsMs(q.at); });
     var canDone = th.rep && !th.repDone;
     modal('<h2>💬 ' + esc(th.cname || '') + ' さん → ' + esc(th.sName || '') + ' さん</h2><p class="bt-note">' + esc(ckCsTagN(th.topic) || 'その他')
       + (th.tags && th.tags.length ? ' ・ 悩みのタグ：' + esc(th.tags.join('、')) : '') + (th.rep ? ' ・ 🚩 報告あり' + (th.repDone ? '（対応済み）' : '') : '') + '</p>'
       + '<div class="cs-chat">' + a.map(function(m){ return ckCsMsgHtml(m, m.by === 's', m.by === 's' ? 'スタッフ' : 'お客さん'); }).join('') + '</div>'
-      + '<div class="btns"><button id="drX">閉じる</button>' + (canDone ? '<button class="primary" id="drDone">報告を対応済みにする</button>' : '') + '</div>', true);
+      + '<div class="btns" style="flex-wrap:wrap;"><button id="drX">閉じる</button><button id="drDel" class="ghost">消す</button>' + (canDone ? '<button class="primary" id="drDone">報告を対応済みにする</button>' : '') + '</div>', true);
     $('drX').onclick = closeModal;
+    $('drDel').onclick = function(){
+      if(!window.confirm((th.cname || '') + ' さんの相談を、写真もいっしょに消しますか？\nお客さんとスタッフの画面からも消えます。元に戻せません。' + (canDone ? '\n⚠ まだ対応済みにしていない報告です。' : ''))) return;
+      $('drDel').disabled = true;
+      ckDmWipe(db, ref).then(function(){ var me = gBt; if(me && me.dr) me.dr = me.dr.filter(function(x){ return x !== th; }); closeModal(); toast('消しました'); btDrDraw(); })
+        .catch(function(e){ if($('drDel')) $('drDel').disabled = false; toast(permMsg(e, '消せませんでした')); });
+    };
     if($('drDone')) $('drDone').onclick = function(){
       ref.update({ repDone: { at: Date.now(), by: gUser.uid } }).then(function(){ th.repDone = { at: Date.now(), by: gUser.uid }; closeModal(); toast('対応済みにしました'); btDrDraw(); })
         .catch(function(e){ toast(permMsg(e, '変えられませんでした')); });
@@ -19526,7 +19556,7 @@ function btDvDraw(){
   if(!box || !me) return;
   if(!ckCsOn(me.un) || !btCsCan(me.un)){ box.classList.add('hide'); box.innerHTML = ''; return; }
   box.classList.remove('hide');
-  box.innerHTML = '<h3>📱 端末の付け替え' + hq('お客さんの相談は、ひとつのスマホだけで使えます（会員証のリンクを知っているだけでは読めないように）。スマホを変えた・別のスマホで使いたいと頼まれた時に、ここで外してください。外したあと、お客さんが新しいスマホで会員証を開くと、そのスマホにひもづきます。必ず本人だと確かめてから外してください。') + '</h3>'
+  box.innerHTML = '<h3>📱 端末の付け替え' + hq('お客さんの相談は、ひとつのスマホだけで使えます（会員証のリンクを知っているだけでは読めないように）。スマホを変えた・別のスマホで使いたいと頼まれた時に、ここで外してください。外したあと、お客さんが新しいスマホで会員証を開くと、そのスマホにひもづきます。前のスマホの相談は、新しいスマホには出ません（ほかの人に読まれないように）。必ず本人だと確かめてから外してください。') + '</h3>'
     + '<div style="display:flex;gap:6px;"><input type="text" id="btDvQ" maxlength="20" placeholder="お客さんの名前" style="flex:1;min-width:0;"><button type="button" id="btDvGo">探す</button></div><div id="btDvList"></div>';
   var go = function(){
     var q = $('btDvQ').value.replace(/[\s　]/g, '');
@@ -19540,7 +19570,7 @@ function btDvDraw(){
         : '<p class="bt-note">見つかりません。</p>';
       Array.prototype.forEach.call($('btDvList').querySelectorAll('[data-dv]'), function(b){ b.onclick = function(){
         var u = hit[+b.getAttribute('data-dv')];
-        if(!window.confirm(u.name + ' さんの会員証を、今のスマホから外しますか？\n本人だと確かめてから外してください。')) return;
+        if(!window.confirm(u.name + ' さんの会員証を、今のスマホから外しますか？\n前のスマホでの相談は、お客さんの画面に出なくなります。\n本人だと確かめてから外してください。')) return;
         b.disabled = true;
         db.collection('ckBind').doc(u.t).set({ uids: [], by: gUser.uid, at: FV.serverTimestamp() }).then(function(){ b.textContent = '外しました'; toast('外しました。新しいスマホで会員証を開いてもらってください'); })
           .catch(function(e){ b.disabled = false; toast(permMsg(e, '外せませんでした。ルールの反映をオーナーに確認してください')); });

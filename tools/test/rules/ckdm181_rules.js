@@ -19,7 +19,7 @@ const _e = console.error; console.error = (...a) => { if (!/PERMISSION_DENIED|ev
     for (const u of ['st1', 'st2', 'st3', 'mem1', 'host1']) await setDoc(doc(d, 'users/' + u), { name: u, union: 'REVE', status: 'active' });
     await setDoc(doc(d, 'users/' + OWN), { name: 'owner', union: 'REVE', status: 'active' });
     await setDoc(doc(d, 'cards/' + TK), { kind: 'user', no: 'u1', name: '見本 はなこ', union: 'REVE' });
-    await setDoc(doc(d, 'ckBind/' + TK), { uids: ['dev1'], by: 'self', at: 1 });
+    await setDoc(doc(d, 'ckBind/' + TK), { uids: ['dev1'], by: 'self', at: new Date(Date.now() - 86400000) });
     await setDoc(doc(d, 'ckCs/REVE/s/st1'), { name: '見本 りな', tags: ['skin'], off: false, ord: 1 });
     await setDoc(doc(d, 'ckCs/REVE/s/st2'), { name: '見本 まい', tags: ['inner'], off: false, ord: 2 });
     await setDoc(doc(d, 'ckCs/REVE/s/st3'), { name: '見本 さら', tags: ['body'], off: true, ord: 3 });
@@ -27,7 +27,7 @@ const _e = console.error; console.error = (...a) => { if (!/PERMISSION_DENIED|ev
   const anon = (u) => env.authenticatedContext(u, { firebase: { sign_in_provider: 'anonymous' } }).firestore();
   const A1 = anon('dev1'), A2 = anon('dev2');
   const S1 = env.authenticatedContext('st1').firestore(), S2 = env.authenticatedContext('st2').firestore(), M1 = env.authenticatedContext('mem1').firestore(), OW = env.authenticatedContext(OWN).firestore();
-  const now = Date.now();
+  const now = Date.now(), BAT = new Date(now - 3600000);   // お客さんの一覧は、端末をひもづけた時刻より後だけ（v216）
   const TH = (sUid, x) => Object.assign({ tk: TK, un: 'REVE', cno: 'u1', cname: '見本 はなこ', sUid, sName: 'x', topic: 'skin', st: 'open', last: { by: 'u', t: '朝つっぱります', at: now }, uRead: now, sRead: 0, byStaff: false, at: serverTimestamp(), upAt: now }, x || {});
   const MSG = (by, uid, t) => ({ by, uid, t: t || '相談です', at: serverTimestamp() });
   const start = async (dbx, id, th, m) => { const b = writeBatch(dbx); b.set(doc(dbx, 'ckDm/' + id), th); b.set(doc(dbx, 'ckDm/' + id + '/m/m1'), m); return b.commit(); };
@@ -38,8 +38,8 @@ const _e = console.error; console.error = (...a) => { if (!/PERMISSION_DENIED|ev
   c('別の端末は、その会員証で相談を始められない', !(await ok(start(A2, 't2', TH('st1'), MSG('u', 'dev2')))));
   c('受付を休んでいるスタッフには相談できない', !(await ok(start(A1, 't3', TH('st3'), MSG('u', 'dev1')))));
   c('相談スタッフでない人には相談できない', !(await ok(start(A1, 't4', TH('mem1'), MSG('u', 'dev1')))));
-  c('お客さんは自分の相談の一覧を読める', await ok(getDocs(query(collection(A1, 'ckDm'), where('tk', '==', TK)))));
-  c('別の端末は一覧を読めない', !(await ok(getDocs(query(collection(A2, 'ckDm'), where('tk', '==', TK))))));
+  c('お客さんは自分の相談の一覧を読める', await ok(getDocs(query(collection(A1, 'ckDm'), where('tk', '==', TK), where('at', '>=', BAT)))));
+  c('別の端末は一覧を読めない', !(await ok(getDocs(query(collection(A2, 'ckDm'), where('tk', '==', TK), where('at', '>=', BAT))))));
   c('相談相手のスタッフは読める（相談とメッセージ）', await ok(getDoc(doc(S1, 'ckDm/t1'))) && await ok(getDocs(collection(S1, 'ckDm/t1/m'))));
   c('ほかのスタッフは読めない', !(await ok(getDoc(doc(S2, 'ckDm/t1')))) && !(await ok(getDocs(collection(S2, 'ckDm/t1/m')))));
   c('一般メンバーは読めない', !(await ok(getDoc(doc(M1, 'ckDm/t1')))));
@@ -51,7 +51,7 @@ const _e = console.error; console.error = (...a) => { if (!/PERMISSION_DENIED|ev
   c('お客さんは相談相手を変えられない', !(await ok(updateDoc(doc(A1, 'ckDm/t1'), { sUid: 'st2' }))));
   c('メッセージは1000文字まで', !(await ok(setDoc(doc(A1, 'ckDm/t1/m/m9'), MSG('u', 'dev1', 'あ'.repeat(1001))))));
   c('お客さんはスタッフとして書けない', !(await ok(setDoc(doc(A1, 'ckDm/t1/m/m8'), MSG('s', 'dev1')))));
-  c('（v182）オーナーは、報告がなくても相談とメッセージを読める', await ok(getDoc(doc(OW, 'ckDm/t1'))) && await ok(getDocs(collection(OW, 'ckDm/t1/m'))));
+  c('（v216）オーナーは、報告がなくても相談を読める。中身は、読んだ記録を残すまで読めない', await ok(getDoc(doc(OW, 'ckDm/t1'))) && !(await ok(getDocs(collection(OW, 'ckDm/t1/m')))));
   c('お客さんは報告できる', await ok(updateDoc(doc(A1, 'ckDm/t1'), { rep: { at: now + 3 }, upAt: now + 3 })));
   c('報告のあとも、オーナーは相談を読める', await ok(getDoc(doc(OW, 'ckDm/t1'))));
   c('オーナーが読んだ記録を残すと、メッセージを読める', await ok(setDoc(doc(OW, 'ckDm/t1/olog/' + OWN), { at: serverTimestamp() })) && await ok(getDocs(collection(OW, 'ckDm/t1/m'))));

@@ -237,6 +237,8 @@ exports.sendReminders = onSchedule(
 const beauty = require('./beauty');
 // 💬 受付v182: DAYスタッフへの相談（通知・数のまとめ）。中身は dm.js
 const dm = require('./dm');
+// 🧹 受付v216: お客さんの情報を消す（名簿から消した時・期限が来た時）。中身は gone.js
+const gone = require('./gone');
 exports.beautyDaily = onSchedule(
   { schedule: '0 20 * * *', region: 'asia-northeast1', timeZone: 'Asia/Tokyo', memory: '256MiB' },
   async () => {
@@ -245,13 +247,14 @@ exports.beautyDaily = onSchedule(
     try { console.log('beauty dayEve ' + JSON.stringify(await beauty.dayEve(db, m, now, sent))); } catch (e) { console.log('beauty dayEve error ' + e); }
     try { console.log('beauty nudge ' + JSON.stringify(await beauty.nudge(db, m, now, sent))); } catch (e) { console.log('beauty nudge error ' + e); }
     try { console.log('beauty cleanup ' + JSON.stringify(await beauty.cleanup(db, now, admin.firestore.FieldValue.delete()))); } catch (e) { console.log('beauty cleanup error ' + e); }
+    try { console.log('beauty expire ' + JSON.stringify(await gone.expire(db, now, admin.firestore.FieldValue.delete()))); } catch (e) { console.log('beauty expire error ' + e); }
     try { console.log('beauty dmStats ' + JSON.stringify(await dm.stats(db, now))); } catch (e) { console.log('beauty dmStats error ' + e); }
   }
 );
 
 // 💬 受付v182: 相談のメッセージが届いた時に、相手のスマホに知らせる（定時の実行ではないので、無料の3つの枠は使わない）
 //   デプロイ: firebase deploy --only functions:beautyDmMsg（はじめての時は Eventarc の有効化を聞かれることがある）
-const { onDocumentCreated } = require('firebase-functions/v2/firestore');
+const { onDocumentCreated, onDocumentDeleted } = require('firebase-functions/v2/firestore');
 exports.beautyDmMsg = onDocumentCreated(
   // データベース（Firestore）が nam5（アメリカ）にあるので、書き込みで動く関数は同じアメリカ（us-central1）に置く（東京だと作れない）
   { document: 'ckDm/{tid}/m/{mid}', region: 'us-central1', memory: '256MiB' },
@@ -261,6 +264,15 @@ exports.beautyDmMsg = onDocumentCreated(
   }
 );
 
+// 🧹 受付v216: ユーザーの名簿から消した時に、カードの下・相談・写真なども消す
+//   デプロイ: firebase deploy --only functions:beautyUserGone,functions:beautyDaily
+exports.beautyUserGone = onDocumentDeleted(
+  { document: 'checkinUsers/{uid}', region: 'us-central1', memory: '256MiB', timeoutSeconds: 300 },
+  async (event) => {
+    const u = event.data ? event.data.data() : null;
+    try { console.log('beauty gone ' + JSON.stringify(await gone.onGone(admin.firestore(), event.params.uid, u))); } catch (e) { console.log('beauty gone error ' + e); }
+  }
+);
 
 // 🤖 NAVIGATOR バグ報告の「見立て」：外の Claude が報告を読み（fbTriageQueue）、見立て・直した記録を書き戻す（fbTriageWrite）。中身は triage.js
 //   鍵はシークレット TRIAGE_KEY（firebase functions:secrets:set TRIAGE_KEY）。ヘッダー X-Triage-Key が違えば 401。

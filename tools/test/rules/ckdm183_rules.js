@@ -15,8 +15,8 @@ const _e = console.error; console.error = (...a) => { if (!/PERMISSION_DENIED|ev
   await env.withSecurityRulesDisabled(async (cx) => {
     const d = cx.firestore();
     await setDoc(doc(d, 'users/st1'), { name: 'st1', union: 'REVE', status: 'active' });
-    await setDoc(doc(d, 'ckBind/' + TK), { uids: ['dev1'], by: 'self', at: 1 });
-    await setDoc(doc(d, 'ckDm/t1'), { tk: TK, un: 'REVE', sUid: 'st1', st: 'open', at: now, upAt: now });
+    await setDoc(doc(d, 'ckBind/' + TK), { uids: ['dev1'], by: 'self', at: new Date(0) });
+    await setDoc(doc(d, 'ckDm/t1'), { tk: TK, un: 'REVE', sUid: 'st1', st: 'open', at: new Date(now), upAt: now });
   });
   const A1 = env.authenticatedContext('dev1', { firebase: { sign_in_provider: 'anonymous' } }).firestore(), S1 = env.authenticatedContext('st1').firestore();
   const J = 'data:image/jpeg;base64,' + Buffer.alloc(3000, 7).toString('base64');

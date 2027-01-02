@@ -1,5 +1,5 @@
 // v512: アプリ本体（index.htmlから分離。ブラウザがコンパイル結果を保存でき、2回目以降の起動が速くなる）
-var APP_JS_VERSION = 'v959';
+var APP_JS_VERSION = 'v960';
 // index.htmlとapp.jsの版ズレ検知：アップロード途中や古いキャッシュで組み合わせが食い違ったら
 // app.jsのキャッシュを捨てて1回だけ読み直す。それでも合わなければ案内を出して起動を止める（壊れた組み合わせで保存させない）
 (function() {
@@ -5721,7 +5721,7 @@ function _evMarkIc(e) {
 
 // ── INIT ──
 function init() {
-  var DATA_VERSION = 'v959';
+  var DATA_VERSION = 'v960';
   populateUnionSelects(); // 登録フォームのユニオン選択肢を流し込む
   _unionCfgLoad(); // v838: オーナーが設定したユニオンとUPBD
   // localStorageを完全クリア（旧キャッシュ対策）
@@ -7903,6 +7903,7 @@ function gameRankPaint() {
 }
 // ── お知らせ（リリースノート）：新バージョンを出したらここに追記 ──
 var RELEASE_NOTES = [
+  { v:'v960', d:'2027-01-02', items:['ユーザー台帳の「受付から更新」で取り込むお客さんを、自分が紹介した人だけにしました（ユニオン管理者・受付管理者・リーダー・DAY HOST は今までどおりユニオン全員）'] },
   { v:'v959', d:'2027-01-01', items:['（テスト中・先に見られる人だけ）COM の日程表から入れる予定を、略称（日程・P&P・UR・TR など）と水色で入れるようにしました。終わりの時刻は2時間半後（SEED-T と UR は19時、TR は20時）です'] },
   { v:'v958', d:'2026-12-26', items:['🛠 細かい修正をしました'] },
   { v:'v957', d:'2026-12-25', items:['（テスト中・先に見られる人だけ）COM の日程表を、ユニオン全員のカレンダーにまとめて入れられるように作り直しました。スマホはスクショを Claude に送るだけ、パソコンはページを貼り付けるだけです。日程が変わった時も、もう一度読めば、変わった所だけ直せます（「＋ 予定」から）'] },
@@ -25438,6 +25439,16 @@ function _umCkBuy(k, r) {
 //   全員を読み直すのは30分に1回のまま。間は「前に見た後に登録された人」（checkinUsers の createdAt）だけを読む。
 //   新しい人がいなければ読み込みは1回。台帳にまだいない人がいた時だけ、全員の取り込み（umCkSync）を動かす
 var _umNewBusy = false;
+// v960: 受付のユーザーを読む。全員分を読めるのは管理者・リーダー・DAY HOST だけ（ルールで決まる）。
+//   読めない人は、自分が紹介した人（referrerNo＝自分の受付番号）だけを読む。from＝この時刻より後に登録された人だけ（全員分を読む時）
+function _umCkGet(un, from) {
+  var q = db.collection('checkinUsers').where('union', '==', un);
+  return (from ? q.where('createdAt', '>', firebase.firestore.Timestamp.fromMillis(from)) : q).get().catch(function(e) {
+    if (!e || String(e.code || '').indexOf('permission-denied') < 0) throw e;
+    var no = (currentUser && currentUser.ckNo) || '';
+    return no ? q.where('referrerNo', '==', no).get() : { forEach: function() {} };
+  });
+}
 function umCkNew() {
   if (!db || !currentUser || viewingOwnerUid || !state.isEditor || _umCkBusy || _umNewBusy || !_umMode) return;
   var kAll = 'gm_umCk_' + currentUser.uid, kNew = 'gm_umCkNew_' + currentUser.uid, tAll = 0, since = 0;
@@ -25449,7 +25460,7 @@ function umCkNew() {
     if (!_bxOn()) return null;
     return _ckUnionsList(false).then(function(unions) {
       var un = _ckPickUnion(unions, ''); if (!un) return null;
-      return db.collection('checkinUsers').where('union', '==', un).where('createdAt', '>', firebase.firestore.Timestamp.fromMillis(since - 10 * 60000)).get(); // 端末の時計のずれに10分の余裕
+      return _umCkGet(un, since - 10 * 60000); // 端末の時計のずれに10分の余裕
     });
   }).then(function(qs) {
     _umNewBusy = false;
@@ -25470,7 +25481,7 @@ function umCkSync(force, quiet) {
     if (!_bxOn()) return null;
     return _ckUnionsList(force).then(function(unions) {
       un = _ckPickUnion(unions, ''); if (!un) return null;
-      return db.collection('checkinUsers').where('union', '==', un).get();
+      return _umCkGet(un);
     });
   }).then(function(qs) {
     if (!qs) { _umCkBusy = false; if (force) toast(_bxOn() ? '受付にあなたのユニオンが見つかりません' : 'この機能は準備中です'); return; }

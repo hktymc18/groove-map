@@ -31,6 +31,8 @@ const OWNER = 'j2DPDAccCygHmR9i5K3bTvHnH0V2';
   c('by がオーナー本人でないと保存できない', !(await ok(setDoc(doc(owner, 'checkinConfig/beauty'), T({ by: 'x' })))));
   c('決まった項目以外は入れられない', !(await ok(setDoc(doc(owner, 'checkinConfig/beauty'), T({ x: 1 })))));
   c('ほかの checkinConfig はこの形では作れない', !(await ok(setDoc(doc(owner, 'checkinConfig/other'), T()))));
+  c('（v216）確認メンバーでも、管理者・リーダー・DAY HOST でなければ、見る・直す・消すはできない', !(await ok(getDoc(doc(tst1, 'checkinUsers/u100')))) && !(await ok(getDocs(query(collection(tst1, 'checkinUsers'), where('union', '==', 'U1'))))) && !(await ok(setDoc(doc(tst1, 'checkinUsers/u100'), { name: 'x' }, { merge: true }))) && !(await ok(deleteDoc(doc(tst1, 'checkinUsers/u100')))));
+  await env.withSecurityRulesDisabled(async (cx) => { await setDoc(doc(cx.firestore(), 'checkinUnions/U1'), { name: 'U1', leaders: ['tst1', 'tstOff'] }); });   // ここからはリーダーの確認メンバー
   c('確認メンバーは自分のユニオンのユーザーを見られる', await ok(getDoc(doc(tst1, 'checkinUsers/u100'))));
   c('確認メンバーは自分のユニオンのユーザーの一覧を見られる', await ok(getDocs(query(collection(tst1, 'checkinUsers'), where('union', '==', 'U1')))));
   c('確認メンバーでも、ほかのユニオンのユーザーは見られない', !(await ok(getDoc(doc(tst2, 'checkinUsers/u100')))));
