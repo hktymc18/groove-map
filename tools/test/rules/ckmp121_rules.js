@@ -28,7 +28,11 @@ const _e = console.error; console.error = (...a) => { if (!/PERMISSION_DENIED|ev
   c('決まったコース以外は保存できない', !(await ok(setDoc(doc(anon, 'cards/tokU/plan/me'), P({ course: 'other' })))));
   c('目標は40字まで', !(await ok(setDoc(doc(anon, 'cards/tokU/plan/me'), P({ goal: 'あ'.repeat(41) })))));
   c('クエスト0こは保存できない', !(await ok(setDoc(doc(anon, 'cards/tokU/plan/me'), P({ qs: [] })))));
-  c('クエスト6こは保存できない', !(await ok(setDoc(doc(anon, 'cards/tokU/plan/me'), P({ qs: ['a', 'b', 'c', 'd', 'e', 'f'] })))));
+  c('v216: クエストは時間も合わせて8こまで保存できる', await ok(setDoc(doc(anon, 'cards/tokU/plan/me'), P({ qs: ['a', 'b', 'c', 'd', 'e', 'f', 'supp~bed', 'my1'] }))));
+  c('v216: クエスト9こは保存できない', !(await ok(setDoc(doc(anon, 'cards/tokU/plan/me'), P({ qs: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'] })))));
+  c('v216: 量（amt）と自分のクエスト（my・2こ）を保存できる', await ok(setDoc(doc(anon, 'cards/tokU/plan/me'), P({ amt: { water3: 2 }, my: [{ k: 'my1', t: '夜のサプリ', s: 'bed' }, { k: 'my2', t: 'ストレッチ', s: 'am' }] }))));
+  c('v216: 自分のクエストは2こまで', !(await ok(setDoc(doc(anon, 'cards/tokU/plan/me'), P({ my: [{ k: 'my1' }, { k: 'my2' }, { k: 'my3' }] })))));
+  c('v216: 量は map だけ', !(await ok(setDoc(doc(anon, 'cards/tokU/plan/me'), P({ amt: 2 })))));
   c('決まった項目以外は入れられない', !(await ok(setDoc(doc(anon, 'cards/tokU/plan/me'), P({ x: 1 })))));
   // 受付 v172：はじめの準備（なりたい私・いつまで・時間帯・難しさ・準備の印）
   const OB = { why: '夏までにきれいになりたい', by: '2026-12-18', when: { water: 'am', walk: 'noon' }, lvl: 'std', ob: Date.now() };

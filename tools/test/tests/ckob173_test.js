@@ -96,6 +96,7 @@ const base = (x) => Object.assign({ ['cards/' + TA]: card(), ['cardClaims/' + UA
     await o.ev(`document.getElementById('mypEdit').click()`); await o.wt(200);
     const q0 = pl.qs[0];
     await o.ev(`document.querySelector('#mypQs [data-q="${q0}"][data-s="noon"]').click()`);
+    await o.ev(`[].forEach.call(document.querySelectorAll('#mypQs [data-q="${q0}"].on:not([data-s="noon"])'), function(b){ b.click(); })`);   // v216: 時間は複数えらべるので、ほかの時間は外す
     await o.ev(`document.querySelector('#mypBy [data-v=""]').click()`);
     await o.ev(`var d = document.getElementById('mypByD'); d.value = '2099-12-31'; d.onchange();`);
     await o.ev(`document.getElementById('mypGo').click()`); await o.wt(600);

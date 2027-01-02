@@ -1178,7 +1178,7 @@ service cloud.firestore {
       allow get: if true;
       allow list: if false;
       allow create, update: if pid == 'me'
-        && request.resource.data.keys().hasOnly(['course', 'goal', 'qs', 'start', 'days', 'atMs', 'why', 'by', 'when', 'lvl', 'ob', 'wk'])
+        && request.resource.data.keys().hasOnly(['course', 'goal', 'qs', 'start', 'days', 'atMs', 'why', 'by', 'when', 'lvl', 'ob', 'wk', 'amt', 'my'])
         && request.resource.data.course in ['diet', 'yuragi', 'inner']
         // 💜 受付v172: はじめの準備（なりたい私・いつまでに・クエストの時間帯・難しさ・準備をした時刻）
         && request.resource.data.get('why', '') is string && request.resource.data.get('why', '').size() <= 40
@@ -1189,7 +1189,10 @@ service cloud.firestore {
         // 💜 受付v173: 今週の目標（週に何日）
         && request.resource.data.get('wk', 4) is int && request.resource.data.get('wk', 4) >= 1 && request.resource.data.get('wk', 4) <= 7
         && request.resource.data.get('goal', '') is string && request.resource.data.get('goal', '').size() <= 40
-        && request.resource.data.qs is list && request.resource.data.qs.size() >= 1 && request.resource.data.qs.size() <= 5
+        // 💜 受付v216（Slack T-021）: 同じクエストを2つ目の時間にも（キー~時間）→ 8こまで。量（amt）・自分のクエスト（my・2こまで）
+        && request.resource.data.qs is list && request.resource.data.qs.size() >= 1 && request.resource.data.qs.size() <= 8
+        && request.resource.data.get('amt', {}) is map && request.resource.data.get('amt', {}).size() <= 8
+        && request.resource.data.get('my', []) is list && request.resource.data.get('my', []).size() <= 2
         && request.resource.data.get('days', {}) is map && request.resource.data.get('days', {}).size() <= 400
         && request.resource.data.atMs is int
         && exists(/databases/$(database)/documents/cards/$(token))
