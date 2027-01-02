@@ -27,14 +27,14 @@ const _e = console.error; console.error = (...a) => { if (!/PERMISSION_DENIED|ev
     for (let i = 0; i < 5; i++) await setDoc(doc(d, 'checkinUsers/u' + i), { uid: 'u' + i, name: 'n', union: 'GRANT', referrerNo: 'GRANT017', active: true, createdAt: new Date() });
   });
   const db = (u) => env.authenticatedContext(u).firestore();
-  c('「Beauty を使う」がオンのユニオンの人（確認メンバーでない）は読める', (await ok(getDocs(query(collection(db('hay'), 'checkinUsers'), where('union', '==', 'GRANT'))))));
-  c('確認メンバーは読める', (await ok(getDocs(query(collection(db('tst'), 'checkinUsers'), where('union', '==', 'GRANT'))))));
+  c('「Beauty を使う」がオンのユニオンの人（確認メンバーでない）は、自分が紹介した人を読める', (await ok(getDocs(query(collection(db('hay'), 'checkinUsers'), where('union', '==', 'GRANT'), where('referrerNo', '==', 'GRANT017'))))));
+  c('確認メンバーは、自分が紹介した人を読める', (await ok(getDocs(query(collection(db('tst'), 'checkinUsers'), where('union', '==', 'GRANT'), where('referrerNo', '==', 'GRANT017'))))));
   c('そのユニオンの DAY HOST は読める', (await ok(getDocs(query(collection(db('ds0'), 'checkinUsers'), where('union', '==', 'GRANT'))))));
   c('そのユニオンの受付管理者は読める', (await ok(getDocs(query(collection(db('ad0'), 'checkinUsers'), where('union', '==', 'GRANT'))))));
   c('ほかのユニオンの人は読めない', !(await ok(getDocs(query(collection(db('r9'), 'checkinUsers'), where('union', '==', 'GRANT'))))));
   c('オフのユニオンの DAY HOST は今までどおり読める', (await ok(getDocs(query(collection(db('xds'), 'checkinUsers'), where('union', '==', 'X1'))))));
   c('オフのユニオンの受付管理者は今までどおり読める', (await ok(getDocs(query(collection(db('xad'), 'checkinUsers'), where('union', '==', 'X1'))))));
-  c('新しく登録した人だけの読み込み（union＋createdAt）も読める', (await ok(getDocs(query(collection(db('hay'), 'checkinUsers'), where('union', '==', 'GRANT'), where('createdAt', '>', new Date(0)))))));
+  c('新しく登録した人だけの読み込み（union＋createdAt）も読める', (await ok(getDocs(query(collection(db('ds0'), 'checkinUsers'), where('union', '==', 'GRANT'), where('createdAt', '>', new Date(0)))))));
   await env.cleanup();
   console.log(fails ? 'FAIL ' + fails : 'ALL PASS'); process.exit(fails ? 1 : 0);
 })();
