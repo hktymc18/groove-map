@@ -1603,6 +1603,9 @@ html.uah .modal *{max-width:100%;}
 /* きろくの下の MY PLAN は、続けた日・レベル・バッジだけ（クエストは「今日」にある） */
 body.uapp #mpArea .mp-h,body.uapp #mpArea .mpq,body.uapp #mpArea .mp-all,body.uapp #mpArea .mp-week,body.uapp #mpArea .mp-top,body.uapp #mpArea #mypEdit{display:none;}
 .me-list{margin-top:14px;display:grid;}
+.myp-amt{align-items:center;}.myp-amt small{font-size:11.5px;color:var(--sub);font-weight:700;margin-right:2px;}
+.myp-add{display:flex;gap:8px;margin-top:8px;}.myp-add input{flex:1;min-width:0;margin:0;}.myp-add button{flex:none;margin:0;}
+.myp-del{float:right;margin:-2px 0 0 8px;padding:4px 10px;font-size:12px;}
 .me-list button{display:flex;align-items:center;gap:12px;width:100%;margin:0;padding:14px 4px;background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;text-align:left;color:var(--ink);font-size:20px;}
 .me-list button>span:not(.me-ar):not(.emo){flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;text-align:left;}
 body.uapp .pz-type{border:0;padding:0;}
@@ -3601,10 +3604,11 @@ if(gByMode) setTimeout(function(){ ckEiOn(); }, 0);   // 💜 v211: Beauty ス�
    checkin/index.html を変更したら APP_VER を上げ、CHANGELOG の先頭に
    ユーザー向けの変更点を追記する（CLAUDE.md の規約参照）。
    未読の更新があると📣の横に赤丸が付き、開くと既読になる */
-var APP_VER = 'v215';
+var APP_VER = 'v216';
 // 🙈 お知らせ（更新履歴）の表示を一時停止中（ネタバレ防止・オーナーの指示）。再開するときは false に
 var CHANGELOG_OFF = true;
 var CHANGELOG = [
+  { v: 'v216', d: '2027/01/03', items: ['💜 プランを変える：同じクエストを、朝と夜など2つ以上の時間にできるようにしました（1日2回のサプリなど）。', '💜 「水を1.5L飲んだ」などの量を、1〜3Lから選べるようにしました。', '💜 自分だけのクエストを2こまで足せるようにしました。'] },
   { v: 'v215', d: '2027/01/01', items: ['💜 お客さんのアプリ：下のメニューを少し上にしました（iPhone の下の線にかからないように）。', '💜 スクロールした時や、プランを変える画面で、画面が横にずれることがあったのを直しました。'] },
   { v: 'v214', d: '2027/01/01', items: ['💜 お客さんのアプリを作り直しました：タブは「今日・きろく・なかま・me」の4つ。「今日」は美容ポイント・時間の順のクエスト・今日の1分の3つにまとめました。', '💜 me のいちばん上に「あなたのPRYSMスコア」。きろくに「おやすみ券」の説明と「次のごほうび」、バッジ（14・21・60・100日連続、100点キープ）を足しました。', '💜 ジェッ子ちゃんのことばが増えました（季節・時間帯・DAY など）。ジェッ子ちゃんを押すと、別のことばになります。'] },
   { v: 'v213', d: '2026/12/30', items: ['🪑 DLR のリザーブ席：イベントの編集で「リザーブ席を受け付ける」にした DLR は、研修生の DLR 予約の時に「本人＋紹介者（2席）」か「本人＋紹介者＋B（3席）」の席を取れます', '取られた席は、イベントの「🪑 リザーブ席」で一覧（合計の席数）を見られます。当日の受付と本人の招待チケットにも席数が出ます'] },
@@ -5245,8 +5249,7 @@ function mpDraw(){
     ckUaHome();   // 💜 v135
     return;
   }
-  var qs = co.q.filter(function(q){ return (plan.qs || []).indexOf(q[0]) >= 0; });
-  if(!qs.length) qs = co.q.slice(0, 3);
+  var qs = mpQs(plan);   // 💜 v216
   // v141: 今のコースのクエストだけ数える（コースを変えた日・しまったクエストのチェックは数えない）
   var done = ((plan.days && plan.days[today]) || []).filter(function(k){ return qs.some(function(q){ return q[0] === k; }); }), st = mpStats(plan, today);
   var week = []; for(var i = 6; i >= 0; i--){ var d = mpAddDays(today, -i); week.push({ d: d, n: ((plan.days || {})[d] || []).length }); }
@@ -5298,17 +5301,31 @@ function mpSetup(courseK){
   var cur = gMp.plan || {}, sel = courseK || cur.course || 'diet';
   // 💜 v207: 「いつまでに」と、クエストをやる時間も、あとから変えられる（Slack T-010）
   var wh = JSON.parse(JSON.stringify(cur.when || {})), by = cur.by || '', today = ckCareDay(), nxd = gUa && gUa.next && gUa.next.date > today ? gUa.next.date : '';
+  // 💜 v216（Slack T-021）: やる時間は複数えらべる（朝と夜に同じサプリ など）・量（1.5L）を変えられる・自分のクエストを2こまで足せる
+  var amt = JSON.parse(JSON.stringify(cur.amt || {})), my = JSON.parse(JSON.stringify(cur.my || [])), slots = null, picked = null;
+  var initSel = function(){
+    var co = mpCourse(sel), src = (cur.course === sel && cur.qs && cur.qs.length) ? cur.qs : co.q.slice(0, 3).map(function(q){ return q[0]; });
+    slots = {}; picked = {};
+    src.forEach(function(k){ var b = String(k).split('~')[0]; picked[b] = true; (slots[b] = slots[b] || []).push(mpSlotOf({ when: wh, my: my }, k)); });
+  };
+  initSel();
+  var slotsOf = function(k){ return (slots[k] && slots[k].length) ? slots[k] : [wh[k] || ((my.filter(function(m){ return m.k === k; })[0] || {}).s) || MP_SLOT_DEF[k] || 'pm']; };
   var draw = function(){
-    var co = mpCourse(sel), qs = (cur.course === sel && cur.qs && cur.qs.length) ? cur.qs : co.q.slice(0, 3).map(function(q){ return q[0]; });
+    var co = mpCourse(sel), all = mpAllQ({ my: my }, co);
     var h = ckPrysmHist(gMp.c), nx = h.length ? ckPrysmNext(h[h.length - 1].v) : null;
+    var qRow = function(q){
+      var on = !!picked[q[0]], sl = slotsOf(q[0]), isMy = /^my\d$/.test(q[0]), am = MP_AMT_RE.exec(q[1]);
+      return '<div class="ob-q' + (on ? ' on' : '') + '"><label class="mpqs"><input type="checkbox" value="' + q[0] + '"' + (on ? ' checked' : '') + '>' + esc(mpAmtText({ amt: amt }, q[0], q[1])) + '</label>'
+        + (isMy ? '<button type="button" class="myp-del" data-del="' + q[0] + '" aria-label="このクエストを消す">消す</button>' : '')
+        + '<div class="ob-sl">' + MP_SLOTS.map(function(x){ return '<button type="button" data-q="' + q[0] + '" data-s="' + x[0] + '"' + (sl.indexOf(x[0]) >= 0 ? ' class="on"' : '') + ' aria-pressed="' + (sl.indexOf(x[0]) >= 0) + '">' + x[1] + '</button>'; }).join('') + '</div>'
+        + (am ? '<div class="ob-sl myp-amt"><small>量</small>' + ['1', '1.5', '2', '2.5', '3'].map(function(v){ var cv = String(amt[q[0]] || am[1]); return '<button type="button" data-amt="' + q[0] + '" data-v="' + v + '"' + (cv === v ? ' class="on"' : '') + '>' + v + 'L</button>'; }).join('') + '</div>' : '')
+        + '</div>';
+    };
     modal('<h2>📝 マイプラン</h2>'
       + '<label>コース</label><div class="ulg-chips" id="mypCo">' + MP_COURSES.map(function(x){ return '<button type="button" data-k="' + x.k + '"' + (x.k === sel ? ' class="on"' : '') + '>' + esc(x.n) + '</button>'; }).join('') + '</div>'
-      + '<label style="margin-top:14px;">毎日のクエストと、やる時間 <small style="font-weight:400;color:var(--sub);">（1〜5こ選ぶ）</small></label><div id="mypQs">'
-      + co.q.map(function(q){
-          var on = qs.indexOf(q[0]) >= 0, sl = wh[q[0]] || MP_SLOT_DEF[q[0]] || 'pm';
-          return '<div class="ob-q' + (on ? ' on' : '') + '"><label class="mpqs"><input type="checkbox" value="' + q[0] + '"' + (on ? ' checked' : '') + '>' + esc(q[1]) + '</label>'
-            + '<div class="ob-sl">' + MP_SLOTS.map(function(x){ return '<button type="button" data-q="' + q[0] + '" data-s="' + x[0] + '"' + (sl === x[0] ? ' class="on"' : '') + '>' + x[1] + '</button>'; }).join('') + '</div></div>';
-        }).join('') + '</div>'
+      + '<label style="margin-top:14px;">毎日のクエストと、やる時間 <small style="font-weight:400;color:var(--sub);">（時間は2つ以上えらべます・合わせて8こまで）</small></label><div id="mypQs">'
+      + all.map(qRow).join('') + '</div>'
+      + (my.length < 2 ? '<div class="myp-add"><input type="text" id="mypMy" maxlength="20" placeholder="自分のクエストを足す（例：夜のサプリをとった）" aria-label="自分のクエスト"><button type="button" id="mypMyAdd">足す</button></div>' : '')
       + '<label style="margin-top:14px;">今週の目標（週に何日）</label><div class="ulg-chips" id="mypWk">' + [3, 4, 5, 7].map(function(n){ return '<button type="button" data-w="' + n + '"' + ((+cur.wk || 4) === n ? ' class="on"' : '') + '>週' + n + '日</button>'; }).join('') + '</div>'
       + (function(){
           var bys = [['', '決めない']].concat(nxd ? [[nxd, '次のDAY（' + ckMd(nxd) + '）']] : []).concat([[mpAddDays(today, 30), '1か月後'], [mpAddDays(today, 90), '3か月後']]);
@@ -5322,25 +5339,44 @@ function mpSetup(courseK){
       + '<div class="ulg-chips" id="mypGoalSug">' + ['30日つづける', '毎日1つはやる'].concat(nx ? ['次の測定で' + nx.b.n + 'にする'] : []).map(function(t){ return '<button type="button" data-g="' + esc(t) + '">' + esc(t) + '</button>'; }).join('') + '</div>'
       + '<p style="font-size:11.5px;color:var(--sub);margin:12px 0 0;">クエストは毎日の習慣のチェックです。使う製品やケアの方法は、会場でスタッフに聞いてください。</p>'
       + '<div class="btns"><button id="mypCancel">キャンセル</button><button class="primary" id="mypGo">' + (cur.course ? '保存' : 'はじめる') + '</button></div>');
-    $('mypCo').onclick = function(e){ var b = e.target.closest ? e.target.closest('button[data-k]') : null; if(b){ cur.goal = $('mypGoal').value; sel = b.getAttribute('data-k'); draw(); } };
+    var keep = function(){ cur.goal = $('mypGoal').value; };
+    $('mypCo').onclick = function(e){ var b = e.target.closest ? e.target.closest('button[data-k]') : null; if(b){ keep(); sel = b.getAttribute('data-k'); initSel(); draw(); } };
     $('mypWk').onclick = function(e){ var b = e.target.closest ? e.target.closest('button[data-w]') : null; if(!b) return; cur.wk = +b.getAttribute('data-w'); [].forEach.call($('mypWk').querySelectorAll('button'), function(x){ x.classList.toggle('on', x === b); }); };
     $('mypGoalSug').onclick = function(e){ var b = e.target.closest ? e.target.closest('button[data-g]') : null; if(b) $('mypGoal').value = b.getAttribute('data-g'); };
     $('mypQs').onclick = function(e){
-      var t = e.target;
-      if(t.closest && t.closest('button[data-s]')){ var b = t.closest('button[data-s]'); wh[b.getAttribute('data-q')] = b.getAttribute('data-s'); [].forEach.call(b.parentNode.querySelectorAll('button'), function(x){ x.classList.toggle('on', x === b); }); return; }
-      if(t.tagName === 'INPUT') t.closest('.ob-q').classList.toggle('on', t.checked);
+      var t = e.target, b;
+      if(t.closest && (b = t.closest('button[data-s]'))){
+        var k = b.getAttribute('data-q'), v = b.getAttribute('data-s'), L = slotsOf(k).slice(), ix = L.indexOf(v);
+        if(ix >= 0){ if(L.length === 1) return; L.splice(ix, 1); } else L.push(v);
+        slots[k] = MP_SLOTS.map(function(x){ return x[0]; }).filter(function(x){ return L.indexOf(x) >= 0; });
+        b.classList.toggle('on', ix < 0); b.setAttribute('aria-pressed', String(ix < 0));
+        if(!picked[k]){ picked[k] = true; var cb = b.closest('.ob-q').querySelector('input'); cb.checked = true; b.closest('.ob-q').classList.add('on'); }
+        return;
+      }
+      if(t.closest && (b = t.closest('button[data-amt]'))){ amt[b.getAttribute('data-amt')] = +b.getAttribute('data-v'); keep(); draw(); return; }
+      if(t.closest && (b = t.closest('button[data-del]'))){ var dk = b.getAttribute('data-del'); my = my.filter(function(m){ return m.k !== dk; }); delete picked[dk]; delete slots[dk]; keep(); draw(); return; }
+      if(t.tagName === 'INPUT'){ picked[t.value] = t.checked; if(!t.checked) delete picked[t.value]; t.closest('.ob-q').classList.toggle('on', t.checked); }
+    };
+    if($('mypMyAdd')) $('mypMyAdd').onclick = function(){
+      var v = ($('mypMy').value || '').trim().slice(0, 20);
+      if(!v){ toast('クエストの文を入れてください'); return; }
+      var k = ['my1', 'my2'].filter(function(x){ return !my.some(function(m){ return m.k === x; }); })[0]; if(!k) return;
+      my.push({ k: k, t: v, s: mpSlotNow() }); picked[k] = true; slots[k] = [mpSlotNow()]; keep(); draw();
     };
     $('mypBy').onclick = function(e){ var b = e.target.closest ? e.target.closest('button[data-v]') : null; if(!b) return; by = b.getAttribute('data-v'); $('mypByD').value = ''; [].forEach.call($('mypBy').querySelectorAll('button'), function(x){ x.classList.toggle('on', x === b); }); };
     $('mypByD').onchange = function(){ if($('mypByD').value){ by = $('mypByD').value; [].forEach.call($('mypBy').querySelectorAll('button'), function(x){ x.classList.remove('on'); }); } };
     $('mypCancel').onclick = closeModal;
     $('mypGo').onclick = function(){
-      var pick = [].map.call(document.querySelectorAll('#mypQs input:checked'), function(x){ return x.value; });
+      var base = all.map(function(q){ return q[0]; }).filter(function(k){ return picked[k]; }), pick = [], w2 = {};
+      base.forEach(function(k){ var L = slotsOf(k); w2[k] = L[0]; pick.push(k); L.slice(1).forEach(function(x){ pick.push(k + '~' + x); }); });
       if(!pick.length){ toast('クエストを1つ以上選んでください'); return; }
-      if(pick.length > 5){ toast('クエストは5つまでです'); return; }
+      if(pick.length > 8){ toast('クエストは、時間も合わせて8こまでです（今 ' + pick.length + 'こ）'); return; }
       var plan = { course: sel, goal: $('mypGoal').value.trim().slice(0, 40), qs: pick, start: (gMp.plan && gMp.plan.start) || ckCareDay(), days: (gMp.plan && gMp.plan.days) || {} };
       ['why', 'by', 'when', 'lvl', 'ob', 'wk'].forEach(function(k){ if(gMp.plan && gMp.plan[k] != null) plan[k] = gMp.plan[k]; });
       if(cur.wk) plan.wk = +cur.wk;   // 💜 v173: 週の目標   // 💜 v172: 準備で決めたことは残す
-      var w2 = {}; pick.forEach(function(k){ w2[k] = wh[k] || MP_SLOT_DEF[k] || 'pm'; }); plan.when = w2;   // 💜 v207: やる時間
+      plan.when = w2;   // 💜 v207: やる時間（1つ目の時間。2つ目からはキーに付ける）
+      var a2 = {}; base.forEach(function(k){ if(amt[k]) a2[k] = amt[k]; }); if(Object.keys(a2).length) plan.amt = a2;   // 💜 v216: 量
+      var m2 = my.map(function(m){ return { k: m.k, t: m.t, s: w2[m.k] || m.s || 'pm' }; }); if(m2.length) plan.my = m2;   // 💜 v216: 自分のクエスト
       if(by) plan.by = by; else delete plan.by;   // 💜 v207: いつまでに
       closeModal();
       mpSave(plan).then(function(){ toast(gMp.plan && gMp.plan.course ? 'プランを保存しました' : 'マイプランを始めました'); });
@@ -5491,11 +5527,22 @@ var MP_SLOTS = [['am', '朝', '🌅'], ['noon', '昼', '☀️'], ['pm', '夜', 
 var MP_SLOT_DEF = { water: 'am', walk: 'noon', dinner: 'pm', stretch: 'bed', care: 'bed', am: 'am', pm: 'bed', moist: 'bed', sleep: 'am', water2: 'noon',
   supp: 'am', veg: 'noon', water3: 'pm', walk2: 'noon', early: 'am' };
 function mpSlotNow(){ var h = new Date().getHours(); return h >= 5 && h < 10 ? 'am' : h >= 10 && h < 16 ? 'noon' : h >= 16 && h < 21 ? 'pm' : 'bed'; }
-function mpSlotOf(plan, qk){ var w = (plan && plan.when) || {}; return w[qk] || MP_SLOT_DEF[qk] || 'pm'; }
+// 💜 v216（Slack T-021）: 同じクエストを2つ目の時間帯にも入れた時は、キーを「元のキー~時間帯」にする（例 supp~bed）。
+//   自分で足したクエストは plan.my = [{ k: 'my1', t: '文', s: '時間帯' }]（2こまで）。量（1.5L など）は plan.amt = { キー: 2 }
+function mpSlotOf(plan, qk){ var w = (plan && plan.when) || {}, i = String(qk).indexOf('~'); if(i > 0) return qk.slice(i + 1); return w[qk] || ((plan && plan.my) || []).reduce(function(a, m){ return m.k === qk ? (m.s || a) : a; }, '') || MP_SLOT_DEF[qk] || 'pm'; }
+var MP_AMT_RE = /(\d+(?:\.\d+)?)\s*L/;
+function mpAmtText(plan, k, t){ var a = plan && plan.amt && plan.amt[k]; return a && MP_AMT_RE.test(t) ? t.replace(MP_AMT_RE, a + 'L') : t; }
+function mpAllQ(plan, co){   // コースのクエスト＋自分のクエスト：[キー, 文]
+  return (co ? co.q : []).concat(((plan && plan.my) || []).filter(function(m){ return m && m.k && m.t; }).map(function(m){ return [m.k, m.t]; }));
+}
 function mpQs(plan){
   var co = plan && mpCourse(plan.course);
   if(!co) return [];
-  var qs = co.q.filter(function(q){ return (plan.qs || []).indexOf(q[0]) >= 0; });
+  var all = mpAllQ(plan, co), qs = [];
+  (plan.qs || []).forEach(function(k){
+    var b = String(k).split('~')[0], q = all.filter(function(x){ return x[0] === b; })[0];
+    if(q) qs.push([k, mpAmtText(plan, b, q[1])]);
+  });
   return qs.length ? qs : co.q.slice(0, 3);
 }
 /* 💜 v172: はじめの7日（準備をした人＝plan.ob がある人）。1日ずつ小さな出来事。
@@ -17697,7 +17744,7 @@ function ckUaHome(){
       qh = '<div class="ua-cd" data-go="today"><div class="ua-lb">今日のクエスト<em>今日へ ›</em></div><p class="ua-p">なりたい私とコースを決めると、毎日のケアのクエストが始まります。</p>'
         + '<button type="button" class="primary ua-btn" data-go="today">はじめる</button></div>';
     } else {
-      var qs = co.q.filter(function(x){ return (plan.qs || []).indexOf(x[0]) >= 0; }); if(!qs.length) qs = co.q.slice(0, 3);
+      var qs = mpQs(plan);   // 💜 v216
       var done = (plan.days && plan.days[today]) || [], n = qs.filter(function(x){ return done.indexOf(x[0]) >= 0; }).length, len = 163.4;
       qh = '<div class="ua-cd" data-go="today"><div class="ua-lb">今日のクエスト<em>今日へ ›</em></div><div class="ua-qz">'
         + '<svg class="ua-ring" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26" fill="none" stroke="var(--line)" stroke-width="7"/>'
