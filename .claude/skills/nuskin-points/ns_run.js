@@ -183,9 +183,6 @@ async (page) => {
   if (!nv.user) return stop('login-navigator');
   if (!nv.on) return stop('not-enabled');
   if (!nv.own || !nv.ed) return stop('not-own-map');
-  const mapKeys = await nav.evaluate(() => {
-    const o = {}; _nsMs().forEach((m) => { const k = _nsNorm((m.lastName || '') + (m.firstName || '')); if (k) o[k] = 1; if (m.nsName) o[m.nsName] = 1; }); return o;
-  });
   const norm = (s) => { s = String(s || ''); try { s = s.normalize('NFKC'); } catch (e) {} return s.replace(/[\s　・･]/g, '').replace(/髙/g, '高').replace(/﨑/g, '崎').toLowerCase(); };
 
   // ── Nu Skin の道具 ──
@@ -321,13 +318,13 @@ async (page) => {
   }
 
   // ── まとめる（グループ → チーム → プロキシの順に優先。同じ名前と GSV は1人）──
+  // 0 の人も全員渡す：この時点で開いている MAP は別の月のことがあり、MAP の名前で絞ると、その月だけにいる人が外れて古い数字が残る
   const rows = [], seen = {}, nameSeen = {};
   const add = (list, isProxy) => list.forEach((r) => {
     if (!r || !r.n || typeof r.gsv !== 'number') return;
     const k = norm(r.n), kg = k + '|' + r.gsv;
     if (seen[kg]) return;
     if (isProxy && nameSeen[k]) return;           // 数字が違えば先の表を優先
-    if (isProxy && !(r.gsv > 0 || mapKeys[k])) return; // 0 で MAP にもいない人は渡さない
     seen[kg] = 1; nameSeen[k] = 1; rows.push({ lv: r.lv, n: r.n, gsv: r.gsv });
   });
   add(g.rows, false); add(t.rows, false); add(px, true);
