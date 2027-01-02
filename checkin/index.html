@@ -5367,7 +5367,7 @@ function mpSetup(courseK){
     $('mypByD').onchange = function(){ if($('mypByD').value){ by = $('mypByD').value; [].forEach.call($('mypBy').querySelectorAll('button'), function(x){ x.classList.remove('on'); }); } };
     $('mypCancel').onclick = closeModal;
     $('mypGo').onclick = function(){
-      var base = all.map(function(q){ return q[0]; }).filter(function(k){ return picked[k]; }), pick = [], w2 = {};
+      var ck = [].map.call(document.querySelectorAll('#mypQs input:checked'), function(x){ return x.value; }), base = all.map(function(q){ return q[0]; }).filter(function(k){ return ck.indexOf(k) >= 0; }), pick = [], w2 = {};
       base.forEach(function(k){ var L = slotsOf(k); w2[k] = L[0]; pick.push(k); L.slice(1).forEach(function(x){ pick.push(k + '~' + x); }); });
       if(!pick.length){ toast('クエストを1つ以上選んでください'); return; }
       if(pick.length > 8){ toast('クエストは、時間も合わせて8こまでです（今 ' + pick.length + 'こ）'); return; }
