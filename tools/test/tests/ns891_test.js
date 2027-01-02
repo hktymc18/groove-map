@@ -65,9 +65,10 @@ async function newCtx(b, data, opt) {
   await ctx.route('**/*', async (route) => {
     const u = route.request().url();
     if (/^https:\/\/www\.nuskin\.com\/static\/vgclient\//.test(u)) {
-      if (opt && opt.login) return route.fulfill({ status: 302, headers: { location: 'https://www.nuskin.com/content/login/corporate/ja.html' }, body: '' });
+      if (opt && opt.login) return route.fulfill({ status: 302, headers: { location: opt.login === 'okta' ? 'https://id.nuskin.com/oauth2/default/v1/authorize?client_id=x' : 'https://www.nuskin.com/content/login/corporate/ja.html' }, body: '' });
       return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: PAGE });
     }
+    if (/^https:\/\/id\.nuskin\.com\//.test(u)) return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: LOGIN }); // 2026/12 からの新しいサインイン画面
     if (/^https:\/\/www\.nuskin\.com\/content\/login\//.test(u)) return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: LOGIN });
     if (/app\.js/.test(u) && u.indexOf('firebase') < 0) return route.fulfill({ status: 200, contentType: 'application/javascript', body: fs.readFileSync(DIR + '/app.js') });
     if (u.startsWith('https://hktymc18.github.io/groove-map/') && !/\.(png|js|webmanifest)/.test(u)) return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: fs.readFileSync(DIR + '/index.html') });
@@ -135,13 +136,21 @@ async function run(page, args) { if (args) await page.evaluate((a) => { window._
   await ctx.close();
 
   // ④ Nu Skin がログイン画面
-  const ctx2 = await newCtx(b, D0, { login: true });
+  const o2 = { login: true }, ctx2 = await newCtx(b, D0, o2);
   const nav2 = await ctx2.newPage();
   await nav2.goto('https://hktymc18.github.io/groove-map/');
   await nav2.waitForFunction(() => window.state && typeof currentUser !== 'undefined' && currentUser && state.members.length === 7 && _fsReady, null, { timeout: 60000 });
   const L = await run(nav2, { ym: CUR });
   c('Nu Skin がログイン画面なら止まる（パスワードは入れない）', L.stop === 'login-nuskin' && await ctx2.pages().find((p) => /nuskin/.test(p.url())).evaluate(() => document.querySelector('input[type=password]').value === ''), JSON.stringify(L));
+  // 新しいサインイン画面（id.nuskin.com。2026/12 に本物で変わった）でも止まる・タブを増やさない
+  o2.login = 'okta';
+  for (const p of ctx2.pages()) if (/nuskin/.test(p.url())) await p.close();
+  const L3 = await run(nav2, { ym: CUR });
+  c('新しいサインイン画面（id.nuskin.com）でも止まる', L3.stop === 'login-nuskin', JSON.stringify(L3));
+  const L4 = await run(nav2, { ym: CUR });
+  c('サインインの途中のタブがある時は、そのタブを使う（増やさない）', L4.stop === 'login-nuskin' && ctx2.pages().filter((p) => /nuskin\.com/.test(p.url())).length === 1, JSON.stringify(L4));
   await ctx2.close();
+
 
   c('ページのエラーなし', !errs.length, errs.join(' | '));
   await b.close();
